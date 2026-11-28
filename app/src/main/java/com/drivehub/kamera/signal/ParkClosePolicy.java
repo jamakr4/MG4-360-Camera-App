@@ -4,6 +4,7 @@ package com.drivehub.kamera.signal;
 public final class ParkClosePolicy {
     private static final int PARK = 1;
     private int gear;
+    private boolean enteredPark;
     private boolean enabled = true;
     private Request pending;
 
@@ -25,19 +26,18 @@ public final class ParkClosePolicy {
     /** Consume every sample, including while disabled or with no foreground camera view. */
     public Request onGear(int value, String foregroundViewId) {
         int previous = gear;
-        if (value < 1 || value > 4) {
-            gear = 0;
-            pending = null;
-            return null;
-        }
-        gear = value;
+        gear = value >= 1 && value <= 4 ? value : 0;
+        enteredPark = previous >= 2 && previous <= 4 && gear == PARK;
         if (gear != PARK) pending = null;
-        if (enabled && previous >= 2 && previous <= 4 && gear == PARK
-                && foregroundViewId != null) {
+        if (enteredPark && enabled && foregroundViewId != null) {
             pending = new Request(foregroundViewId);
             return pending;
         }
         return null;
+    }
+
+    public boolean enteredPark() {
+        return enteredPark;
     }
 
     public Request pendingFor(String viewId) {
@@ -62,6 +62,7 @@ public final class ParkClosePolicy {
 
     public void reset() {
         gear = 0;
+        enteredPark = false;
         pending = null;
     }
 }

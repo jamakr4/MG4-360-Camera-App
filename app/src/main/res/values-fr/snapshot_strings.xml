@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parking_snapshot_title">Photo de stationnement</string>
+    <string name="parking_snapshot_hint">Au passage en P, enregistre une image des quatre caméras, même si la vidéo est désactivée. Chaque support conserve les 50 dernières images. Des personnes et des plaques peuvent être visibles.</string>
+    <string name="shortcut_save_parking_snapshot">Enregistrer une photo de stationnement</string>
+</resources>

@@ -10,6 +10,8 @@ import com.drivehub.kamera.camera.IpkCameraOverlay;
 import com.drivehub.kamera.camera.OverlayService;
 import com.drivehub.kamera.camera.TileViewActivity;
 import com.drivehub.kamera.dashcam.DashcamSettingsController;
+import com.drivehub.kamera.dashcam.ParkingSnapshot;
+import com.drivehub.kamera.dashcam.ParkingSnapshotTriggerReceiver;
 import com.drivehub.kamera.dashcam.RecordingService;
 import com.drivehub.kamera.dev.DevRuntimeLog;
 import com.drivehub.kamera.dev.SystemPerformanceOverlay;
@@ -135,6 +137,7 @@ public class SignalService extends Service {
     private final Handler mainHandler = new Handler();
     private final ReverseLaunchPolicy reverseLaunch = new ReverseLaunchPolicy();
     private final ParkingAutomationPolicy parkingAutomation = new ParkingAutomationPolicy();
+    private final ParkingSnapshot parkingSnapshot = new ParkingSnapshot();
     private final ParkClosePolicy parkClose = new ParkClosePolicy();
     private volatile ReverseForegroundController reverseForeground;
     private final Runnable parkingSpeedRunnable = this::pollParkingSpeed;
@@ -537,6 +540,12 @@ public class SignalService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build();
         startForeground(NOTIF_ID, n);
+        boolean externalSnapshot = intent != null
+                && ParkingSnapshotTriggerReceiver.ACTION_TRIGGER_PARKING_SNAPSHOT.equals(intent.getAction());
+        if (externalSnapshot && takeoverManager != null) {
+            parkingSnapshot.startExternal(getApplicationContext());
+            return START_STICKY;
+        }
         // Reserve camera devices as soon as the foreground service is established. This
         // must not wait for model preparation, a visible Activity, R or a recorder.
         if (takeoverManager == null) {
@@ -561,6 +570,7 @@ public class SignalService extends Service {
             startPropertyPollingFallback();
         }
         updateOverlayDecision();
+        if (externalSnapshot) parkingSnapshot.startExternal(getApplicationContext());
         return START_STICKY;
     }
 
@@ -662,7 +672,7 @@ public class SignalService extends Service {
     }
 
     private void onGearStateSample(int gear) {
-        currentGear = gear;
+        if (gear != Integer.MIN_VALUE) currentGear = gear;
         updateOemCameraAccess();
         reconcileOemAvmState();
         updateParkingGear(gear);
@@ -684,6 +694,8 @@ public class SignalService extends Service {
             if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key)
                     || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) {
                 mainHandler.post(this::applyOemCoexistState);
+            } else if (ParkingSnapshot.KEY_ENABLED.equals(key) && !ParkingSnapshot.isEnabled(sp)) {
+                parkingSnapshot.cancelAutomatic();
             } else if (UiPrefs.KEY_PARKING_REVERSE_FOREGROUND.equals(key)) {
                 mainHandler.post(()->{if(reverseForeground!=null)reverseForeground.vehicleSample(guidanceGear);});
             } else if (UiPrefs.KEY_PARKING_AUTO_CLOSE_ON_PARK.equals(key)) {
@@ -777,12 +789,12 @@ public class SignalService extends Service {
                 vehicleMotion=com.drivehub.kamera.steering.VehicleMotionSnapshot.value(speedKmh,rawGear,sampledAt);
                 ReverseForegroundController foregroundController=reverseForeground;
                 if(foregroundController!=null)foregroundController.sampleOnWorker();
-                if (gear != lastOemGear || (sampledAt - lastOemGearSampleMs >= 250
+                if (rawGear != lastOemGear || (sampledAt - lastOemGearSampleMs >= 250
                         && (gear == REVERSE_GEAR_VALUE
                         || UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(SignalService.this))))) {
-                    lastOemGear = gear;
+                    lastOemGear = rawGear;
                     lastOemGearSampleMs = sampledAt;
-                    mainHandler.post(() -> { if (oemLifecycleMonitoring&&token==oemMonitorGeneration) onGearStateSample(gear); });
+                    mainHandler.post(() -> { if (oemLifecycleMonitoring&&token==oemMonitorGeneration) onGearStateSample(rawGear); });
                 }
                 String state = SystemPropertiesHelper.getString(OEM_LIFECYCLE_PROP);
                 if (!state.equals(lastOemLifecycle)) {
@@ -929,6 +941,11 @@ public class SignalService extends Service {
     private void updateParkingGear(int gear) {
         parkClose.configure(UiPrefs.isParkingAutoCloseOnParkEnabled(UiPrefs.getPrefs(this)));
         ParkClosePolicy.Request close = parkClose.onGear(gear, MainActivity.foregroundCameraViewId());
+        if (gear != 1) {
+            parkingSnapshot.cancelAutomatic();
+        } else if (parkClose.enteredPark() && ParkingSnapshot.isEnabled(UiPrefs.getPrefs(this))) {
+            parkingSnapshot.startAutomatic(getApplicationContext());
+        }
         if (close != null) {
             DevRuntimeLog.add(TAG, "Parking close requested: P, transition=" + close.transition);
             sendBroadcast(new Intent(ACTION_CLOSE_ON_PARK).setPackage(getPackageName())
@@ -1487,6 +1504,7 @@ public class SignalService extends Service {
         mainHandler.removeCallbacks(laneChangeSpeedRunnable);
         mainHandler.removeCallbacks(oemOverlayRestoreRunnable);
         cancelParkingAutomation("service stopped");
+        parkingSnapshot.close();
         parkClose.reset();
         oemOverlayRecovery.cancel();
         hideCameraOverlays();

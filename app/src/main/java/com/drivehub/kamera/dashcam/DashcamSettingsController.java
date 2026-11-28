@@ -260,6 +260,13 @@ public final class DashcamSettingsController {
             BannerGroupViews errorRecoveredBanner) {
         if (swEnabled != null) {
             View root = swEnabled.getRootView();
+            Switch parkingSnapshot = root.findViewById(R.id.switchParkingSnapshot);
+            parkingSnapshot.setChecked(ParkingSnapshot.isEnabled(prefs));
+            parkingSnapshot.setOnCheckedChangeListener((button, checked) -> {
+                prefs.edit().putBoolean(ParkingSnapshot.KEY_ENABLED, checked).apply();
+                if (checked && android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.P)
+                    requestStoragePermissionIfNeeded();
+            });
             View positionPanel = root.findViewById(R.id.layoutDashcamStatusPosition);
             View positionExpand = root.findViewById(R.id.btnDashcamStatusPositionExpand);
             positionPanel.setVisibility(View.GONE);
@@ -309,14 +316,7 @@ public final class DashcamSettingsController {
                 }
                 prefs.edit().putBoolean(KEY_ENABLED, checked).apply();
                 if (checked) {
-                    if (!hasStoragePermission()) {
-                        ActivityCompat.requestPermissions(
-                                activity,
-                                new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE },
-                                REQ_STORAGE);
-                        Toast.makeText(activity, R.string.settings_storage_permission_required, Toast.LENGTH_SHORT)
-                                .show();
-                    }
+                    requestStoragePermissionIfNeeded();
                     saveFields(prefs, etRecordingFps, etSignature, etTestRecordDuration, false);
                     RecordingService.startIfDashcamEnabled(activity);
                 } else {
@@ -1100,9 +1100,11 @@ public final class DashcamSettingsController {
         return trimmed;
     }
 
-    private boolean hasStoragePermission() {
-        return ContextCompat.checkSelfPermission(activity,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    private void requestStoragePermissionIfNeeded() {
+        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED) return;
+        ActivityCompat.requestPermissions(activity, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+        Toast.makeText(activity, R.string.settings_storage_permission_required, Toast.LENGTH_SHORT).show();
     }
 
     private static File getDefaultRecordsBaseDir() {

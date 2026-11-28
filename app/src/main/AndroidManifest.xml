@@ -144,6 +144,16 @@
         </receiver>
 
         <receiver
+            android:name=".dashcam.ParkingSnapshotTriggerReceiver"
+            android:exported="true"
+            android:label="@string/shortcut_save_parking_snapshot">
+            <intent-filter>
+                <action android:name="com.drivehub.kamera.action.TRIGGER_PARKING_SNAPSHOT" />
+                <action android:name="com.mg4.control.action.SHORTCUT" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".signal.DigitalRearviewTriggerReceiver"
             android:enabled="true"
             android:exported="true"

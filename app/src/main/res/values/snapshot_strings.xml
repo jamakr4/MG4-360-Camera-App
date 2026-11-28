@@ -7,4 +7,7 @@
     <string name="settings_dev_snapshot_success">Saved all four cameras:\n%1$s\n\nIncludes left/right/front/rear PNG + raw UYVY and manifest.json. PNGs spatially weave the fields; moving objects may show interlace artifacts. The raw frames allow other deinterlacing locally.</string>
     <string name="settings_dev_snapshot_failed">Snapshot export failed:\n%1$s</string>
     <string name="settings_dev_snapshot_copy">Copy folder path</string>
+    <string name="parking_snapshot_title">Parking snapshot</string>
+    <string name="parking_snapshot_hint">When you shift into P, save one image from all four cameras, even with video recording off. The last 50 images are kept per storage location and may show people and license plates.</string>
+    <string name="shortcut_save_parking_snapshot">Save parking snapshot</string>
 </resources>

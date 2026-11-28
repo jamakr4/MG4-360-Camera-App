@@ -13,6 +13,7 @@ import androidx.test.espresso.ViewInteraction;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.drivehub.kamera.MainActivity;
+import com.drivehub.kamera.dashcam.ParkingSnapshot;
 import com.drivehub.kamera.birdseye.BirdseyeCarColor;
 import com.drivehub.kamera.R;
 
@@ -35,6 +36,28 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class ParkingSettingsInstrumentedTest {
+    @Test public void parkingSnapshotDefaultsOffAndPersistsInDashcamSettings() {
+        SharedPreferences prefs = UiPrefs.getPrefs(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        Object saved = prefs.getAll().get(ParkingSnapshot.KEY_ENABLED);
+        prefs.edit().remove(ParkingSnapshot.KEY_ENABLED).commit();
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            onView(withId(R.id.btnSettings)).perform(click());
+            dialogView(R.id.tabDashcam).perform(click());
+            dialogView(R.id.switchParkingSnapshot).perform(scrollTo()).check(matches(not(isChecked()))).perform(click());
+            assertTrue(ParkingSnapshot.isEnabled(prefs));
+            dialogView(R.id.btnClose).perform(click());
+            scenario.recreate();
+            onView(withId(R.id.btnSettings)).perform(click());
+            dialogView(R.id.tabDashcam).perform(click());
+            dialogView(R.id.switchParkingSnapshot).perform(scrollTo()).check(matches(isChecked()));
+        } finally {
+            SharedPreferences.Editor edit = prefs.edit();
+            if (saved instanceof Boolean) edit.putBoolean(ParkingSnapshot.KEY_ENABLED, (Boolean) saved);
+            else edit.remove(ParkingSnapshot.KEY_ENABLED);
+            edit.commit();
+        }
+    }
+
     @Test public void blackBoxDefaultsOnAndPersistsAcrossActivityRecreation() {
         SharedPreferences prefs=UiPrefs.getPrefs(InstrumentationRegistry.getInstrumentation().getTargetContext());
         String key=UiPrefs.KEY_PARKING_BIRDSEYE_BLACK_BOX;boolean had=prefs.contains(key),saved=prefs.getBoolean(key,true);
