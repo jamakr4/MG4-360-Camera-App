@@ -25,4 +25,10 @@ public class ParkingSignalProbeTest {
     @Test public void everyProbedIdHasAName() {
         assertEquals(ParkingSignalProbe.IDS.length, ParkingSignalProbe.NAMES.length);
     }
+
+    @Test public void valueTypeFollowsThePropertyTypeBits() {
+        assertEquals(Integer.class, ParkingSignalProbe.valueType(0x2140b972)); // FRT_LEFT_OBS_SHOW, INT32
+        assertEquals(Float.class, ParkingSignalProbe.valueType(0x2160a1cc));   // WHL_GND_VEL_L_DRVN, FLOAT
+        assertEquals(Long[].class, ParkingSignalProbe.valueType(0x11510306)); // WHEEL_TICK, INT64_VEC
+    }
 }
