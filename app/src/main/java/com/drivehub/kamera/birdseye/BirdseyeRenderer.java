@@ -308,10 +308,12 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                 android.opengl.Matrix.orthoM(topMvp,0,cx-mesh.groundWidth/2,cx+mesh.groundWidth/2,
                         cy+mesh.groundHeight/2,cy-mesh.groundHeight/2,-100,100);
             }
-            if(currentScene!=null&&pdcGeometry!=null&&(mask&8)!=0&&!pdcUnavailable) {
+            if(currentScene!=null&&pdcGeometry!=null&&(mask&12)!=0&&!pdcUnavailable) {
                 try {
                 if(pdcPass==null)pdcPass=new PdcGroundPass();
-                pdcPass.draw(topMvp,currentScene,pdcGeometry.bars(currentScene.car,SystemClock.elapsedRealtime()));
+                long now=SystemClock.elapsedRealtime();
+                if((mask&8)!=0)pdcPass.draw(topMvp,currentScene,pdcGeometry.bars(currentScene.car,now));
+                if((mask&4)!=0)pdcPass.draw(topMvp,currentScene,pdcGeometry.frontBars(currentScene.car,now));
                 } catch(RuntimeException optionalOverlayFailure) {
                     pdcUnavailable=true;
                     if(pdcPass!=null){pdcPass.close();pdcPass=null;}

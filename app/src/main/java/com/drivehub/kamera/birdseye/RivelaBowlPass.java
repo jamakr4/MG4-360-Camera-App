@@ -130,6 +130,7 @@ final class RivelaBowlPass {
         GLES20.glDisable(GLES20.GL_CULL_FACE);GLES20.glFrontFace(GLES20.GL_CCW);
         disableAttributes();
         if(geometry!=null&&(freshMask&8)!=0)pdc.draw(mvp,scene,geometry.bars(scene.car,nowMs));
+        if(geometry!=null&&(freshMask&4)!=0)pdc.draw(mvp,scene,geometry.frontBars(scene.car,nowMs));
         if(guideFrame.visible()) {
             if(guides==null)guides=new WheelGuidePass();
             guides.draw(mvp,scene,guideFrame,false);
