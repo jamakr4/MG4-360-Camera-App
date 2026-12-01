@@ -483,6 +483,13 @@ public final class UiPrefs {
                 prefs.getInt(KEY_DEV_OEM_AVM_MAX_SPEED_KMH, DEFAULT_DEV_OEM_AVM_MAX_SPEED_KMH));
     }
 
+    /** Dev: record every manoeuvre to CSV for offline development and replay. */
+    public static final String KEY_DEV_MANOEUVRE_RECORDER = "devManoeuvreRecorder";
+
+    public static boolean isDevManoeuvreRecorderEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_MANOEUVRE_RECORDER, false);
+    }
+
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_DEV_PERFORMANCE_OVERLAY_ENABLED, false);
     }

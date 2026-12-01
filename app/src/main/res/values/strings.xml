@@ -406,4 +406,7 @@
     <string name="surround_label_2d" translatable="false">2D</string>
     <string name="surround_label_3d" translatable="false">3D</string>
     <string name="birdseye_calibration_rechecking">Rechecking vehicle calibration…</string>
+    <string name="settings_dev_manoeuvre_recorder">Manoeuvre recorder</string>
+    <string name="settings_dev_manoeuvre_recorder_enabled">Record manoeuvres</string>
+    <string name="settings_dev_manoeuvre_recorder_hint">In R or below 10 km/h, writes gear, speed, steering, wheel speeds and both PDC rows every 100 ms. The ten newest manoeuvres go out with the OEM diagnostic export, for offline development and replay.</string>
 </resources>
