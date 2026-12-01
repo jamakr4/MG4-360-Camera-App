@@ -497,6 +497,13 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
     }
 
+    /** Dev: loop a recorded manoeuvre in place of the PDC sources (never in R or moving). */
+    public static final String KEY_DEV_MANOEUVRE_REPLAY = "devManoeuvreReplay";
+
+    public static boolean isDevManoeuvreReplayEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_MANOEUVRE_REPLAY, false);
+    }
+
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_DEV_PERFORMANCE_OVERLAY_ENABLED, false);
     }

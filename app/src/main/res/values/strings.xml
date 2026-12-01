@@ -412,4 +412,7 @@
     <string name="settings_dev_reverse_companion">Reverse companion</string>
     <string name="settings_dev_reverse_companion_enabled">Show PDC above the OEM rear view</string>
     <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws this app\'s front and rear PDC readings in the top-left corner above the stock rear view, without taking the cameras. Touches pass through to the OEM screen. For testing new parking features next to the stock view.</string>
+    <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
+    <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
+    <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P or N with the car still: never in R or while moving. Shows in the reverse companion.</string>
 </resources>

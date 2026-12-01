@@ -148,6 +148,7 @@ public final class SettingsDialogController {
         wireDevLogControls();
         wireReverseCompanion(prefs);
         wireManoeuvreRecorder(prefs);
+        wireManoeuvreReplay(prefs);
         wireDashcamAdvancedNavigation();
         wireTabs();
         wireDevUnlock();
@@ -712,6 +713,16 @@ public final class SettingsDialogController {
                 prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
     }
 
+    private void wireManoeuvreReplay(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevManoeuvreReplay);
+        if (toggle == null) return;
+        toggle.setChecked(UiPrefs.isDevManoeuvreReplayEnabled(prefs));
+        toggle.setOnCheckedChangeListener((button, enabled) -> {
+            prefs.edit().putBoolean(UiPrefs.KEY_DEV_MANOEUVRE_REPLAY, enabled).apply();
+            if (enabled && !SignalService.isRunning()) SignalService.start(activity);
+        });
+    }
+
     private void wireDevLogControls() {
         if (views.btnDevStatusLogClear == null) return;
         views.btnDevStatusLogClear.setOnClickListener(v -> {
@@ -720,7 +731,7 @@ public final class SettingsDialogController {
             if (views.tvDevStatusEventLog != null) {
                 views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
                 TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status());
+                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
                 refreshSteeringStatus();
             }
         });
@@ -889,7 +900,7 @@ public final class SettingsDialogController {
         if (views.sectionDevStatus != null && views.sectionDevStatus.getVisibility() == View.VISIBLE)
             com.drivehub.kamera.parking.ParkingSignalProbe.refresh(activity);
         TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status());
+        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
     }
 
     private void refreshSteeringStatus() {

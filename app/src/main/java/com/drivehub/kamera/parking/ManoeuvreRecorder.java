@@ -91,7 +91,8 @@ public final class ManoeuvreRecorder {
             if (!running)
                 return;
             long now = SystemClock.elapsedRealtime();
-            if (PdcReader.pdcWindow()) {
+            // Real signals only: a replay must never be recorded as a manoeuvre.
+            if (PdcReader.realWindow() && !ManoeuvreReplay.active()) {
                 lastWindowMs = now;
                 if (!inManoeuvre)
                     beginManoeuvre();

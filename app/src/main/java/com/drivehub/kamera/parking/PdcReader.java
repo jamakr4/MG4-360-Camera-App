@@ -33,8 +33,13 @@ public final class PdcReader {
     /** The OEM front sensors work in slow manoeuvres; above this the front bars would only distract. */
     static final float FRONT_MAX_KMH = 10;
 
-    /** Reverse, or a known speed slow enough for front PDC. Unknown speed counts as moving (#147). */
+    /** pdcWindow, or a replay in progress. */
     public static boolean pdcWindow() {
+        return ManoeuvreReplay.active() || realWindow();
+    }
+
+    /** Reverse, or a known speed slow enough for front PDC. Unknown speed counts as moving (#147). */
+    public static boolean realWindow() {
         if (SignalService.isReverseActive())
             return true;
         float kmh = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
@@ -133,6 +138,15 @@ public final class PdcReader {
     private void tick(int token) {
         if (token != generation)
             return;
+        if (ManoeuvreReplay.active()) {
+            ManoeuvreLog row = ManoeuvreReplay.step(SystemClock.elapsedRealtime());
+            if (row != null) {
+                publish(row.pdc.restamp(SystemClock.elapsedRealtime()), "REPLAY " + ManoeuvreReplay.source(), token);
+                if (token == generation)
+                    io.postDelayed(() -> tick(token), 100);
+                return;
+            }
+        }
         PdcSnapshot value = PdcSnapshot.EMPTY;
         String state = "outside R";
         try {

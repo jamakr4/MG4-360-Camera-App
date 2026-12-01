@@ -531,6 +531,8 @@ public class SignalService extends Service {
         ipkRearview = new IpkCameraOverlay(this);
         systemPerformanceOverlay = new SystemPerformanceOverlay(this);
         reverseCompanion = new com.drivehub.kamera.parking.ReverseCompanionOverlay(this);
+        com.drivehub.kamera.parking.ManoeuvreReplay.sync(this,
+                UiPrefs.isDevManoeuvreReplayEnabled(UiPrefs.getPrefs(this)));
         manoeuvreRecorder = new com.drivehub.kamera.parking.ManoeuvreRecorder(this);
         syncManoeuvreRecorder();
         NotificationChannelHelper.ensureChannel(this, CHANNEL_ID, "MG4 Signal");
@@ -698,8 +700,10 @@ public class SignalService extends Service {
     private void syncReverseCompanion() {
         if (reverseCompanion == null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
-        reverseCompanion.update(currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
-                && UiPrefs.isDevReverseCompanionEnabled(prefs));
+        // A replay also shows it, so the emulator or a parked car can display the replayed manoeuvre.
+        reverseCompanion.update(UiPrefs.isDevReverseCompanionEnabled(prefs)
+                && (currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
+                        || com.drivehub.kamera.parking.ManoeuvreReplay.active()));
     }
 
     private boolean isOemCoexistActive() {
@@ -716,6 +720,10 @@ public class SignalService extends Service {
         oemCoexistPrefListener = (sp, key) -> {
             if (UiPrefs.KEY_DEV_MANOEUVRE_RECORDER.equals(key)) mainHandler.post(this::syncManoeuvreRecorder);
             if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
+            if (UiPrefs.KEY_DEV_MANOEUVRE_REPLAY.equals(key)) mainHandler.post(() -> {
+                com.drivehub.kamera.parking.ManoeuvreReplay.sync(this, UiPrefs.isDevManoeuvreReplayEnabled(sp));
+                syncReverseCompanion();
+            });
             if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key)
                     || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) {
                 mainHandler.post(this::applyOemCoexistState);
