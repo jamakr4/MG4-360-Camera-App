@@ -190,12 +190,8 @@ public final class SettingsDialogController {
     private void applyDialogWindowSize(Dialog d) {
         Window w = d.getWindow();
         if (w == null) return;
-        float density = activity.getResources().getDisplayMetrics().density;
-        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
-        int horizontalMargin = (int) (48 * density);
-        int preferredWidth = (int) (880 * density);
-        int dialogWidth = Math.min(preferredWidth, screenWidth - horizontalMargin);
-        w.setLayout(dialogWidth, (int) (560 * density));
+        // Full app area: at arm's length nothing should be shrunk to fit a card (#164).
+        w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
     }
 
     // ---------------------------------------------------------------- bind + wire
