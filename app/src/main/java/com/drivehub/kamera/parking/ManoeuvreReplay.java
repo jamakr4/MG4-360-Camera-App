@@ -18,13 +18,13 @@ import java.util.List;
 /**
  * Dev: plays a recorded manoeuvre in a loop in place of the PDC sources and feeds the
  * odometry, so parking features can be checked on the emulator or a parked car. It
- * refuses to run in R or while the car moves: a replayed obstacle must never stand in
- * for a real one. Source: Download/evsuite-replay.csv, else the newest recording, else
+ * runs only in P, or with no gear at all (emulator), and with the car still: a replayed
+ * obstacle must never stand in for a real one. Source: Download/evsuite-replay.csv, else the newest recording, else
  * the bundled sample.
  */
 public final class ManoeuvreReplay {
     static final String DOWNLOAD_NAME = "evsuite-replay.csv", ASSET = "replay/sample-manoeuvre.csv";
-    static final int REVERSE_GEAR = 2;
+    static final int PARK_GEAR = 1, REVERSE_GEAR = 2;
     private static volatile List<ManoeuvreLog> rows;
     private static volatile boolean enabled;
     private static volatile String source = "off";
@@ -58,7 +58,7 @@ public final class ManoeuvreReplay {
         return source;
     }
 
-    /** Replaying, and the real car is not in R and not moving (unknown speed: emulator). */
+    /** Replaying, and the real car is in P (or reports no gear: emulator) and not moving. */
     public static boolean active() {
         if (!enabled)
             return false;
@@ -67,7 +67,7 @@ public final class ManoeuvreReplay {
     }
 
     static boolean carAllows(int gear, float speedKmh) {
-        return gear != REVERSE_GEAR && (Float.isNaN(speedKmh) || speedKmh < 1);
+        return (gear == PARK_GEAR || gear <= 0) && (Float.isNaN(speedKmh) || speedKmh < 1);
     }
 
     /** The row for this instant; restarts the odometry when the loop wraps. */

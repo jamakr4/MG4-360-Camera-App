@@ -337,5 +337,5 @@
     <string name="settings_dev_reverse_companion_hint">En R avec la caméra OEM autorisée, affiche en haut à gauche, par-dessus la vue arrière d\'origine, les radars avant et arrière lus par cette app, sans prendre les caméras. Les appuis passent à l\'écran OEM. Pour tester les nouvelles fonctions de stationnement à côté de la vue d\'origine.</string>
     <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
-    <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P ou N, voiture à l\'arrêt : jamais en R ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>
+    <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P, voiture à l\'arrêt : jamais en R, N, D ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>
 </resources>

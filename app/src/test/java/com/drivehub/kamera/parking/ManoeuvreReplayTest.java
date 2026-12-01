@@ -9,8 +9,10 @@ import org.junit.Test;
 public class ManoeuvreReplayTest {
     @Test public void replayNeverRunsInReverseOrWhileMoving() {
         assertFalse(ManoeuvreReplay.carAllows(ManoeuvreReplay.REVERSE_GEAR, 0));
-        assertFalse(ManoeuvreReplay.carAllows(1, 5));
-        assertTrue(ManoeuvreReplay.carAllows(1, 0));
+        assertFalse(ManoeuvreReplay.carAllows(ManoeuvreReplay.PARK_GEAR, 5));
+        assertFalse(ManoeuvreReplay.carAllows(3, 0)); // N
+        assertFalse(ManoeuvreReplay.carAllows(4, 0)); // D, standing: could creep
+        assertTrue(ManoeuvreReplay.carAllows(ManoeuvreReplay.PARK_GEAR, 0));
         assertTrue(ManoeuvreReplay.carAllows(-1, Float.NaN)); // emulator: no gear, no speed
     }
 
