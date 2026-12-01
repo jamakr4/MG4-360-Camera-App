@@ -490,6 +490,13 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_DEV_MANOEUVRE_RECORDER, false);
     }
 
+    /** Dev: PDC companion drawn above the OEM rear view while Allow OEM holds the cameras. */
+    public static final String KEY_DEV_REVERSE_COMPANION = "devReverseCompanion";
+
+    public static boolean isDevReverseCompanionEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
+    }
+
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_DEV_PERFORMANCE_OVERLAY_ENABLED, false);
     }

@@ -146,6 +146,7 @@ public final class SettingsDialogController {
         wireAppearance(prefs);
         wireAmbientBrightness(prefs);
         wireDevLogControls();
+        wireReverseCompanion(prefs);
         wireManoeuvreRecorder(prefs);
         wireDashcamAdvancedNavigation();
         wireTabs();
@@ -700,6 +701,15 @@ public final class SettingsDialogController {
             prefs.edit().putBoolean(UiPrefs.KEY_DEV_MANOEUVRE_RECORDER, enabled).apply();
             if (enabled && !SignalService.isRunning()) SignalService.start(activity);
         });
+    }
+
+    private void wireReverseCompanion(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevReverseCompanion);
+        if (toggle == null) return;
+        toggle.setChecked(UiPrefs.isDevReverseCompanionEnabled(prefs));
+        // SignalService listens to this key and shows the companion on the next R with Allow OEM.
+        toggle.setOnCheckedChangeListener((button, enabled) ->
+                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
     }
 
     private void wireDevLogControls() {
