@@ -248,7 +248,8 @@ public final class OemTakeoverManager implements AutoCloseable {
             catch (java.io.IOException ignored) { /* No log yet. */ }
         }
         text.append("\nCurrent rear PDC (levels left / mid-left / mid-right / right):\n")
-                .append(com.drivehub.kamera.parking.PdcReader.diagnostic()).append('\n');
+                .append(com.drivehub.kamera.parking.PdcReader.diagnostic()).append('\n')
+                .append('\n').append(com.drivehub.kamera.parking.ParkingSignalProbe.result()).append('\n');
         return text.toString();
     }
 
