@@ -7,6 +7,10 @@ import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import com.drivehub.kamera.R;
+import com.drivehub.kamera.dashcam.ParkingSnapshotTriggerReceiver;
+import com.drivehub.kamera.signal.SignalService;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
@@ -32,13 +36,31 @@ public class RemoteRecordingContractTest {
     @Test public void discoveryAndWrongActionsNeverExecuteCommands() {
         Capture context = new Capture();
         for (BroadcastReceiver receiver : new BroadcastReceiver[]{new StartContinuousReceiver(), new StopContinuousReceiver(),
-                new QueryStateReceiver(), new TestUsbWriteReceiver()}) {
+                new QueryStateReceiver(), new TestUsbWriteReceiver(), new ParkingSnapshotTriggerReceiver()}) {
             receiver.onReceive(context, null);
             receiver.onReceive(context, new Intent("com.mg4.control.action.SHORTCUT"));
             receiver.onReceive(context, new Intent("wrong_action"));
         }
         assertNull(context.service);
         assertNull(context.result);
+    }
+
+    @Test public void parkingShortcutIsDiscoverableAndForwardsOnlyItsCaptureAction() {
+        String action = ParkingSnapshotTriggerReceiver.ACTION_TRIGGER_PARKING_SNAPSHOT;
+        PackageManager pm = target.getPackageManager();
+        Intent query = new Intent("com.mg4.control.action.SHORTCUT").setPackage(target.getPackageName());
+        ResolveInfo shortcut = pm.queryBroadcastReceivers(query, PackageManager.GET_RESOLVED_FILTER).stream()
+                .filter(info -> ParkingSnapshotTriggerReceiver.class.getName().equals(info.activityInfo.name))
+                .findFirst().orElseThrow(AssertionError::new);
+        assertTrue(shortcut.activityInfo.exported);
+        assertNull(shortcut.activityInfo.permission);
+        assertEquals(target.getString(R.string.shortcut_save_parking_snapshot), shortcut.loadLabel(pm).toString());
+        assertTrue(shortcut.filter.hasAction(action));
+
+        Capture context = new Capture();
+        new ParkingSnapshotTriggerReceiver().onReceive(context, new Intent(action));
+        assertEquals(new ComponentName(target, SignalService.class), context.service.getComponent());
+        assertEquals(action, context.service.getAction());
     }
 
     @Test public void startForwardsStringExtrasToForegroundServiceWithoutAnActivity() {

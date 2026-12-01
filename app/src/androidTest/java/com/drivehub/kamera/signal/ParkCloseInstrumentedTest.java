@@ -17,6 +17,9 @@ import com.drivehub.kamera.MainActivity;
 import com.drivehub.kamera.R;
 import com.drivehub.kamera.dashcam.DashcamSettingsController;
 import com.drivehub.kamera.settings.UiPrefs;
+import com.drivehub.kamera.dashcam.ParkingSnapshot;
+import com.drivehub.kamera.dashcam.ParkingSnapshotTriggerReceiver;
+import com.drivehub.kamera.dev.DevRuntimeLog;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -39,7 +42,7 @@ public class ParkCloseInstrumentedTest {
             UiPrefs.KEY_OEM_AVM_COEXIST, UiPrefs.KEY_OEM_AVM_ACTIVE,
             UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED, UiPrefs.KEY_OEM_TAKEOVER_YIELD,
             UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED, UiPrefs.KEY_DIGITAL_REARVIEW_ENABLED,
-            UiPrefs.KEY_OVERLAY_ON_SIGNAL, DashcamSettingsController.KEY_ENABLED};
+            UiPrefs.KEY_OVERLAY_ON_SIGNAL, DashcamSettingsController.KEY_ENABLED, ParkingSnapshot.KEY_ENABLED};
 
     private static void main(Runnable run) { InstrumentationRegistry.getInstrumentation().runOnMainSync(run); }
     private static Object get(Object object, String name) {
@@ -67,7 +70,7 @@ public class ParkCloseInstrumentedTest {
 
     @Before public void oemAllowedFixture() throws Exception {
         prefs = UiPrefs.getPrefs(context); saved = prefs.getAll();
-        prefs.edit().remove(UiPrefs.KEY_PARKING_AUTO_CLOSE_ON_PARK)
+        prefs.edit().remove(ParkingSnapshot.KEY_ENABLED).remove(UiPrefs.KEY_PARKING_AUTO_CLOSE_ON_PARK)
                 .putBoolean(UiPrefs.KEY_PARKING_AUTO_CLOSE, false)
                 .putBoolean(UiPrefs.KEY_PARKING_AUTO_OPEN_DRIVE, false)
                 .putBoolean(UiPrefs.KEY_OEM_AVM_COEXIST, true)
@@ -117,6 +120,35 @@ public class ParkCloseInstrumentedTest {
             invoke("startOemLifecycleMonitor", new Class[]{});
         });
         SignalService.refreshCameraAccess(context);
+    }
+
+    @Test public void externalSnapshotReachesCaptureWithoutParkOrAutomaticRecording() {
+        prefs.edit().putBoolean(UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED, true).commit();
+        assertFalse(ParkingSnapshot.isEnabled(prefs));
+        assertFalse(prefs.getBoolean(DashcamSettingsController.KEY_ENABLED, false));
+        gear(4);
+        DevRuntimeLog.clear();
+        context.sendBroadcast(new Intent(context, ParkingSnapshotTriggerReceiver.class)
+                .setAction(ParkingSnapshotTriggerReceiver.ACTION_TRIGGER_PARKING_SNAPSHOT));
+        await(() -> DevRuntimeLog.snapshot().contains("Camera access paused"));
+        assertFalse(ParkingSnapshot.isEnabled(prefs));
+        assertFalse(MainActivity.isMainVisible());
+    }
+
+    @Test public void backgroundParkRequestsSnapshotEvenWhenRecordingAndAutoCloseAreOff() {
+        prefs.edit().putBoolean(ParkingSnapshot.KEY_ENABLED, true)
+                .putBoolean(UiPrefs.KEY_PARKING_AUTO_CLOSE_ON_PARK, false)
+                .putBoolean(UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED, true).commit();
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        main(() -> invoke("stopOemLifecycleMonitor", new Class[]{}));
+        assertFalse(MainActivity.isMainVisible());
+        assertFalse(prefs.getBoolean(DashcamSettingsController.KEY_ENABLED, false));
+        DevRuntimeLog.clear();
+        gear(3);
+        gear(1);
+        await(() -> DevRuntimeLog.snapshot().contains("Camera access paused"));
+        gear(1);
+        assertEquals(2, DevRuntimeLog.snapshot().split("Camera access paused", -1).length);
     }
 
     @Test public void manualViewsCloseFromReverseNeutralAndDriveWithOemAllowed() {

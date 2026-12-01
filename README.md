@@ -125,7 +125,7 @@ A community camera mod for the MG4 EV (AAOS 9, pre-2026 facelift), featuring liv
 
 - **OEM 360 AVM coexistence**: can briefly yield camera access so the stock reverse/360 view still opens when needed.
 - **Full Screen**: the app hides the (side) navigationbar and also the top bar on demand to get extra space.
-- **External trigger support**: send `com.drivehub.kamera.action.TRIGGER_DASHCAM_EVENT` from ADB or another app to save an event clip. Compatible [MG4Control](https://github.com/SliDeeN/MG4Control) versions also support direct `App function` shortcuts for **Save dashcam event**, **Toggle digital rearview**, and **Toggle IPK rearview Wide/Normal**.
+- **External trigger support**: send `com.drivehub.kamera.action.TRIGGER_DASHCAM_EVENT` from ADB or another app to save an event clip. Compatible [MG4Control](https://github.com/SliDeeN/MG4Control) versions also support direct `App function` shortcuts for **Save dashcam event**, **Save parking snapshot**, **Toggle digital rearview**, and **Toggle IPK rearview Wide/Normal**.
 - **Experimental surveillance recording**: compatible MG4Control versions can start a separate recording session for up to two hours, then restore the previous dashcam setting.
 - **Auto language selection**: English, German, French and Czech (cs-CZ) are selected automatically from the vehicle language.
 
@@ -330,6 +330,8 @@ To use it:
 4. Optional: in `Settings`, enable the global OEM 360° AVM setting if you still want to use the stock reverse/360 camera app alongside the custom features (recommended).
 5. Use `Trigger event save` in the app, the hazard-light trigger, or an external broadcast to save an event clip.
 
+**Parking snapshot** in Dashcam settings is off by default. Enable it to save one 1440 × 960 JPEG when shifting from R, D or N into P, even with the camera view closed and video recording off. The top row shows front and rear, the bottom row shows left and right. Each selected dashcam storage location keeps its last 50 images in `Parking snapshot/`. People and license plates may be visible. If the cameras or storage are unavailable, the app skips that snapshot and records the reason in the Dev Status event log.
+
 Notes:
 
 - One normal rolling clip is 30 seconds long.
@@ -420,10 +422,18 @@ With a version of [MG4Control](https://github.com/SliDeeN/MG4Control) that suppo
 - **Toggle digital rearview** — switches the digital rearview on or off each time the shortcut is triggered.
 - **Toggle IPK rearview Wide/Normal** — switches the saved IPK view between the full Wide image and the corrected Normal view. It only changes the view selection, leaving the mirror enable state and display target intact.
 - **Save dashcam event** — saves an event recording. If continuous recording is off, it starts a future-only event recording.
+- **Save parking snapshot** — saves one four-camera JPEG on demand, in any gear, including when automatic parking snapshots and video recording are off. It uses the same `Parking snapshot/` folder and 50-image limit. Repeated triggers while an external request is pending share that request.
 
 The function names follow the system language. No extras are needed. The companion trigger apps and existing broadcast actions remain supported; use MG4Control's `Broadcast` option if you want to set rearview explicitly with the Boolean `enabled` extra.
 
 Integration reference: [MG4Control receiver discovery and invocation](https://github.com/SliDeeN/MG4Control/issues/172#issuecomment-6522784068).
+
+To trigger a parking snapshot from ADB, use the following broadcast. Companion apps can send the same action to the same component without extras.
+
+```sh
+adb shell am broadcast -n com.drivehub.kamera/.dashcam.ParkingSnapshotTriggerReceiver \
+  -a com.drivehub.kamera.action.TRIGGER_PARKING_SNAPSHOT
+```
 
 The IPK view is also exposed through `com.drivehub.kamera.action.SET_DIGITAL_REARVIEW_IPK_VIEW`:
 

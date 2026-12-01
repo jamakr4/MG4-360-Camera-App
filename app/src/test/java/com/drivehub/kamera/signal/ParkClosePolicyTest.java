@@ -4,6 +4,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ParkClosePolicyTest {
+    @Test public void eachParkEdgeIsVisibleWithAutoCloseOffAndNoForegroundView() {
+        ParkClosePolicy policy = new ParkClosePolicy();
+        policy.configure(false);
+        policy.onGear(1, null);
+        assertFalse(policy.enteredPark());
+        for (int gear : new int[]{2, 3, 4}) {
+            policy.onGear(gear, null);
+            assertNull(policy.onGear(1, null));
+            assertTrue(policy.enteredPark());
+            policy.onGear(1, null);
+            assertFalse(policy.enteredPark());
+            policy.onGear(gear, null);
+            policy.onGear(0, null);
+            policy.onGear(1, null);
+            assertFalse(policy.enteredPark());
+        }
+    }
+
     @Test public void eachDrivingGearToParkClosesExactlyOnce() {
         for (int gear : new int[]{2, 3, 4}) {
             ParkClosePolicy p = new ParkClosePolicy();

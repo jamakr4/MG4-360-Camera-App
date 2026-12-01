@@ -7,4 +7,7 @@
     <string name="settings_dev_snapshot_success">Všechny čtyři kamery uloženy:\n%1$s\n\nObsahuje levý/pravý/přední/zadní obraz PNG, surové UYVY a manifest.json. PNG prostorově prokládají půlsnímky; pohybující se objekty mohou mít artefakty prokládání. Surové snímky umožňují místní použití jiných metod odstranění prokládání.</string>
     <string name="settings_dev_snapshot_failed">Export snímků selhal:\n%1$s</string>
     <string name="settings_dev_snapshot_copy">Kopírovat cestu ke složce</string>
+    <string name="parking_snapshot_title">Parkovací snímek</string>
+    <string name="parking_snapshot_hint">Při zařazení P se uloží jeden snímek ze všech čtyř kamer, i když je záznam videa vypnutý. Na každém úložišti zůstane posledních 50 snímků. Mohou na nich být vidět lidé a registrační značky.</string>
+    <string name="shortcut_save_parking_snapshot">Uložit parkovací snímek</string>
 </resources>

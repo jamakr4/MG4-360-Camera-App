@@ -7,4 +7,7 @@
     <string name="settings_dev_snapshot_success">Alle vier Kameras gespeichert:\n%1$s\n\nEnthält left/right/front/rear als PNG und UYVY sowie manifest.json. Die PNGs setzen die Halbbilder räumlich zusammen; bewegte Objekte können Kammartefakte zeigen. Die Rohframes erlauben anderes Deinterlacing am Rechner.</string>
     <string name="settings_dev_snapshot_failed">Bilderexport fehlgeschlagen:\n%1$s</string>
     <string name="settings_dev_snapshot_copy">Ordnerpfad kopieren</string>
+    <string name="parking_snapshot_title">Parkaufnahme</string>
+    <string name="parking_snapshot_hint">Beim Wechsel nach P wird ein Bild aus allen vier Kameras gespeichert, auch bei ausgeschalteter Videoaufnahme. Pro Speicherort bleiben die letzten 50 Bilder erhalten. Personen und Kennzeichen können sichtbar sein.</string>
+    <string name="shortcut_save_parking_snapshot">Parkaufnahme speichern</string>
 </resources>
