@@ -483,11 +483,25 @@ public final class UiPrefs {
                 prefs.getInt(KEY_DEV_OEM_AVM_MAX_SPEED_KMH, DEFAULT_DEV_OEM_AVM_MAX_SPEED_KMH));
     }
 
+    /** Dev: record every manoeuvre to CSV for offline development and replay. */
+    public static final String KEY_DEV_MANOEUVRE_RECORDER = "devManoeuvreRecorder";
+
+    public static boolean isDevManoeuvreRecorderEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_MANOEUVRE_RECORDER, false);
+    }
+
     /** Dev: PDC companion drawn above the OEM rear view while Allow OEM holds the cameras. */
     public static final String KEY_DEV_REVERSE_COMPANION = "devReverseCompanion";
 
     public static boolean isDevReverseCompanionEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
+    }
+
+    /** Dev: loop a recorded manoeuvre in place of the PDC sources (never in R or moving). */
+    public static final String KEY_DEV_MANOEUVRE_REPLAY = "devManoeuvreReplay";
+
+    public static boolean isDevManoeuvreReplayEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_MANOEUVRE_REPLAY, false);
     }
 
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {
