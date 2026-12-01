@@ -3,6 +3,7 @@
 #include <jni.h>
 #include "side_camera_preview.h"
 #include "camera_access_gate.h"
+#include "ambient_mirror_tap.h"
 #include "ipk_rearview.h"
 
 #include <string>
@@ -36,6 +37,8 @@ int64_t sideCameraPreviewAgeMs(int side);
 bool attachBirdseye(int owner, int camera, bool fullSnapshot = false);
 // Ownership-only consumers: no image copies, conversion, GL or encoder.
 std::array<int64_t,24> cameraHealth();
+void enableAmbientSampling(bool enabled);
+bool readAmbientMirror(int videoIndex, int64_t afterMs, AmbientMirrorTap::Reading& result);
 std::string drainCameraEvents();
 bool holdCamera(int owner,int camera);
 void releaseCameraHold(int owner);

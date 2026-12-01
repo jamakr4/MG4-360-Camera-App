@@ -1,6 +1,7 @@
 package com.drivehub.kamera.signal;
 
 import com.drivehub.kamera.R;
+import com.drivehub.kamera.ambient.AmbientBrightnessService;
 
 import com.drivehub.kamera.MainActivity;
 import com.drivehub.kamera.CameraProbe;
@@ -96,6 +97,7 @@ public class SignalService extends Service {
     }
 
     private Object car;
+    private AmbientBrightnessService ambientBrightness;
     private Object lampManager;
     private Object lampCallbackProxy;
     private android.content.BroadcastReceiver debugBroadcastReceiver;
@@ -537,6 +539,7 @@ public class SignalService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build();
         startForeground(NOTIF_ID, n);
+        if (ambientBrightness == null) ambientBrightness = new AmbientBrightnessService(this);
         // Reserve camera devices as soon as the foreground service is established. This
         // must not wait for model preparation, a visible Activity, R or a recorder.
         if (takeoverManager == null) {
@@ -1440,6 +1443,7 @@ public class SignalService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (ambientBrightness != null) ambientBrightness.close();
         if (systemPerformanceOverlay != null) {
             systemPerformanceOverlay.stop();
             systemPerformanceOverlay = null;
