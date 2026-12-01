@@ -1,0 +1,5 @@
+<resources>
+    <string name="ambient_title">Automatic display brightness</string>
+    <string name="ambient_hint">Uses the mirror cameras and sun position. Manual brightness is kept until a significant, sustained change in lighting. Disable all other automatic brightness controls to prevent conflicting adjustments.</string>
+    <string name="ambient_manual_override">Manual until lighting changes · reference %1$s%% · grace %2$.1f s · change %3$.1f/3 s</string>
+</resources>

@@ -1,6 +1,7 @@
 package com.drivehub.kamera.signal;
 
 import com.drivehub.kamera.R;
+import com.drivehub.kamera.ambient.AmbientBrightnessService;
 
 import com.drivehub.kamera.MainActivity;
 import com.drivehub.kamera.CameraProbe;
@@ -98,6 +99,7 @@ public class SignalService extends Service {
     }
 
     private Object car;
+    private AmbientBrightnessService ambientBrightness;
     private Object lampManager;
     private Object lampCallbackProxy;
     private android.content.BroadcastReceiver debugBroadcastReceiver;
@@ -540,6 +542,7 @@ public class SignalService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build();
         startForeground(NOTIF_ID, n);
+        if (ambientBrightness == null) ambientBrightness = new AmbientBrightnessService(this);
         boolean externalSnapshot = intent != null
                 && ParkingSnapshotTriggerReceiver.ACTION_TRIGGER_PARKING_SNAPSHOT.equals(intent.getAction());
         if (externalSnapshot && takeoverManager != null) {
@@ -1457,6 +1460,7 @@ public class SignalService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (ambientBrightness != null) ambientBrightness.close();
         if (systemPerformanceOverlay != null) {
             systemPerformanceOverlay.stop();
             systemPerformanceOverlay = null;

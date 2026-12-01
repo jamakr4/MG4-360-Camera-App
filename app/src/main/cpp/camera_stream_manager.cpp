@@ -56,6 +56,8 @@ namespace camera_stream_manager
         static constexpr int PREVIEW_SELECT_TIMEOUT_US = 100000;
         static constexpr int STOP_WAIT_MS = 2500;
         CameraAccessGate gCameraAccess;
+        // Odd generations are enabled. Old samples cannot cross an off/on transition.
+        std::atomic<int> gAmbientGeneration{0};
 
         /**
          * How long a camera may be held open with nothing reading from it, while the recorder
@@ -2855,6 +2857,10 @@ namespace camera_stream_manager
                 return started;
             }
 
+            bool readAmbient(int generation, int64_t afterMs, AmbientMirrorTap::Reading& result) {
+                return ambientTap_.read(generation, afterMs, result);
+            }
+
             bool hasConsumer(int consumerId) {
                 std::lock_guard<std::mutex> lock(mutex_);
                 return consumers_.find(consumerId) != consumers_.end();
@@ -3141,6 +3147,7 @@ namespace camera_stream_manager
                 // assumed. Keeping one field, which is what this app did until now, threw away
                 // 127% more vertical detail than it kept.
                 fieldHeight_ = srcHeight_ / 2;
+                if (isMirror_) ambientTap_.setStreaming(true);
                 // Both fields now, because the compositor weaves them. Handing over one of
                 // them was the state of things from beta.6 until here, and it threw away the
                 // half of the vertical detail that is sitting in the same buffer.
@@ -3543,6 +3550,13 @@ namespace camera_stream_manager
                         cv::Mat packedFrame(srcHeight_, srcWidth_, CV_8UC2, buffers_[buffer.index].start, srcStrideBytes_);
                         cv::Mat packedCrop = packedFrame(cv::Rect(0, 0, cropWidth_, cropHeight_));
                         countFrame(videoIndex_, nowUs(), buffer.sequence);
+                        if (isMirror_) {
+                            const int generation = gAmbientGeneration.load(std::memory_order_relaxed);
+                            if (generation & 1) {
+                                ambientTap_.publish(packedCrop.data, cropWidth_, fieldHeight_, srcStrideBytes_,
+                                        packedFormat_ == PackedFormat::UYVY ? 1 : 0, healthNowUs() / 1000, generation);
+                            }
+                        }
 
                         std::vector<std::shared_ptr<FrameConsumer>> consumers;
                         bool needRgba;
@@ -3651,6 +3665,7 @@ namespace camera_stream_manager
             {
                 if (fd_ >= 0)
                 {
+                    if (isMirror_) ambientTap_.setStreaming(false);
                     logi("camera-close video=%d fd=%d consumers=%zu reason=%s", videoIndex_, fd_, consumers_.size(), reason);
                     v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
                     ioctl(fd_, VIDIOC_STREAMOFF, &type);
@@ -3735,6 +3750,8 @@ namespace camera_stream_manager
             }
 
             const int videoIndex_;
+            const bool isMirror_ = videoIndex_ == CAMERA_VIDEO_INDEX_LEFT || videoIndex_ == CAMERA_VIDEO_INDEX_RIGHT;
+            AmbientMirrorTap ambientTap_;
 
             std::mutex mutex_;
             int fd_ = -1;
@@ -3867,6 +3884,20 @@ namespace camera_stream_manager
         for (const auto& event : gCameraEvents) result += event + "\n";
         gCameraEvents.clear();
         return result;
+    }
+
+    void enableAmbientSampling(bool enabled) {
+        int previous = gAmbientGeneration.load();
+        while (bool(previous & 1) != enabled &&
+                !gAmbientGeneration.compare_exchange_weak(previous, previous + 1)) {}
+    }
+
+    bool readAmbientMirror(int video, int64_t afterMs, AmbientMirrorTap::Reading& result) {
+        if (video != CAMERA_VIDEO_INDEX_LEFT && video != CAMERA_VIDEO_INDEX_RIGHT) return false;
+        int generation = gAmbientGeneration.load();
+        if (!(generation & 1) || gCameraAccess.blocked()) return false;
+        auto session = getSession(video);
+        return session && session->readAmbient(generation, afterMs, result);
     }
 
     std::array<int64_t,24> cameraHealth() {

@@ -19,6 +19,9 @@ public final class CameraProbe {
     /** L/R/F/rear: fd open, consumers, leases, valid-frame age ms, errno, frame count. No pixels. */
     public static native long[] cameraHealth();
     public static native String drainCameraEvents();
+    public static native void enableAmbientSampling(boolean enabled);
+    /** Copies the latest luma grid and returns boot-time ms, or zero for no new sample. */
+    public static native long readAmbientMirror(int video, long afterMs, byte[] luma);
 
     /** Probes /dev/video0..maxIndex-1 and returns a human-readable summary. */
     public static native String probeAll(int maxIndex);

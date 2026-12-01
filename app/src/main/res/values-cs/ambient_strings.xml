@@ -1,0 +1,5 @@
+<resources>
+    <string name="ambient_title">Automatický jas displeje</string>
+    <string name="ambient_hint">Používá kamery v zrcátkách a polohu slunce. Ručně nastavený jas zůstane zachován do výrazné a trvalé změny okolního osvětlení. Vypněte všechny ostatní automatiky jasu, aby se jejich nastavení vzájemně nepřepisovala.</string>
+    <string name="ambient_manual_override">Ručně do změny osvětlení · reference %1$s%% · ochrana %2$.1f s · změna %3$.1f/3 s</string>
+</resources>

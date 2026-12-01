@@ -322,3 +322,18 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_drivehub_kamera_CameraProbe_drainCameraEvents(JNIEnv* env, jclass) {
     return env->NewStringUTF(camera_stream_manager::drainCameraEvents().c_str());
 }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_drivehub_kamera_CameraProbe_enableAmbientSampling(JNIEnv*, jclass, jboolean enabled) {
+    camera_stream_manager::enableAmbientSampling(enabled);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_drivehub_kamera_CameraProbe_readAmbientMirror(JNIEnv* env, jclass, jint video, jlong afterMs,
+                                                        jbyteArray luma) {
+    AmbientMirrorTap::Reading sample;
+    if (!luma || env->GetArrayLength(luma) != AmbientMirrorTap::samples ||
+        !camera_stream_manager::readAmbientMirror(video, afterMs, sample)) return 0;
+    env->SetByteArrayRegion(luma, 0, sample.y.size(), reinterpret_cast<const jbyte*>(sample.y.data()));
+    return sample.timeMs;
+}

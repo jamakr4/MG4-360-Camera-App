@@ -24,6 +24,7 @@ public class BootReceiver extends BroadcastReceiver {
             return;
 
         CameraHandoffController.onBoot(context);
+        com.drivehub.kamera.ambient.AmbientBrightnessService.onBoot(context);
 
         try {
             SurveillanceSession session = SurveillanceStore.read(context);

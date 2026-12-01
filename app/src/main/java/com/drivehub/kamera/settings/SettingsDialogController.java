@@ -2,6 +2,7 @@ package com.drivehub.kamera.settings;
 
 import com.drivehub.kamera.BuildConfig;
 import com.drivehub.kamera.R;
+import com.drivehub.kamera.ambient.AmbientBrightnessService;
 
 import com.drivehub.kamera.MainActivity;
 import com.drivehub.kamera.CameraProbe;
@@ -143,6 +144,7 @@ public final class SettingsDialogController {
         wireSubControllers(prefs);
         wireRearviewDisplaySettings(prefs);
         wireAppearance(prefs);
+        wireAmbientBrightness(prefs);
         wireDevLogControls();
         wireDashcamAdvancedNavigation();
         wireTabs();
@@ -158,6 +160,20 @@ public final class SettingsDialogController {
 
         AppSystemBars.showDialog(dialog);
         applyDialogWindowSize(dialog);
+    }
+
+    private void wireAmbientBrightness(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchAmbientBrightness);
+        toggle.setChecked(prefs.getBoolean(AmbientBrightnessService.ENABLED, false));
+        toggle.setOnCheckedChangeListener((button, enabled) -> {
+            AmbientBrightnessService.setEnabled(prefs, enabled);
+            if (enabled && !SignalService.isRunning()) SignalService.start(activity);
+            if (enabled && activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                activity.requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                        android.Manifest.permission.ACCESS_FINE_LOCATION}, 167);
+            }
+        });
     }
 
     private void handleDismiss() {
@@ -635,6 +651,7 @@ public final class SettingsDialogController {
                         dialog.findViewById(R.id.switchParkingAutoCloseOnPark),
                         dialog.findViewById(R.id.switchParkingReverseForeground),
                         dialog.findViewById(R.id.switchGuidelineSpeedLimit),
+                        dialog.findViewById(R.id.switchAmbientBrightness),
                         views.swShowStatusBar,
                         views.swSmoothEntry,
                         views.swLockTileResizing,
@@ -852,6 +869,8 @@ public final class SettingsDialogController {
     }
 
     private void refreshSteeringStatus() {
+        TextView ambient = dialog.findViewById(R.id.tvAmbientDiagnostic);
+        ambient.setText(AmbientBrightnessService.diagnostic());
         TextView rendering=dialog.findViewById(R.id.tvDevStatusBirdseye);
         if(rendering!=null)rendering.setText(com.drivehub.kamera.birdseye.BirdseyeRenderer.timingStatus());
         TextView steering=dialog.findViewById(R.id.tvDevStatusSteering);
