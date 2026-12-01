@@ -159,8 +159,25 @@ public final class SettingsDialogController {
         RecordingService.PersistedStatus s = RecordingService.readPersistedStatus(prefs);
         onRecordingStatusChanged(s.status, s.activeCameras, s.totalCameras, s.lastError);
 
+        makeSwitchRowsTappable(dialog.getWindow().getDecorView());
         AppSystemBars.showDialog(dialog);
         applyDialogWindowSize(dialog);
+    }
+
+    /** #164: the whole row toggles its switch, not only the switch itself. */
+    static void makeSwitchRowsTappable(View view) {
+        if (view instanceof Switch) {
+            Switch toggle = (Switch) view;
+            if (toggle.getParent() instanceof android.widget.LinearLayout) {
+                android.widget.LinearLayout row = (android.widget.LinearLayout) toggle.getParent();
+                if (row.getOrientation() == android.widget.LinearLayout.HORIZONTAL && !row.hasOnClickListeners())
+                    row.setOnClickListener(v -> { if (toggle.isEnabled()) toggle.toggle(); });
+            }
+        } else if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                makeSwitchRowsTappable(group.getChildAt(i));
+        }
     }
 
     private void wireAmbientBrightness(SharedPreferences prefs) {

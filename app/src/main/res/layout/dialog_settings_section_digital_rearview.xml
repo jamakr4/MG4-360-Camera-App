@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="56dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -54,7 +54,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="56dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -104,7 +104,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="56dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -144,7 +144,7 @@
                 android:text="@string/settings_rearview_ipk_screen_hint" />
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center_vertical" android:minHeight="56dp" android:orientation="horizontal">
+                android:gravity="center_vertical" android:minHeight="72dp" android:orientation="horizontal">
                 <TextView style="@style/DrivehubSettingsCardRowLabel"
                     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                     android:labelFor="@id/segRearviewIpkView" android:text="@string/settings_rearview_ipk_view" />
@@ -174,7 +174,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="56dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -194,7 +194,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="44dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
