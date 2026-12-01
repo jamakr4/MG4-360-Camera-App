@@ -14,7 +14,7 @@ android {
         applicationId "com.drivehub.kamera"
         minSdk 28
         targetSdk 36
-        versionCode 79
+        versionCode 80
         versionName "0.9.7"
         buildConfigField "boolean", "IS_BETA", "true"
 
