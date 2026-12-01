@@ -1,0 +1,5 @@
+<resources>
+    <string name="ambient_title">Luminosité automatique de l’écran</string>
+    <string name="ambient_hint">Utilise les caméras latérales et la position du soleil. Le réglage manuel est conservé jusqu’à un changement important et durable de la luminosité ambiante. Désactivez tous les autres réglages automatiques de luminosité pour éviter les ajustements contradictoires.</string>
+    <string name="ambient_manual_override">Manuel jusqu’au changement de lumière · référence %1$s%% · délai %2$.1f s · changement %3$.1f/3 s</string>
+</resources>

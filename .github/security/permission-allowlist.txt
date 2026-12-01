@@ -21,6 +21,16 @@ android.permission.WRITE_EXTERNAL_STORAGE
 android.permission.INTERNET
 android.permission.ACCESS_NETWORK_STATE
 
+# --- Automatic display brightness ---
+# Read ignition state to end a manual brightness override after a confirmed ignition cycle.
+android.car.permission.CAR_POWER
+# Set global Android display brightness and manual mode through Settings.System.
+android.permission.WRITE_SETTINGS
+# Request approximate location alongside precise access for fused/GPS fixes.
+# Use coordinates locally to calculate solar elevation.
+android.permission.ACCESS_COARSE_LOCATION
+android.permission.ACCESS_FINE_LOCATION
+
 # --- System-user capabilities (signature|privileged; granted by the platform key) ---
 # Vehicle signals (gear, lamps) read through the car service.
 android.car.permission.CAR_VENDOR_EXTENSION

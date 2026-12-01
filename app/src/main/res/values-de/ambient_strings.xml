@@ -1,0 +1,5 @@
+<resources>
+    <string name="ambient_title">Automatische Displayhelligkeit</string>
+    <string name="ambient_hint">Nutzt Spiegelkameras und Sonnenstand. Manuell eingestellte Helligkeit bleibt bis zu einer deutlichen, anhaltenden Änderung der Lichtverhältnisse erhalten. Deaktiviere alle anderen Helligkeitsautomatiken, damit sich die Regelungen nicht gegenseitig übersteuern.</string>
+    <string name="ambient_manual_override">Manuell bis Umgebungswechsel · Vergleich %1$s%% · Schutz %2$.1f s · Wechsel %3$.1f/3 s</string>
+</resources>
