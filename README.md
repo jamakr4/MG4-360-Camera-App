@@ -132,6 +132,16 @@ A community camera mod for the MG4 EV (AAOS 9, pre-2026 facelift), featuring liv
 > [!NOTE]
 > Some features may only be available in the latest beta version.
 
+## Compatibility
+
+| Firmware | Status | Notes |
+| --- | --- | --- |
+| SWI165 | Supported | / |
+| SWI168 | Supported | / |
+| SWI133 | Supported | / |
+
+> If your car has the 360 camera system, it's very likely compatable (the table above just lists the SWI's that I am aware of and are confirmed). 
+
 
 ## Installation Instructions
 
