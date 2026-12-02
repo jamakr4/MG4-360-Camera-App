@@ -545,6 +545,20 @@ external pause, without independent sessions for multiple companion apps.
 
 </details>
 
+<details>
+<summary><strong>Side-camera preview API (dashboard/card consumers)</strong></summary>
+
+A platform-signed app can bind the exported, signature-protected
+`com.drivehub.kamera/.camera.PreviewTileService` and show the left or right camera feed inside
+its own `Surface` — for example a launcher dashboard card. The service reuses the app's main
+preview path, follows the same camera handoff as the app's own previews (Release/Resume above),
+and yields to the tile view and the turn-signal overlay. Only one consumer is served at a time.
+
+See the [preview tile API](docs/PREVIEW_TILE_API.md) for the Binder contract, parcel layout,
+status codes, exact frame format and a complete Java client example.
+
+</details>
+
 
 ## Build Setup
 
