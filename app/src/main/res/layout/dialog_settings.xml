@@ -16,18 +16,24 @@
         android:paddingEnd="16dp"
         android:paddingBottom="16dp">
 
-        <ImageButton
+        <Button
             android:id="@+id/btnClose"
-            android:layout_width="72dp"
+            android:layout_width="wrap_content"
             android:layout_height="72dp"
-            android:layout_marginBottom="8dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/settings_dialog_close"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_settings_back"
+            android:drawableStart="@drawable/ic_arrow_back_material"
+            android:drawablePadding="14dp"
+            android:drawableTint="@color/settings_text_primary"
             android:focusable="false"
-            android:padding="20dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_close"
-            app:tint="@color/settings_accent" />
+            android:gravity="center_vertical"
+            android:minWidth="0dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="24dp"
+            android:text="@string/settings_back_to_camera"
+            android:textAllCaps="false"
+            android:textColor="@color/settings_text_primary"
+            android:textSize="24sp" />
 
         <ScrollView
             android:layout_width="match_parent"

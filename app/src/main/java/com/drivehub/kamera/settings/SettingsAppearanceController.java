@@ -32,7 +32,6 @@ public final class SettingsAppearanceController {
     private final AppCompatActivity activity;
     private boolean isNormalizingAccentColor;
     private SharedPreferences prefs;
-    private ImageButton dialogClose;
     private SeekBar seekCorner;
     private View accentRow;
     private View accentPreview;
@@ -59,7 +58,6 @@ public final class SettingsAppearanceController {
     void bindSettingsAppearance(
             SharedPreferences prefs,
             Switch[] tintedSwitches,
-            ImageButton dialogClose,
             SeekBar[] tintedSeekBars,
             SeekBar seekCorner,
             EditText etCorner,
@@ -77,7 +75,6 @@ public final class SettingsAppearanceController {
             TextView tabDevStatus
     ) {
         this.prefs = prefs;
-        this.dialogClose = dialogClose;
         this.seekCorner = seekCorner;
         this.accentRow = accentRow;
         this.accentPreview = accentPreview;
@@ -283,9 +280,6 @@ public final class SettingsAppearanceController {
     }
 
     private void applyAccentColorToSettingsDialog(int accentColor) {
-        if (dialogClose != null) {
-            dialogClose.setColorFilter(Color.WHITE);
-        }
         ColorStateList accentTint = ColorStateList.valueOf(accentColor);
         if (tintedSeekBars != null) {
             for (SeekBar bar : tintedSeekBars) {
