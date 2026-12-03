@@ -81,7 +81,7 @@ public final class ManoeuvreReplay {
             ManoeuvreRecorder.odometry().reset();
         lastOffset = offset;
         ManoeuvreLog row = rowAt(r, first + offset);
-        ManoeuvreRecorder.odometry().update(nowMs, row.gear, row.rearLeftKmh(), row.rearRightKmh());
+        ManoeuvreRecorder.odometry().update(nowMs, row.gear, row.rearLeftKmh(), row.rearRightKmh(), row.speedKmh, row.steerDeg);
         return row;
     }
 
