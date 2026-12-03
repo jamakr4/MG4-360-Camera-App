@@ -6,7 +6,7 @@ camera video. It is a small, exported **bound** service with a **signature-level
 it is not an OEM replacement and does not expose the front or rear cameras.
 
 The service reuses the app's existing camera path
-(`CameraProbe.attachPreview`/`detachPreview`) and its camera-ownership handoff, so dashcam
+(`CameraProbe.attachPreviewSink`/`detachPreviewSink`) and its camera-ownership handoff, so dashcam
 recording, the floating overlays, the tile view, digital rearview and external camera handoff
 continue to work. The external preview yields to the app's own previews whenever they share the
 same camera output (see [Lifecycle and camera handoff](#lifecycle-and-camera-handoff)).
@@ -398,8 +398,8 @@ per consumer at a time; switch cameras by calling `attach` again with the other 
 
 The produced frames are **720 × 240 RGBA** (`AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM`), at the
 camera frame rate. This is not a bug: the V4L2 side cameras deliver a 720 × 480 UYVY buffer that
-stacks the two interlaced fields, and the app's default main-preview path
-(`CameraProbe.attachPreview`, the same call the turn-signal overlay uses) converts **one field**
+stacks the two interlaced fields. The dedicated preview sink
+(`CameraProbe.attachPreviewSink`) uses the same default conversion of **one field**
 (720 × 240). The 720 × 480 RGBA variant exists only on the app's *enhanced* deinterlacing path
 (`CameraProbe.attachEnhancedPreview`, an optional signal-overlay quality setting) and this API
 does not use it.
@@ -416,8 +416,8 @@ Implications for a consumer:
   view. This API does not apply that transform; a card that wants the same orientation applies
   the same rotation itself.
 - While the service yields (app preview visible or camera handoff) it reports not-ready and
-  removes its notification; the card may keep showing its last frame until the app's own preview
-  takes the shared output, and receives fresh frames again when the service reattaches.
+  removes its notification. The card may keep showing its last frame while yielded and receives
+  fresh frames again when the service reattaches.
 
 ## Status codes
 
@@ -427,9 +427,9 @@ Implications for a consumer:
 | --- | --- | --- |
 | `0` | `STATUS_OK` | Accepted. Poll `isReady()`/`frameAgeMs()` for the actual stream. |
 | `-1` | `STATUS_INVALID_ARGUMENT` | Not a side camera, size outside `1..4096`, null/invalid Surface, null/dead death token, or a malformed request (wrong interface token/non-Surface Parcelable). Fix the call; do not retry blindly. |
-| `-2` | `STATUS_BUSY` | Another app already owns the external preview, or the app's own tile view / turn-signal overlay currently owns the shared preview. Retry when the app UI/overlay is gone. Not a bind failure — use a client-local status for that. |
+| `-2` | `STATUS_BUSY` | Another app already owns the external preview, or the app's own tile view / turn-signal overlay currently has priority. Retry when the app UI/overlay is gone. Not a bind failure — use a client-local status for that. |
 | `-3` | `STATUS_BLOCKED` | Camera handoff or OEM 360/reverse currently owns the cameras. Retry after the handoff resumes. |
-| `-4` | `STATUS_CAMERA_UNAVAILABLE` | The native camera preview could not be attached (device busy or unavailable). Retry later. A handoff that starts during the native attach can also produce `-4` instead of `-3` in that narrow race; if the app's own preview starts during the attach, the attach succeeds but the service yields immediately (polls report not-ready). |
+| `-4` | `STATUS_CAMERA_UNAVAILABLE` | The native camera preview could not be attached (device busy or unavailable). Retry later. If handoff or an app preview starts during an otherwise successful attach, the service keeps the client registered and yields immediately (polls report not-ready), then retries when allowed. |
 | `-5` | `STATUS_NOT_OWNER` | `detach()` came from a different app than the one that attached. |
 | `-6` | `STATUS_PERMISSION_DENIED` | Caller lacks `com.drivehub.kamera.permission.PREVIEW_TILE`. |
 | `-7` | `STATUS_INTERNAL_ERROR` | Unexpected service-side failure or a camera operation that exceeded the service's 5 s transaction timeout (the operation may still complete later; the monitor reconciles). See logcat tag `PreviewTile`. |
@@ -438,9 +438,9 @@ Implications for a consumer:
 `frameAgeMs()` returns `-1` when no preview is attached for that camera, when the caller is not
 the owner, while the preview is yielded, or before the first frame. `isReady()` is `1` only while
 the attached preview produced a frame within the last 1500 ms. Frame age is measured on the
-shared per-camera main-preview output, so a poll landing in the up-to-500 ms between the app's own
-preview taking the output and the service yielding can briefly report the app preview's frames;
-treat stale or frozen data as "not ready", not as proof of failure.
+dedicated external-tile output (`CameraProbe.PREVIEW_TILE_SINK`, 33). Frames produced by the
+app's other previews do not affect it. A handoff generation change immediately makes the old
+output not-ready, even if Release and Resume both finish between monitor ticks.
 
 ## Lifecycle and camera handoff
 
@@ -449,23 +449,22 @@ The service behaves like one of the app's own previews:
 - `attach()` registers `CameraHandoffController.demand("preview-tile-<videoIndex>", true)` and
   reports `ready` through the same generation-token path as the overlay and tile view.
   `detach()` (or unbind) removes the demand and releases the camera output through
-  `CameraProbe.detachPreview()` — unless the app's own preview owns that shared output at that
-  moment (see below).
+  `CameraProbe.detachPreviewSink()` for the dedicated tile sink; other outputs are untouched.
 - **External handoff** (`com.drivehub.kamera.action.RELEASE_CAMERAS`): the native gate releases
   every preview output. Within one monitor tick (≤ 500 ms) the service reports not-ready,
   removes its notification and drops its handoff demand, so the handoff status is not affected
   by a bound card. On `RESUME_CAMERAS` it reattaches automatically while the client stays
   bound, provided the camera is free again, and re-registers the demand first.
 - **OEM 360 / reverse / OEM takeover** (the same effective gate): identical yield and recovery.
-- **App preview priority**: the app's four-camera tile view and its turn-signal overlay share
-  the same main-preview output. While either is visible, `attach()` returns `STATUS_BUSY` and an
-  attached service yields (not-ready, no handoff demand, notification removed) and retries every
-  500 ms. **Residual race:** the visibility check and the native attach are not atomic; the
-  app's own preview can start in the small window between them, and the service may briefly
-  replace it (the app retries on its next Surface/preference event). On release the service
-  never calls `detachPreview()` while an app preview is visible, but the same window exists
-  between that check and the detach. The clean long-term fix is a dedicated native preview sink
-  or an ownership query in the native API; both need changes outside this patch.
+- **App preview priority**: while the app's four-camera tile view or turn-signal overlay is
+  visible, `attach()` returns `STATUS_BUSY`. An attached service yields within one monitor tick
+  (500 ms): it detaches only its dedicated sink, reports not-ready, drops its handoff demand and
+  removes the notification. If an app preview starts during a native attach, the service's
+  post-attach check releases only the external output; the app preview remains intact. The
+  bound consumer is retried once the app preview is gone.
+- **Fast Release/Resume**: the output records the handoff generation that opened it. A changed
+  generation forces a new attachment even if no refresh observed the blocked state. A handoff
+  during attach invalidates that attempt and yields until a retry in the current generation.
 - **Client death**: the death token passed to `attach()` is watched with `linkToDeath`. If the
   client process dies, the service detaches, releases the camera and unregisters the demand.
   Calling `attach()` again with a newer token moves the death link to that token.
@@ -482,8 +481,8 @@ The service behaves like one of the app's own previews:
 - The service shows a low-priority, silent, ongoing foreground notification while a preview is
   attached — from the attach attempt until the preview is released or yielded — so camera access
   remains allowed while the launcher (not this app) is in the foreground. Yielding stops the
-  notification and the not-ready report; the app's own preview takes over the shared output when
-  it attaches, and the card may keep its last frame until then.
+  notification and reports not-ready; the app's own preview uses a separate output, and the card
+  may keep its last frame while yielded.
 
 ## Validation
 

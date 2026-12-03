@@ -6,13 +6,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Pins the pure decisions behind the preview safety net:
- * <ul>
- *   <li>a frozen stream (finite frame age, no new frames) must still be released,</li>
- *   <li>the shared main preview must not be detached while the app's own preview shows it.</li>
- * </ul>
- * These are the JVM-testable halves of M1 and M3 in the API review; the Binder/native paths
- * themselves need a device.
+ * Pins the freshness/stall decisions. Output ownership and handoff generations are covered
+ * by PreviewTileOutputTest; Binder/native paths additionally need a device.
  */
 public class PreviewTilePolicyTest {
 
@@ -53,11 +48,5 @@ public class PreviewTilePolicyTest {
                 STALL_TIMEOUT_MS));
         assertTrue(PreviewTilePolicy.isStalled(-1, lastHealthy, lastHealthy + 5_000,
                 STALL_TIMEOUT_MS));
-    }
-
-    @Test
-    public void releaseDoesNotDetachTheAppsSharedPreview() {
-        assertTrue(PreviewTilePolicy.shouldDetachSharedPreview(false));
-        assertFalse(PreviewTilePolicy.shouldDetachSharedPreview(true));
     }
 }

@@ -10,7 +10,6 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
-import android.os.Parcelable;
 import android.os.RemoteException;
 import android.os.SystemClock;
 import android.util.Log;
@@ -52,6 +51,18 @@ public final class PreviewTileService extends Service {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ExecutorService previewIo;
     private SharedPreferences prefs;
+    private final PreviewTileOutput<Surface> previewOutput = new PreviewTileOutput<>(
+            new PreviewTileOutput.Backend<Surface>() {
+                @Override public boolean attach(int videoIndex, int sinkId, Surface surface) {
+                    return CameraProbe.attachPreviewSink(videoIndex, sinkId, surface);
+                }
+                @Override public void detach(int videoIndex, int sinkId) {
+                    CameraProbe.detachPreviewSink(videoIndex, sinkId);
+                }
+                @Override public long frameAgeMs(int videoIndex, int sinkId) {
+                    return CameraProbe.previewSinkCaptureAgeMs(videoIndex, sinkId);
+                }
+            });
     private final AtomicBoolean refreshPending = new AtomicBoolean();
 
     // Consumer state: mutated only on previewIo; volatile for binder-thread queries.
@@ -306,7 +317,7 @@ public final class PreviewTileService extends Service {
         long started = SystemClock.elapsedRealtime();
         boolean attached = false;
         try {
-            attached = CameraProbe.attachPreview(videoIndex, surface);
+            attached = previewOutput.attach(videoIndex, surface, handoffToken);
         } catch (Throwable failure) {
             Log.w(TAG, "cannot attach camera " + videoIndex, failure);
         }
@@ -315,7 +326,7 @@ public final class PreviewTileService extends Service {
 
         if (!attached) {
             if (replacing) {
-                // The native side already replaced the preview; keep no phantom attachment.
+                // A failed replacement must not leave a phantom attachment.
                 releaseLocked("reattach failed");
             } else {
                 CameraHandoffController.demand(demandKey, false);
@@ -334,9 +345,11 @@ public final class PreviewTileService extends Service {
         lastHealthyFrameMs = SystemClock.elapsedRealtime();
         paused = false;
 
-        if (isCameraAccessBlocked()) {
-            releaseLocked("handoff during attach");
-            return PreviewTileProtocol.STATUS_CAMERA_UNAVAILABLE;
+        if (isCameraAccessBlocked()
+                || previewOutput.needsReattach(CameraHandoffController.generation())) {
+            yieldLocked(videoIndex, "handoff during attach");
+            scheduleMonitor();
+            return PreviewTileProtocol.STATUS_OK;
         }
         if (isAppPreviewVisible()) {
             yieldLocked(videoIndex, "app preview");
@@ -358,8 +371,7 @@ public final class PreviewTileService extends Service {
         return PreviewTileProtocol.STATUS_OK;
     }
 
-    // Never detach the shared main-preview output while the app's own tile/overlay is visible:
-    // that would blank the safety-relevant preview. The residual race is documented.
+    // The dedicated output can always be released without touching the app's previews.
     private void releaseLocked(String reason) {
         int videoIndex = attachedVideoIndex;
         IBinder token = attachedClientToken;
@@ -377,16 +389,7 @@ public final class PreviewTileService extends Service {
             CameraHandoffController.ready(demandKey, false,
                     CameraHandoffController.generation());
             CameraHandoffController.demand(demandKey, false);
-            if (PreviewTilePolicy.shouldDetachSharedPreview(isAppPreviewVisible())) {
-                try {
-                    CameraProbe.detachPreview(videoIndex);
-                } catch (Throwable failure) {
-                    Log.w(TAG, "cannot detach camera " + videoIndex, failure);
-                }
-            } else {
-                DevRuntimeLog.add("Preview tile",
-                        "skip detach, app preview owns camera=" + videoIndex);
-            }
+            detachOutput(videoIndex);
         }
         unlinkDeath(token, recipient);
         stopPreviewForeground();
@@ -397,6 +400,7 @@ public final class PreviewTileService extends Service {
     // monitor can reattach once the app preview or OEM takeover is gone.
     private void yieldLocked(int videoIndex, String cause) {
         paused = true;
+        detachOutput(videoIndex);
         String demandKey = PreviewTileProtocol.demandKey(videoIndex);
         CameraHandoffController.ready(demandKey, false, CameraHandoffController.generation());
         CameraHandoffController.demand(demandKey, false);
@@ -412,20 +416,15 @@ public final class PreviewTileService extends Service {
 
         if (blocked || appPreviewVisible) {
             if (!paused) {
-                if (blocked && PreviewTilePolicy.shouldDetachSharedPreview(appPreviewVisible)) {
-                    try {
-                        CameraProbe.detachPreview(videoIndex);
-                    } catch (Throwable failure) {
-                        Log.w(TAG, "cannot release yielded camera " + videoIndex, failure);
-                    }
-                }
                 yieldLocked(videoIndex, blocked ? "handoff" : "app preview");
             }
             stopPreviewForeground();
             return;
         }
 
-        if (!paused) {
+        // Release and resume may both complete before a queued refresh observes the pause.
+        // A changed generation still means the native sink was removed and must be reopened.
+        if (!paused && !previewOutput.needsReattach(CameraHandoffController.generation())) {
             long now = SystemClock.elapsedRealtime();
             long frameAgeMs = frameAgeFor(videoIndex, attachedUid);
             // Track freshness, not "ever posted": a frozen stream keeps a finite frame age.
@@ -443,7 +442,7 @@ public final class PreviewTileService extends Service {
             releaseLocked("surface invalid");
             return;
         }
-        // Last check before the native open; the residual race is documented.
+        // The app may become visible during the open; yielding only removes our own sink.
         if (isCameraAccessBlocked() || isAppPreviewVisible()) return;
 
         long handoffToken = CameraHandoffController.generation();
@@ -452,7 +451,7 @@ public final class PreviewTileService extends Service {
         startPreviewForeground();
         boolean attached = false;
         try {
-            attached = CameraProbe.attachPreview(videoIndex, surface);
+            attached = previewOutput.attach(videoIndex, surface, handoffToken);
         } catch (Throwable failure) {
             Log.w(TAG, "cannot resume camera " + videoIndex, failure);
         }
@@ -462,7 +461,8 @@ public final class PreviewTileService extends Service {
             stopPreviewForeground();
             return;
         }
-        if (isCameraAccessBlocked()) {
+        if (isCameraAccessBlocked()
+                || previewOutput.needsReattach(CameraHandoffController.generation())) {
             yieldLocked(videoIndex, "handoff");
             return;
         }
@@ -473,6 +473,14 @@ public final class PreviewTileService extends Service {
         lastHealthyFrameMs = SystemClock.elapsedRealtime();
         paused = false;
         DevRuntimeLog.add("Preview tile", "resumed camera=" + videoIndex);
+    }
+
+    private void detachOutput(int videoIndex) {
+        try {
+            previewOutput.detach(videoIndex);
+        } catch (Throwable failure) {
+            Log.w(TAG, "cannot detach camera " + videoIndex, failure);
+        }
     }
 
     private void scheduleMonitor() {
@@ -492,7 +500,7 @@ public final class PreviewTileService extends Service {
     private long frameAgeFor(int videoIndex, int callingUid) {
         if (attachedVideoIndex != videoIndex || attachedUid != callingUid || paused) return -1;
         try {
-            return CameraProbe.mainPreviewFrameAgeMs(videoIndex);
+            return previewOutput.frameAgeMs(videoIndex, CameraHandoffController.generation());
         } catch (Throwable failure) {
             return -1;
         }
