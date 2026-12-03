@@ -30,7 +30,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageButton;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -675,7 +674,6 @@ public final class SettingsDialogController {
                         views.swDevPerformanceOverlay,
                         views.swAllowBetaUpdates
                 },
-                views.dialogClose,
                 new SeekBar[]{
                         views.seekDashcamStatusIconX,
                         views.seekDashcamStatusIconY,
@@ -1038,7 +1036,7 @@ public final class SettingsDialogController {
         Button btnDevResetDefaults;
         SeekBar seekCorner;
         EditText etCorner;
-        ImageButton dialogClose;
+        Button dialogClose;
         TextView tabUpdate;
         TextView tabSettings;
         TextView tabParking;
