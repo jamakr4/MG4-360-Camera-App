@@ -29,6 +29,32 @@ public class ManoeuvreTest {
         assertEquals(radius, o.yM(), 0.05);
     }
 
+    @Test public void wheelsReadingZeroWhileMovingFallBackToVehicleSpeed() {
+        ManoeuvreOdometry o = new ManoeuvreOdometry();
+        for (long t = 0; t <= 2000; t += 100)
+            o.update(t, ManoeuvreOdometry.REVERSE_GEAR, 0f, 0f, 3.6f, 0f);
+        assertEquals(-2.0, o.distanceM(), 1e-6);
+        assertEquals(0, o.headingDeg(), 1e-9);
+        assertTrue(o.summary().endsWith("from speed+steering"));
+    }
+
+    @Test public void steeringLeftWhileDrivingForwardTurnsLeft() {
+        ManoeuvreOdometry o = new ManoeuvreOdometry();
+        for (long t = 0; t <= 3000; t += 100)
+            o.update(t, 4, 0f, 0f, 7.2f, 400f);
+        assertTrue(o.headingDeg() > 10);
+        assertTrue(o.xM() < 0);
+        assertEquals(6.0, o.pathM(), 1e-6);
+    }
+
+    @Test public void aStoppedCarWithZeroWheelsStaysOnTheWheels() {
+        ManoeuvreOdometry o = new ManoeuvreOdometry();
+        for (long t = 0; t <= 1000; t += 100)
+            o.update(t, 4, 0f, 0f, 0f, 0f);
+        assertEquals(0, o.pathM(), 1e-9);
+        assertTrue(o.summary().endsWith("from wheels"));
+    }
+
     @Test public void gapsAndMissingWheelsAreNotIntegrated() {
         ManoeuvreOdometry o = new ManoeuvreOdometry();
         o.update(0, 4, 3.6f, 3.6f);

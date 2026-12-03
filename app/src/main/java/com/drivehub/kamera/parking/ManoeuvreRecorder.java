@@ -138,7 +138,7 @@ public final class ManoeuvreRecorder {
                 Arrays.fill(w, 4, 8, -1);
             }
             ManoeuvreLog row = new ManoeuvreLog(now, gear, speed, steer, w, p);
-            ODOMETRY.update(now, gear, row.rearLeftKmh(), row.rearRightKmh());
+            ODOMETRY.update(now, gear, row.rearLeftKmh(), row.rearRightKmh(), speed, steer);
             write(row);
         });
     }
