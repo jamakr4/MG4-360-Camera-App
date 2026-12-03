@@ -35,69 +35,35 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Exported, signature-protected bound service that plays one side-camera preview into a
- * {@link Surface} owned by another platform-signed app, for example a launcher dashboard card.
- *
- * <p>It is a thin coordination layer on top of the app's existing camera path:
- * {@link CameraProbe#attachPreview(int, Surface)} and {@link CameraProbe#detachPreview(int)}
- * manage the preview exactly like {@link OverlayService} and {@link TileViewActivity} do.
- * Every attachment registers a demand with {@link CameraHandoffController} under its own
- * {@code preview-tile-<videoIndex>} key, so external camera handoff and OEM takeovers cover
- * this output too. The camera gate releases the native preview; the service reports
- * {@code not ready} while an OEM app or an external handoff owns the cameras and reattaches
- * when they are available again.
- *
- * <p>There is only one "main preview" output per camera and the app's own tile view and
- * turn-signal overlay use the same one. The service therefore yields to them and never
- * detaches that shared output while one of the app's own previews is visible; the residual
- * race and the long-term dedicated-sink alternative are documented in
- * {@code docs/PREVIEW_TILE_API.md}.
- *
- * <p>The wire contract (transaction codes, parcel layout, status values) is documented in
- * {@code docs/PREVIEW_TILE_API.md} and mirrored by {@link PreviewTileProtocol}. Bind requests
- * are restricted by the signature-level permission declared in the manifest; the transaction
- * path re-checks it as defence in depth. The service is bound by explicit component only
- * (no intent filter), matching the app's other exported receivers.
- *
- * <p>Only one consumer at a time is supported. Camera work runs on a dedicated
- * {@code PreviewTile} worker thread, never on the binder or UI thread.
+ * Exported, signature-protected bound service that lends one side-camera preview to a Surface
+ * owned by another platform-signed app. Camera work runs on a dedicated worker thread, each
+ * attachment registers a camera-handoff demand, and the app's own tile/overlay previews keep
+ * priority. The wire contract lives in docs/PREVIEW_TILE_API.md.
  */
 public final class PreviewTileService extends Service {
     private static final String TAG = "PreviewTile";
     private static final String CHANNEL_ID = "mg4_preview_tile";
     private static final int NOTIFICATION_ID = 101;
-    /** How often a bound consumer is checked for camera handoff and app-preview priority. */
     private static final long MONITOR_INTERVAL_MS = 500;
-    /** Upper bound for one binder transaction's wait on the camera worker. */
     private static final long PREVIEW_IO_TIMEOUT_MS = 5000;
-    /**
-     * Release a preview that stopped producing fresh frames. Normally a client that destroyed
-     * its Surface without detaching, or a native window post that never completes again.
-     */
     private static final long PREVIEW_STALL_TIMEOUT_MS = 5000;
 
     private final IBinder binder = new PreviewTileBinder();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    // Camera work runs here so a slow device open never blocks a binder thread that is still
-    // needed for frame-age queries, and never blocks the UI thread at all.
     private ExecutorService previewIo;
     private SharedPreferences prefs;
-    // Coalesces monitor/preference ticks into one queued reconcile; without it every 500 ms
-    // tick adds a task even while the previous one is still blocked in a camera open.
     private final AtomicBoolean refreshPending = new AtomicBoolean();
 
-    // Consumer state. Mutated only on previewIo; volatile so binder-thread queries see it.
+    // Consumer state: mutated only on previewIo; volatile for binder-thread queries.
     private volatile int attachedVideoIndex = -1;
     private volatile int attachedUid = -1;
     private volatile Surface attachedSurface;
     private volatile boolean paused;
     private volatile boolean foregroundStarted;
     private volatile boolean destroyed;
-    // Last time the preview produced a frame within the ready window; the stall deadline is
-    // measured from here, not from "ever posted" (a frozen stream keeps a finite frame age).
+    // Stall deadline is measured from the last fresh frame, not from "ever posted".
     private volatile long lastHealthyFrameMs;
 
-    // Only touched on previewIo.
     private IBinder attachedClientToken;
     private IBinder.DeathRecipient clientDeathRecipient;
 
@@ -117,8 +83,6 @@ public final class PreviewTileService extends Service {
         public void run() {
             if (destroyed) return;
             refreshAsync();
-            // Keep polling while a consumer is attached so a yielded preview comes back after
-            // an OEM takeover or after the app's own turn-signal overlay closes.
             if (attachedVideoIndex != -1) mainHandler.postDelayed(this, MONITOR_INTERVAL_MS);
         }
     };
@@ -135,29 +99,22 @@ public final class PreviewTileService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // The service is designed to be bound, but the signature permission also lets a
-        // platform-signed app startService() it. START_NOT_STICKY only controls restarts after
-        // a kill; the started state itself would pin this service (executor, preference
-        // listener, camera capability) until someone stops it. Drop that state immediately.
-        // A bound client is unaffected: the binding keeps the service alive on its own.
+        // A started service would pin the executor/preference listener; bound clients keep it alive.
         stopSelfResult(startId);
         return START_NOT_STICKY;
     }
 
     @Nullable
     @Override
+    // Manifest permission rejects other callers; the binder re-checks per transaction.
+    // Explicit component only: the service declares no intent filter.
     public IBinder onBind(Intent intent) {
-        // The manifest's android:permission rejects callers without the signature permission
-        // before this method runs. The binder checks it again per transaction. Bind by
-        // explicit component; the service declares no intent filter.
         return binder;
     }
 
     @Override
+    // Backstop for the single-client case and process death; clients detach() first.
     public boolean onUnbind(Intent intent) {
-        // onUnbind fires when the last client disconnected. Clients are told to detach()
-        // first (a second bound client would otherwise keep the attachment), but this is the
-        // backstop for the normal single-client case and for process death.
         enqueue(() -> releaseLocked("client unbound"));
         return false;
     }
@@ -172,7 +129,6 @@ public final class PreviewTileService extends Service {
             try {
                 io.execute(() -> releaseLocked("service destroyed"));
             } catch (RejectedExecutionException ignored) {
-                // The executor is already gone; there is no preview left to release here.
             }
             io.shutdown();
         }
@@ -180,17 +136,14 @@ public final class PreviewTileService extends Service {
         super.onDestroy();
     }
 
-    // Binder
 
     private final class PreviewTileBinder extends Binder {
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
                 throws RemoteException {
             try {
+                // A oneway reply would lose the status; reject before any camera side effect.
                 if ((flags & IBinder.FLAG_ONEWAY) != 0) {
-                    // Every transaction carries a result, and attach()/detach() change camera
-                    // state. A oneway call would silently lose the status, so reject it before
-                    // it has any side effect.
                     Log.w(TAG, "oneway preview tile transaction " + code + " rejected");
                     return false;
                 }
@@ -209,7 +162,6 @@ public final class PreviewTileService extends Service {
                         return super.onTransact(code, data, reply, flags);
                 }
             } catch (SecurityException wrongInterface) {
-                // enforceInterface() throws when the caller wrote a different descriptor.
                 Log.w(TAG, "preview tile transaction " + code + " rejected: wrong interface token",
                         wrongInterface);
                 writeFailureReply(reply, code, PreviewTileProtocol.STATUS_INVALID_ARGUMENT);
@@ -248,8 +200,6 @@ public final class PreviewTileService extends Service {
     private static Surface readSurface(Parcel data) {
         try {
             Object received = data.readParcelable(Surface.class.getClassLoader());
-            // A Parcelable that is not a Surface (or a read failure) is a client contract
-            // error, not an internal exception: report STATUS_INVALID_ARGUMENT.
             return received instanceof Surface ? (Surface) received : null;
         } catch (RuntimeException malformed) {
             Log.w(TAG, "cannot read the attached Surface from the parcel", malformed);
@@ -292,11 +242,6 @@ public final class PreviewTileService extends Service {
         return true;
     }
 
-    /**
-     * Writes the documented failure sentinel for the transaction. All successful replies are
-     * written once, after the operation, so this runs at parcel position 0 in practice; the
-     * catch keeps a partially written reply from throwing inside {@code onTransact}.
-     */
     private static void writeFailureReply(Parcel reply, int code, int intStatus) {
         if (reply == null) return;
         try {
@@ -310,8 +255,6 @@ public final class PreviewTileService extends Service {
                 reply.writeInt(intStatus);
             }
         } catch (RuntimeException ignored) {
-            // A consumed or oneway reply parcel cannot carry a result; the caller used the
-            // contract incorrectly and there is nothing safe left to report.
         }
     }
 
@@ -320,7 +263,6 @@ public final class PreviewTileService extends Service {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    // Preview lifecycle, all called on previewIo
 
     private int attachLocked(int videoIndex, Surface surface, IBinder clientToken, int callingUid) {
         if (destroyed) return PreviewTileProtocol.STATUS_INTERNAL_ERROR;
@@ -329,9 +271,8 @@ public final class PreviewTileService extends Service {
         if (attachedVideoIndex != -1) {
             if (attachedUid != callingUid) return PreviewTileProtocol.STATUS_BUSY;
             replacing = attachedVideoIndex == videoIndex;
+            // Refuse before dropping the current attachment: a switch must not lose a working consumer.
             if (!replacing) {
-                // Refuse before dropping the current attachment; a blocked/yielded service
-                // should not lose a working consumer just because a switch was attempted.
                 if (isCameraAccessBlocked()) return PreviewTileProtocol.STATUS_BLOCKED;
                 if (isAppPreviewVisible()) return PreviewTileProtocol.STATUS_BUSY;
             }
@@ -340,22 +281,15 @@ public final class PreviewTileService extends Service {
         if (isAppPreviewVisible()) return PreviewTileProtocol.STATUS_BUSY;
         if (attachedVideoIndex != -1 && !replacing) releaseLocked("switch camera");
 
-        // Watch the token of *this* call. A same-camera Surface replacement moves the death
-        // link to the newly passed token, so a client that recreated its helper does not lose
-        // crash cleanup, and the previous link is unregistered together with its own
-        // recipient. Link first so the attachment is never unwatched.
         IBinder token = clientToken;
         IBinder.DeathRecipient recipient = () -> onClientDeath(token);
         try {
+            // Link first so a replaced attachment is never left unwatched.
             clientToken.linkToDeath(recipient, 0);
         } catch (RemoteException alreadyDead) {
             return PreviewTileProtocol.STATUS_INVALID_ARGUMENT;
         }
 
-        // Re-check what can invalidate the attach: the checks above can be hundreds of
-        // milliseconds old by now (native camera work), and the app's own preview or a
-        // handoff gate can win that race. The monitor covers what still slips through; a
-        // dedicated preview sink / ownership query is the long-term fix.
         if (isCameraAccessBlocked() || isAppPreviewVisible()) {
             unlinkDeath(clientToken, recipient);
             return isCameraAccessBlocked()
@@ -363,6 +297,7 @@ public final class PreviewTileService extends Service {
                     : PreviewTileProtocol.STATUS_BUSY;
         }
 
+        // Re-check after the native open: the checks above can be stale and the app preview or handoff may win.
         long handoffToken = CameraHandoffController.generation();
         String demandKey = PreviewTileProtocol.demandKey(videoIndex);
         CameraHandoffController.demand(demandKey, true);
@@ -380,9 +315,7 @@ public final class PreviewTileService extends Service {
 
         if (!attached) {
             if (replacing) {
-                // The native side has already replaced and stopped the previous preview, so
-                // keeping the old fields would leave a phantom attachment (BUSY for other
-                // consumers, no producer). Drop the whole attachment atomically.
+                // The native side already replaced the preview; keep no phantom attachment.
                 releaseLocked("reattach failed");
             } else {
                 CameraHandoffController.demand(demandKey, false);
@@ -392,7 +325,6 @@ public final class PreviewTileService extends Service {
             return PreviewTileProtocol.STATUS_CAMERA_UNAVAILABLE;
         }
 
-        // Commit the new attachment and replace the previous death link in one step.
         if (replacing) unlinkDeath(attachedClientToken, clientDeathRecipient);
         attachedVideoIndex = videoIndex;
         attachedSurface = surface;
@@ -403,16 +335,10 @@ public final class PreviewTileService extends Service {
         paused = false;
 
         if (isCameraAccessBlocked()) {
-            // The gate closed while the native open ran; it already released the output
-            // natively, so do not keep a phantom attachment (attach() returns
-            // STATUS_CAMERA_UNAVAILABLE instead of STATUS_BLOCKED in this race).
             releaseLocked("handoff during attach");
             return PreviewTileProtocol.STATUS_CAMERA_UNAVAILABLE;
         }
         if (isAppPreviewVisible()) {
-            // The app's own preview became visible during the native open. Yield now instead
-            // of waiting one monitor tick, but do not detach the shared output: the app may
-            // already own it by now and detaching would tear the app's preview down.
             yieldLocked(videoIndex, "app preview");
             scheduleMonitor();
             return PreviewTileProtocol.STATUS_OK;
@@ -432,6 +358,8 @@ public final class PreviewTileService extends Service {
         return PreviewTileProtocol.STATUS_OK;
     }
 
+    // Never detach the shared main-preview output while the app's own tile/overlay is visible:
+    // that would blank the safety-relevant preview. The residual race is documented.
     private void releaseLocked(String reason) {
         int videoIndex = attachedVideoIndex;
         IBinder token = attachedClientToken;
@@ -449,10 +377,6 @@ public final class PreviewTileService extends Service {
             CameraHandoffController.ready(demandKey, false,
                     CameraHandoffController.generation());
             CameraHandoffController.demand(demandKey, false);
-            // The app's own tile view / turn-signal overlay share this main-preview output
-            // and own it while visible. Detaching then would blank the safety-relevant app
-            // preview, so only release the output while no own preview is visible. Residual
-            // race: the app can attach between this check and the detach (documented).
             if (PreviewTilePolicy.shouldDetachSharedPreview(isAppPreviewVisible())) {
                 try {
                     CameraProbe.detachPreview(videoIndex);
@@ -469,28 +393,17 @@ public final class PreviewTileService extends Service {
         DevRuntimeLog.add("Preview tile", reason + " camera=" + videoIndex);
     }
 
-    /**
-     * Marks an attached consumer as yielded: not-ready, no handoff demand and no notification,
-     * but keeps the attachment so the monitor can reattach when the app's preview is gone.
-     * The native output is not detached here on purpose: while the app's own preview is
-     * visible it may already own the shared output (see the M1 note in the API document).
-     */
+    // Yielded: not-ready, no handoff demand, no notification, but keep the attachment so the
+    // monitor can reattach once the app preview or OEM takeover is gone.
     private void yieldLocked(int videoIndex, String cause) {
         paused = true;
         String demandKey = PreviewTileProtocol.demandKey(videoIndex);
         CameraHandoffController.ready(demandKey, false, CameraHandoffController.generation());
-        // A yielded preview is "not needed": leaving a ready=0 demand registered would make a
-        // concurrent RESUME_CAMERAS evaluate to timeout instead of claimed. The resume path
-        // below registers the demand again before it attaches.
         CameraHandoffController.demand(demandKey, false);
         stopPreviewForeground();
         DevRuntimeLog.add("Preview tile", "yielded camera=" + videoIndex + " (" + cause + ")");
     }
 
-    /**
-     * Reconciles the attached consumer with camera handoff and with the app's own previews.
-     * Called from the monitor and from camera-access preference changes, on previewIo.
-     */
     private void refreshLocked() {
         if (destroyed || attachedVideoIndex == -1) return;
         int videoIndex = attachedVideoIndex;
@@ -499,10 +412,6 @@ public final class PreviewTileService extends Service {
 
         if (blocked || appPreviewVisible) {
             if (!paused) {
-                // The native camera gate has already released every preview output when the
-                // handoff closes; the explicit detach below only covers OEM paths that flip
-                // preferences without touching the native gate. Never detach while the app's
-                // own preview owns the shared output.
                 if (blocked && PreviewTilePolicy.shouldDetachSharedPreview(appPreviewVisible)) {
                     try {
                         CameraProbe.detachPreview(videoIndex);
@@ -512,18 +421,14 @@ public final class PreviewTileService extends Service {
                 }
                 yieldLocked(videoIndex, blocked ? "handoff" : "app preview");
             }
-            // No camera is produced for the external consumer while yielded.
             stopPreviewForeground();
             return;
         }
 
         if (!paused) {
-            // Track the last healthy frame. A stream that posted once and then froze (a
-            // blocked native window post, a Surface that stopped consuming) keeps a finite
-            // frame age forever, so "ever posted" is not a safety net: the deadline must be
-            // measured from the last fresh sample.
             long now = SystemClock.elapsedRealtime();
             long frameAgeMs = frameAgeFor(videoIndex, attachedUid);
+            // Track freshness, not "ever posted": a frozen stream keeps a finite frame age.
             if (PreviewTilePolicy.isFrameFresh(frameAgeMs)) {
                 lastHealthyFrameMs = now;
             } else if (PreviewTilePolicy.isStalled(frameAgeMs, lastHealthyFrameMs, now,
@@ -538,8 +443,7 @@ public final class PreviewTileService extends Service {
             releaseLocked("surface invalid");
             return;
         }
-        // Check once more right before the native attach (the yield may have ended a moment
-        // ago); the residual race is documented in the API document.
+        // Last check before the native open; the residual race is documented.
         if (isCameraAccessBlocked() || isAppPreviewVisible()) return;
 
         long handoffToken = CameraHandoffController.generation();
@@ -559,12 +463,10 @@ public final class PreviewTileService extends Service {
             return;
         }
         if (isCameraAccessBlocked()) {
-            // The gate closed during the native open; it has released the output again.
             yieldLocked(videoIndex, "handoff");
             return;
         }
         if (isAppPreviewVisible()) {
-            // Lost the race with the app's own preview again; yield without detaching it.
             yieldLocked(videoIndex, "app preview");
             return;
         }
@@ -586,7 +488,6 @@ public final class PreviewTileService extends Service {
         });
     }
 
-    // Queries, called from binder threads
 
     private long frameAgeFor(int videoIndex, int callingUid) {
         if (attachedVideoIndex != videoIndex || attachedUid != callingUid || paused) return -1;
@@ -603,29 +504,22 @@ public final class PreviewTileService extends Service {
         return PreviewTilePolicy.isFrameFresh(frameAgeMs) ? 1 : 0;
     }
 
-    // Same-process helpers
 
     private boolean isCameraAccessBlocked() {
         return (prefs != null && UiPrefs.isOemCameraAccessBlocked(prefs))
                 || CameraProbe.isOemCameraAccessBlocked();
     }
 
-    /**
-     * The side-camera main preview output is shared with the app's own views. The four-tile
-     * overview owns all four main previews, and the turn-signal overlay owns one side preview.
-     * Both keep priority over an external consumer; the service yields and retries later.
-     */
     private static boolean isAppPreviewVisible() {
         return TileViewActivity.isVisible()
                 || OverlayService.isVisibleForReason(OverlayService.OVERLAY_REASON_SIGNAL);
     }
 
+    // Never pin a binder thread on a wedged camera open; the monitor reconciles later.
     private int runOnPreviewThread(Callable<Integer> job) {
         ExecutorService io = previewIo;
         if (io == null || io.isShutdown()) return PreviewTileProtocol.STATUS_INTERNAL_ERROR;
         try {
-            // Never pin a binder thread on a wedged camera open; the operation may still
-            // complete later and the monitor reconciles the real state.
             return io.submit(job).get(PREVIEW_IO_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -647,7 +541,6 @@ public final class PreviewTileService extends Service {
         try {
             io.execute(job);
         } catch (RejectedExecutionException ignored) {
-            // Service shutdown; the queued cleanup is no longer needed.
         }
     }
 
@@ -665,11 +558,9 @@ public final class PreviewTileService extends Service {
         try {
             token.unlinkToDeath(recipient, 0);
         } catch (Throwable ignored) {
-            // The client process may already be gone; there is nothing left to unlink.
         }
     }
 
-    // Foreground notification, so camera access stays allowed while the launcher owns the screen.
 
     private void startPreviewForeground() {
         if (foregroundStarted) return;
