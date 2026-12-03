@@ -404,7 +404,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
