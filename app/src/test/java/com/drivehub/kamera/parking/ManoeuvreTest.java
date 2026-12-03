@@ -47,12 +47,35 @@ public class ManoeuvreTest {
         assertEquals(6.0, o.pathM(), 1e-6);
     }
 
-    @Test public void aStoppedCarWithZeroWheelsStaysOnTheWheels() {
+    @Test public void aStoppedCarWithZeroWheelsNamesNoSource() {
         ManoeuvreOdometry o = new ManoeuvreOdometry();
         for (long t = 0; t <= 1000; t += 100)
             o.update(t, 4, 0f, 0f, 0f, 0f);
         assertEquals(0, o.pathM(), 1e-9);
-        assertTrue(o.summary().endsWith("from wheels"));
+        assertTrue(o.summary().endsWith("from none"));
+    }
+
+    /** Car log 2026-12-03 19:04:29: 0.25 m from vehicle speed, then a stop read "from wheels". */
+    @Test public void aStopAfterSpeedFallbackKeepsTheSourceThatMovedTheCar() {
+        ManoeuvreOdometry o = new ManoeuvreOdometry();
+        long t = 0;
+        for (; t <= 900; t += 100)
+            o.update(t, 4, 0f, 0f, 1f, 0f);
+        for (; t <= 3000; t += 100)
+            o.update(t, 4, 0f, 0f, 0f, 0f);
+        assertEquals(0.25, o.distanceM(), 0.01);
+        assertTrue(o.summary().endsWith("from speed+steering"));
+    }
+
+    /** Car log 2026-12-03: 235 s and 50 s files of a car standing in N pushed real manoeuvres out. */
+    @Test public void aStandingCarStartsNoManoeuvreAndEndsOneAfterThirtySeconds() {
+        assertFalse(ManoeuvreRecorder.moving(false, 0f));
+        assertFalse(ManoeuvreRecorder.moving(false, Float.NaN));
+        assertTrue(ManoeuvreRecorder.moving(false, 1f));
+        assertTrue(ManoeuvreRecorder.moving(true, 0f));
+        assertFalse(ManoeuvreRecorder.ends(30_000, 30_000, 0));
+        assertTrue(ManoeuvreRecorder.ends(30_001, 30_001, 0));
+        assertTrue(ManoeuvreRecorder.ends(10_000, 6_999, 10_000));
     }
 
     @Test public void gapsAndMissingWheelsAreNotIntegrated() {
