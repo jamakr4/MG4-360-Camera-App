@@ -64,15 +64,15 @@ app/src/main/res/raw/*
 /app/src/main/assets/mg4/model3d/*
 !/app/src/main/assets/mg4/model3d/ATTRIBUTION.md
 !/app/src/main/assets/mg4/model3d/car.mtl
+!/app/src/main/assets/mg4/model3d/car.meshbin
 !/app/src/main/assets/mg4/model3d/car.png
 !/app/src/main/assets/mg4/model3d/model.json
 !/app/src/main/assets/mg4/model3d/paint-variants.json
 !/app/src/main/assets/mg4/model3d/paints/
 /app/src/main/assets/mg4/model3d/paints/*
 !/app/src/main/assets/mg4/model3d/paints/*.png
-# Keep the prepared 3D mesh local; metadata, atlas and attribution remain versioned.
+# Keep the OBJ export local; the prepared car.meshbin is versioned so CI builds ship the 3D view.
 /app/src/main/assets/mg4/model3d/car.obj
-/app/src/main/assets/mg4/model3d/car.meshbin
 /app/src/main/assets/oem/
 
 #docs
