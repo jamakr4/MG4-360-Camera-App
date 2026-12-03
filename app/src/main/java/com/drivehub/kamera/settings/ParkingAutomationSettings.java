@@ -16,6 +16,10 @@ final class ParkingAutomationSettings {
         Switch drive = dialog.findViewById(R.id.switchParkingAutoOpenDrive);
         Switch park = dialog.findViewById(R.id.switchParkingAutoCloseOnPark);
         Switch foreground=dialog.findViewById(R.id.switchParkingReverseForeground);
+        Switch obstacle = dialog.findViewById(R.id.switchParkingObstacleCamera);
+        obstacle.setChecked(UiPrefs.isParkingObstacleCameraEnabled(prefs));
+        obstacle.setOnCheckedChangeListener((button, checked) ->
+                prefs.edit().putBoolean(UiPrefs.KEY_PARKING_OBSTACLE_CAMERA, checked).apply());
         EditText speed = dialog.findViewById(R.id.etParkingAutoCloseSpeed);
         speed.setText(String.valueOf(UiPrefs.getParkingAutoCloseSpeedKmh(prefs)));
         close.setChecked(UiPrefs.isParkingAutoCloseEnabled(prefs));

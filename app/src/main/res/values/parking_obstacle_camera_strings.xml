@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parking_obstacle_camera">Show the camera facing the nearest obstacle</string>
+    <string name="parking_obstacle_camera_hint">In R or below 10 km/h, the main view switches to the camera facing the nearest parking sensor sector once it holds for 0.3 s, and goes back when every sector clears. A swipe wins until then.</string>
+</resources>
