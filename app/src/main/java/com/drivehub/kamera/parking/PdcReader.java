@@ -59,7 +59,7 @@ public final class PdcReader {
 
     public static String diagnostic() {
         return sourceState + "\n" + latest.diagnostic(SystemClock.elapsedRealtime())
-                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors onl; not calibratedy"
+                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors only; not calibrated"
                 + "\n" + PdcOverlayView.projectionDiagnostic();
     }
 
