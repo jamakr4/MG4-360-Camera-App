@@ -27,6 +27,7 @@ final class AmbientVehicleInputs implements LocationListener {
     private final CarServiceConnection car;
     private final LocationManager gps;
     private final SharedPreferences prefs;
+    private final Context appContext;
     private final Looper looper;
     private final long[] renewLocationAfter = new long[LOCATION_PROVIDERS.length];
     private final String[] locationStatus = { "waiting", "waiting" };
@@ -39,12 +40,24 @@ final class AmbientVehicleInputs implements LocationListener {
         this.prefs = prefs;
         this.looper = looper;
         gps = context.getSystemService(LocationManager.class);
+        appContext = context.getApplicationContext();
         car = new CarServiceConnection(() -> CarApiFactory.create(context), SystemClock::elapsedRealtime);
     }
 
+    /** Fine or coarse is enough for the solar elevation; a revoked grant must not end in an exception. */
+    private boolean locationGranted() {
+        return appContext.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED
+                || appContext.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    @android.annotation.SuppressLint("MissingPermission") // checked by locationGranted() just above the calls
     void update(long now) {
         if (now >= nextGpsCheck) {
-            if (gps != null) {
+            if (gps != null && !locationGranted()) {
+                java.util.Arrays.fill(locationStatus, "no location permission");
+            } else if (gps != null) {
                 // Try fused directly
                 for (int i = 0; i < LOCATION_PROVIDERS.length; i++) {
                     String provider = LOCATION_PROVIDERS[i];
