@@ -21,6 +21,7 @@ public final class ManoeuvreOdometry {
     private final SteeringModel steering = new SteeringModel();
     private double distanceM, pathM, headingRad, xM, yM;
     private long lastMs = -1;
+    /** The source of the last step that moved the car: a standing sample must not relabel the distance. */
     private String source = "none";
 
     public synchronized void reset() {
@@ -53,14 +54,16 @@ public final class ManoeuvreOdometry {
             double left = Math.abs(leftKmh) / 3.6 * sign, right = Math.abs(rightKmh) / 3.6 * sign;
             v = (left + right) / 2;
             yawRate = (right - left) / trackM;
-            source = "wheels";
+            if (v != 0)
+                source = "wheels";
         } else if (!Float.isNaN(speedKmh)) {
             // shortcut: vehicle speed comes in whole km/h, so slow creeping is coarse; wheel speeds fix it if SAIC publishes them.
             v = Math.abs(speedKmh) / 3.6 * sign;
             SteeringModel.Solution pose = steering.solve(steerDeg);
             // Curvature is positive right per millimetre; heading is positive left.
             yawRate = pose.valid ? -v * pose.curvaturePerMm * 1000 : 0;
-            source = "speed+steering";
+            if (v != 0)
+                source = "speed+steering";
         } else {
             return;
         }
