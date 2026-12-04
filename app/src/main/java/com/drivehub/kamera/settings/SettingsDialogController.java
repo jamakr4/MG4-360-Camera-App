@@ -146,6 +146,7 @@ public final class SettingsDialogController {
         wireAppearance(prefs);
         wireAmbientBrightness(prefs);
         wireDevLogControls();
+        wireReverseCompanion(prefs);
         wireDashcamAdvancedNavigation();
         wireTabs();
         wireDevUnlock();
@@ -690,6 +691,15 @@ public final class SettingsDialogController {
         );
     }
 
+    private void wireReverseCompanion(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevReverseCompanion);
+        if (toggle == null) return;
+        toggle.setChecked(UiPrefs.isDevReverseCompanionEnabled(prefs));
+        // SignalService listens to this key and shows the companion on the next R with Allow OEM.
+        toggle.setOnCheckedChangeListener((button, enabled) ->
+                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
+    }
+
     private void wireDevLogControls() {
         if (views.btnDevStatusLogClear == null) return;
         views.btnDevStatusLogClear.setOnClickListener(v -> {
@@ -698,7 +708,7 @@ public final class SettingsDialogController {
             if (views.tvDevStatusEventLog != null) {
                 views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
                 TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic());
+                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
                 refreshSteeringStatus();
             }
         });
@@ -864,8 +874,10 @@ public final class SettingsDialogController {
         views.tvDevStatusRecordsPath.setText(recordsDir.getAbsolutePath());
         views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
         refreshSteeringStatus();
+        if (views.sectionDevStatus != null && views.sectionDevStatus.getVisibility() == View.VISIBLE)
+            com.drivehub.kamera.parking.ParkingSignalProbe.refresh(activity);
         TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic());
+        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
     }
 
     private void refreshSteeringStatus() {

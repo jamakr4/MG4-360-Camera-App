@@ -483,6 +483,13 @@ public final class UiPrefs {
                 prefs.getInt(KEY_DEV_OEM_AVM_MAX_SPEED_KMH, DEFAULT_DEV_OEM_AVM_MAX_SPEED_KMH));
     }
 
+    /** Dev: PDC companion drawn above the OEM rear view while Allow OEM holds the cameras. */
+    public static final String KEY_DEV_REVERSE_COMPANION = "devReverseCompanion";
+
+    public static boolean isDevReverseCompanionEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
+    }
+
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_DEV_PERFORMANCE_OVERLAY_ENABLED, false);
     }
