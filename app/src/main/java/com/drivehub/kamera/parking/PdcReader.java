@@ -10,7 +10,7 @@ import com.drivehub.kamera.dev.DevRuntimeLog;
 import java.util.function.BooleanSupplier;
 
 /**
- * Polls rear sectors, minimum distance and status from OEM system properties off
+ * Polls rear sectors (in R), front sectors (in R or slow, see pdcWindow), minimum distances and status off
  * the UI thread.
  */
 public final class PdcReader {
@@ -19,6 +19,31 @@ public final class PdcReader {
 
     public interface Listener {
         void sample(PdcSnapshot snapshot);
+    }
+
+    /** Four front sectors then the front closest cm, or null when unavailable. */
+    interface FrontSource {
+        int[] read();
+
+        void close();
+
+        String diagnostic();
+    }
+
+    /** The OEM front sensors work in slow manoeuvres; above this the front bars would only distract. */
+    static final float FRONT_MAX_KMH = 10;
+
+    /** pdcWindow, or a replay in progress. */
+    public static boolean pdcWindow() {
+        return ManoeuvreReplay.active() || realWindow();
+    }
+
+    /** Reverse, or a known speed slow enough for front PDC. Unknown speed counts as moving (#147). */
+    public static boolean realWindow() {
+        if (SignalService.isReverseActive())
+            return true;
+        float kmh = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
+        return kmh <= FRONT_MAX_KMH;
     }
 
     interface Source {
@@ -34,12 +59,13 @@ public final class PdcReader {
 
     public static String diagnostic() {
         return sourceState + "\n" + latest.diagnostic(SystemClock.elapsedRealtime())
-                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors onl; not calibratedy"
+                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors only; not calibrated"
                 + "\n" + PdcOverlayView.projectionDiagnostic();
     }
 
     private final Source source;
-    private final BooleanSupplier reverse;
+    private final FrontSource front;
+    private final BooleanSupplier reverse, window;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("Rear-PDC-reader");
@@ -49,12 +75,25 @@ public final class PdcReader {
     private String lastState = "";
 
     public PdcReader(Context context, Listener listener) {
-        this(new SystemPropertyPdcSource(), SignalService::isReverseActive, listener);
+        this(new SystemPropertyPdcSource(), frontChain(context), SignalService::isReverseActive,
+                PdcReader::pdcWindow, listener);
+    }
+
+    /** Car property first (SAIC's own call), then the around-view hub, then AVM system properties. */
+    static FrontSource frontChain(Context context) {
+        return new FrontSourceChain(new String[] { "car", "aroundview", "props" }, new FrontPdcSource(context),
+                new AroundViewFrontSource(context), new PropertyFrontSource());
     }
 
     PdcReader(Source source, BooleanSupplier reverse, Listener listener) {
+        this(source, null, reverse, reverse, listener);
+    }
+
+    PdcReader(Source source, FrontSource front, BooleanSupplier reverse, BooleanSupplier window, Listener listener) {
         this.source = source;
+        this.front = front;
         this.reverse = reverse;
+        this.window = window;
         this.listener = listener;
         thread.start();
         io = new Handler(thread.getLooper());
@@ -74,6 +113,8 @@ public final class PdcReader {
         io.removeCallbacksAndMessages(null);
         publish(PdcSnapshot.EMPTY, "paused", token);
         io.post(source::close);
+        if (front != null)
+            io.post(front::close);
     }
 
     public void close() {
@@ -97,19 +138,48 @@ public final class PdcReader {
     private void tick(int token) {
         if (token != generation)
             return;
+        if (ManoeuvreReplay.active()) {
+            ManoeuvreLog row = ManoeuvreReplay.step(SystemClock.elapsedRealtime());
+            if (row != null) {
+                publish(row.pdc.restamp(SystemClock.elapsedRealtime()), "REPLAY " + ManoeuvreReplay.source(), token);
+                if (token == generation)
+                    io.postDelayed(() -> tick(token), 100);
+                return;
+            }
+        }
         PdcSnapshot value = PdcSnapshot.EMPTY;
         String state = "outside R";
         try {
-            if (reverse.getAsBoolean()) {
+            boolean inReverse = reverse.getAsBoolean(), inWindow = inReverse || window.getAsBoolean();
+            if (inReverse) {
                 value = source.read();
                 state = source.diagnostic();
             } else
                 source.close();
+            long now = SystemClock.elapsedRealtime();
+            if (value == null || !value.fresh(now))
+                value = PdcSnapshot.EMPTY;
+            if (front != null) {
+                if (inWindow) {
+                    // A missing rear sample must not hide valid front sectors.
+                    if (value == PdcSnapshot.EMPTY)
+                        value = new PdcSnapshot(new int[] { -1, -1, -1, -1 }, -1, -1, now);
+                    int[] frontValues = front.read();
+                    if (frontValues != null)
+                        value = value.withFront(frontValues);
+                    state += "; " + front.diagnostic();
+                } else
+                    front.close();
+            }
         } catch (RuntimeException | LinkageError failure) {
+            value = PdcSnapshot.EMPTY;
             state = failure.getClass().getSimpleName() + ": " + failure.getMessage();
         }
-        if (value == null || !reverse.getAsBoolean() || !value.fresh(SystemClock.elapsedRealtime()))
+        // Re-check the gear: R may have ended during the read.
+        if (!value.fresh(SystemClock.elapsedRealtime()))
             value = PdcSnapshot.EMPTY;
+        else if (!reverse.getAsBoolean())
+            value = window.getAsBoolean() ? value.frontOnly() : PdcSnapshot.EMPTY;
         if (!state.equals(lastState)) {
             DevRuntimeLog.add("Rear PDC", state);
             lastState = state;
