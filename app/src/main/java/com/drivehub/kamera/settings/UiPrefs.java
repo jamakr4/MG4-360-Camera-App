@@ -56,6 +56,8 @@ public final class UiPrefs {
     }
     public static final String KEY_PARKING_AUTO_CLOSE_SPEED = "parkingAutoCloseSpeedKmh";
     public static final String KEY_PARKING_AUTO_OPEN_DRIVE = "parkingAutoOpenDrive";
+    /** #156: off by default; the main view follows the nearest PDC obstacle. */
+    public static final String KEY_PARKING_OBSTACLE_CAMERA = "parkingObstacleCamera";
     public static final String KEY_PARKING_AUTO_CLOSE_ON_PARK = "parkingAutoCloseOnPark";
     public static final int DEFAULT_PARKING_AUTO_CLOSE_SPEED_KMH = 25;
 
@@ -69,6 +71,10 @@ public final class UiPrefs {
 
     public static boolean isParkingAutoOpenDriveEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_PARKING_AUTO_OPEN_DRIVE, false);
+    }
+
+    public static boolean isParkingObstacleCameraEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_PARKING_OBSTACLE_CAMERA, false);
     }
 
     public static int getParkingAutoCloseSpeedKmh(SharedPreferences prefs) {

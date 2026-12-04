@@ -68,8 +68,16 @@ public final class PdcBars {
 
     /** Bars at the given distances (mm per sector, < 0 = off). widthScale scales the bar thickness. */
     public static List<Bar> at(CarFrame car, double[] dmm, int[] bands, float widthScale) {
+        return at(car, dmm, bands, widthScale, false);
+    }
+
+    /**
+     * front: the same arcs mirrored onto the front bumper. Sector order stays physical left to right, which is
+     * the same x order front and rear.
+     */
+    public static List<Bar> at(CarFrame car, double[] dmm, int[] bands, float widthScale, boolean front) {
         List<Bar> out = new ArrayList<>();
-        final double cx = car.centerX, cy = car.rear() - R0;
+        final double cx = car.centerX, cy = front ? car.front() + R0 : car.rear() - R0, side = front ? -1 : 1;
         final double bw = BAR_WIDTH * widthScale;
         final int n = 16;
         for (int s = 0; s < 4; s++) {
@@ -80,7 +88,7 @@ public final class PdcBars {
             for (int i = 0; i <= n; i++) {
                 double a = Math.toRadians(a0 + (a1 - a0) * i / (double) n);
                 xy[2 * i] = cx + rc * Math.sin(a);
-                xy[2 * i + 1] = cy + rc * Math.cos(a);
+                xy[2 * i + 1] = cy + side * rc * Math.cos(a);
             }
             out.add(new Bar(BAND_COLOR[bands[s]], (float) bw, xy));
         }
@@ -96,7 +104,12 @@ public final class PdcBars {
     public static final class Anim {
         private final double[] tgt = new double[4], cur = new double[4];
         private final int[] bands = {-1, -1, -1, -1};
+        private final boolean front;
         private long last;
+
+        public Anim() { this(false); }
+
+        public Anim(boolean front) { this.front = front; }
         /** time constant (ms): after 250 ms about 6% of the way is left */
         public static final double TAU_MS = 90;
 
@@ -120,7 +133,7 @@ public final class PdcBars {
             last = nowMs;
             double k = 1 - Math.exp(-dt / TAU_MS);
             for (int i = 0; i < 4; i++) cur[i] += (tgt[i] - cur[i]) * k;
-            return at(car, cur.clone(), bands.clone(), widthScale);
+            return at(car, cur.clone(), bands.clone(), widthScale, front);
         }
     }
 }
