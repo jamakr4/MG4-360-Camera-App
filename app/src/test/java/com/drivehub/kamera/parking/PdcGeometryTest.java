@@ -50,7 +50,7 @@ public class PdcGeometryTest {
     @Test public void liveDefaultDrawsFourLevelsWithMeasuredMinimumAndFixedTableDistances() {
         PdcGeometry g=new PdcGeometry();g.set(new PdcSnapshot(new int[]{1,3,6,9},20,0,1000));
         List<PdcBars.Bar> bars=g.bars(CAR,1000);assertEquals(4,bars.size());
-        int[] cm={20,50,95,150};
+        int[] cm={20,56,100,140};
         for(int i=0;i<cm.length;i++)assertEquals(1500+cm[i]*10-60,radius(bars.get(i)),1e-6);
         assertTrue(g.hasEstimatedPositions(1500));
         assertFalse(g.hasEstimatedPositions(1501));assertTrue(g.bars(CAR,1501).isEmpty());
@@ -79,7 +79,7 @@ public class PdcGeometryTest {
         for(int invalid:new int[]{-1,0,255,999}) {
             PdcGeometry g=new PdcGeometry();g.set(new PdcSnapshot(new int[]{1,3,6,9},invalid,0,1000));
             List<PdcBars.Bar> bars=g.bars(CAR,1000);assertEquals(4,bars.size());
-            int[] cm={15,50,95,150};
+            int[] cm={15,56,100,140};
             for(int i=0;i<4;i++)assertEquals(1500+cm[i]*10-60,radius(bars.get(i)),1e-6);
             assertEquals(-1,g.snapshot().closestCm);assertTrue(g.hasEstimatedPositions(1000));
             assertTrue(g.bars(CAR,1501).isEmpty());assertFalse(g.hasEstimatedPositions(1501));
