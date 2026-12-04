@@ -5,13 +5,18 @@ package com.drivehub.kamera.parking;
  * or verified sensor detection thresholds. PdcBars substitutes a valid minimum
  * only for sectors at the nearest active level; other sectors use this table
  * directly.
- * THESE LEVELS ARE NOT VERIEFIED AND JUST REPRESENT AN ASSUMPTION BASED ON THE
- * AUTHORS ANALYSIS!!
+ * Levels 2-9 are measured on one car (see LEVEL_CM); level 1 and the front sensors are
+ * still an assumption.
  * They are NOT the same as a factory calibration and should be treated as
  * such!!
  */
 public final class PdcDistanceTable {
-    private static final int[] LEVEL_CM = { -1, 15, 35, 50, 65, 80, 95, 110, 130, 150 };
+    /**
+     * Levels 2-9: typical rear closest distance measured on an MG4 (SWI68, 2026-12-03, one
+     * reverse manoeuvre down to 42 cm): 2 = 42-43, 3 = 52-60, 4 = 69, 5 = 77-89, 6 = 98-101,
+     * 7 = 110-113, 8 = 123-125, 9 = 136-150 cm. Level 1 was not reached and keeps the assumed 15.
+     */
+    private static final int[] LEVEL_CM = { -1, 15, 42, 56, 69, 83, 100, 112, 124, 140 };
 
     private PdcDistanceTable() {
     }
