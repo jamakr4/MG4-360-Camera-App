@@ -329,4 +329,7 @@
     <string name="settings_credits_rivela_body" tools:ignore="TypographyDashes">Andrew N / andneg7 — Rivela 360\nGéométrie des capteurs de stationnement arrière, projection au sol, animation fluide des indications PDC, modèle de caméra fisheye et bases du maillage et des shaders de la surface incurvée 3D. Intégré à partir de la PR #102 d’origine, contribution sous licence GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">Chargement de la vue 3D…</string>
     <string name="birdseye_calibration_rechecking">Nouvelle lecture du calibrage du véhicule…</string>
+    <string name="settings_dev_manoeuvre_recorder">Enregistreur de manœuvres</string>
+    <string name="settings_dev_manoeuvre_recorder_enabled">Enregistrer les manœuvres</string>
+    <string name="settings_dev_manoeuvre_recorder_hint">En R ou sous 10 km/h, enregistre toutes les 100 ms le rapport, la vitesse, le volant, la vitesse des roues et les radars avant et arrière. Les dix dernières manœuvres partent avec l\'export de diagnostic OEM, pour le développement hors voiture et le rejeu.</string>
 </resources>

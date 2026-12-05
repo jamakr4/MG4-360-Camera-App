@@ -404,4 +404,7 @@
     <string name="settings_credits_rivela_body">Andrew N / andneg7 — Rivela 360\nGeometrie der Heck-Parksensorbalken, Bodenprojektion, flüssige PDC-Animation, Fisheye-Kameramodell sowie Geometrie und Shader-Grundlage der 3D-Schüsselansicht. Aus dem Original-PR #102 integriert, als Beitrag unter GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">3D-Ansicht wird geladen…</string>
     <string name="birdseye_calibration_rechecking">Fahrzeugkalibrierung wird erneut gelesen…</string>
+    <string name="settings_dev_manoeuvre_recorder">Manöver-Aufzeichnung</string>
+    <string name="settings_dev_manoeuvre_recorder_enabled">Manöver aufzeichnen</string>
+    <string name="settings_dev_manoeuvre_recorder_hint">In R oder unter 10 km/h werden alle 100 ms Gang, Geschwindigkeit, Lenkung, Radgeschwindigkeiten und beide PDC-Reihen aufgezeichnet. Die zehn neuesten Manöver gehen mit dem OEM-Diagnoseexport hinaus, für Entwicklung und Wiedergabe außerhalb des Autos.</string>
 </resources>
