@@ -56,7 +56,7 @@ public class TowModeSettingsInstrumentedTest {
         dialog.setContentView(R.layout.dialog_settings_section_parking);
         TowModeSettings.bind(dialog,prefs);return dialog;
     }
-    @Test public void defaultOffSelectionsPersistAndAutoExplainsUnavailableStatus() {
+    @Test public void defaultAutoSelectionsPersistAndAutoExplainsUnavailableStatus() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
             Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
             SharedPreferences prefs=context.getSharedPreferences("tow_settings_test",Context.MODE_PRIVATE);
@@ -64,7 +64,8 @@ public class TowModeSettingsInstrumentedTest {
             Dialog dialog=fixture(context,prefs);
             try {
                 SegmentedControl group=dialog.findViewById(R.id.segParkingTowMode);
-                assertEquals(R.id.segParkingTowOff,group.getCheckedId());
+                assertEquals(R.id.segParkingTowAuto,group.getCheckedId());
+                assertSame(TowMode.Mode.AUTO,UiPrefs.getParkingTowMode(prefs));
                 dialog.findViewById(R.id.segParkingTowOn).performClick();
                 assertSame(TowMode.Mode.ON,UiPrefs.getParkingTowMode(prefs));
                 Dialog reopened=fixture(context,prefs);
@@ -75,6 +76,7 @@ public class TowModeSettingsInstrumentedTest {
                 assertEquals(View.VISIBLE,status.getVisibility());
                 assertEquals(context.getString(R.string.tow_mode_vehicle_unknown),status.getText().toString());
                 reopened.findViewById(R.id.segParkingTowOff).performClick();
+                assertSame(TowMode.Mode.OFF,UiPrefs.getParkingTowMode(prefs));
                 assertEquals(View.GONE,status.getVisibility());reopened.dismiss();
             } finally { dialog.dismiss();prefs.edit().clear().commit(); }
         });

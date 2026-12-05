@@ -19,7 +19,7 @@ public final class UiPrefs {
     public static final String KEY_PARKING_SURROUND_WIDE = "parkingSurroundWide";
     public static final String KEY_PARKING_TOW_MODE = "parkingTowMode";
     public static com.drivehub.kamera.tow.TowMode.Mode getParkingTowMode(SharedPreferences prefs) {
-        return com.drivehub.kamera.tow.TowMode.Mode.fromId(prefs.getString(KEY_PARKING_TOW_MODE, "off"));
+        return com.drivehub.kamera.tow.TowMode.Mode.fromId(prefs.getString(KEY_PARKING_TOW_MODE, "auto"));
     }
     public static void setParkingTowMode(SharedPreferences prefs, com.drivehub.kamera.tow.TowMode.Mode mode) {
         prefs.edit().putString(KEY_PARKING_TOW_MODE, mode.id).apply();
