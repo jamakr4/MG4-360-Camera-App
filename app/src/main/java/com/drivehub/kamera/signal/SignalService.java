@@ -704,12 +704,14 @@ public class SignalService extends Service {
         if (reverseCompanion == null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         // A replay also shows it, so the emulator or a parked car can display the replayed manoeuvre.
-        // A parallel-parking plan keeps it up out of R too (N on the way, D for the forward reprise
-        // moves) until P; driving off ends the plan in the view itself.
-        reverseCompanion.update(UiPrefs.isDevReverseCompanionEnabled(prefs)
+        // Shown in R only: no overlay while the car moves forward. A parallel-parking plan is still
+        // tracked out of R (N on the way, D for the forward reprise moves) and comes back with the
+        // next R; P ends it, and driving off ends it in the view itself.
+        boolean enabled = UiPrefs.isDevReverseCompanionEnabled(prefs);
+        reverseCompanion.update(enabled
                 && (currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
-                        || currentGear != PARK_GEAR_VALUE && currentGear > 0 && reverseCompanion.planActive()
-                        || com.drivehub.kamera.parking.ManoeuvreReplay.active()));
+                        || com.drivehub.kamera.parking.ManoeuvreReplay.active()),
+                enabled && currentGear != PARK_GEAR_VALUE && currentGear > 0);
     }
 
     private boolean isOemCoexistActive() {
@@ -1503,7 +1505,7 @@ public class SignalService extends Service {
             systemPerformanceOverlay = null;
         }
         if (reverseCompanion != null) {
-            reverseCompanion.update(false);
+            reverseCompanion.update(false, false);
             reverseCompanion = null;
         }
         if (manoeuvreRecorder != null) {

@@ -49,6 +49,8 @@ public final class ReverseCompanionOverlay {
     private PdcReader reader;
     private SteeringReader steering;
     private LinearLayout controls;
+    /** The view's window is on screen; isAttachedToWindow lags addView by a traversal. */
+    private boolean onScreen;
 
     public ReverseCompanionOverlay(Context context) {
         this.context = context.getApplicationContext();
@@ -62,23 +64,45 @@ public final class ReverseCompanionOverlay {
         onPlanEnded = value;
     }
 
-    /** A parallel-parking plan is running: the view stays up in D for the reprise moves. */
-    public boolean planActive() {
-        return view != null && view.planActive();
-    }
-
-    /** Main thread. Safe to call on every gear sample. */
-    public void update(boolean show) {
+    /**
+     * Main thread. Safe to call on every gear sample. keepPlan: when hidden, a running
+     * parallel-parking plan keeps being tracked off screen (D for the reprise moves) so the
+     * next R shows it where the car now is.
+     */
+    public void update(boolean show, boolean keepPlan) {
         if (show)
             show();
+        else if (keepPlan && view != null && view.planActive())
+            removeWindows();
         else
             hide();
     }
 
     private void show() {
-        if (view != null || windowManager == null)
+        if (windowManager == null)
             return;
+        if (view != null) {
+            if (!onScreen)
+                addWindows(view);
+            return;
+        }
         CompanionView created = new CompanionView(context);
+        if (!addWindows(created))
+            return;
+        view = created;
+        created.onPlanEnded = () -> {
+            if (onPlanEnded != null)
+                onPlanEnded.run();
+        };
+        reader = new PdcReader(context, created::setSnapshot);
+        reader.start();
+        steering = new SteeringReader(context, created::setSteering);
+        steering.start();
+        // Each reverse refreshes the read-only parking survey that goes into the OEM export.
+        ParkingSignalProbe.refresh(context);
+    }
+
+    private boolean addWindows(CompanionView created) {
         float density = context.getResources().getDisplayMetrics().density;
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(Math.round(240 * density),
                 Math.round(330 * density), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -92,20 +116,11 @@ public final class ReverseCompanionOverlay {
             windowManager.addView(created, params);
         } catch (RuntimeException failure) {
             Log.w(TAG, "Reverse companion unavailable", failure);
-            return;
+            return false;
         }
-        view = created;
-        created.onPlanEnded = () -> {
-            if (onPlanEnded != null)
-                onPlanEnded.run();
-        };
-        reader = new PdcReader(context, created::setSnapshot);
-        reader.start();
-        steering = new SteeringReader(context, created::setSteering);
-        steering.start();
-        // Each reverse refreshes the read-only parking survey that goes into the OEM export.
-        ParkingSignalProbe.refresh(context);
+        onScreen = true;
         showControls(created, density);
+        return true;
     }
 
     /**
@@ -162,7 +177,8 @@ public final class ReverseCompanionOverlay {
         return b;
     }
 
-    private void hide() {
+    /** Takes both windows off the screen; the view, its readers and its plan stay alive. */
+    private void removeWindows() {
         if (controls != null) {
             try {
                 windowManager.removeView(controls);
@@ -171,6 +187,18 @@ public final class ReverseCompanionOverlay {
             }
             controls = null;
         }
+        if (view != null && onScreen) {
+            onScreen = false;
+            try {
+                windowManager.removeView(view);
+            } catch (RuntimeException failure) {
+                Log.w(TAG, "Reverse companion already gone", failure);
+            }
+        }
+    }
+
+    private void hide() {
+        removeWindows();
         if (steering != null) {
             steering.close();
             steering = null;
@@ -179,14 +207,7 @@ public final class ReverseCompanionOverlay {
             reader.close();
             reader = null;
         }
-        if (view != null) {
-            try {
-                windowManager.removeView(view);
-            } catch (RuntimeException failure) {
-                Log.w(TAG, "Reverse companion already gone", failure);
-            }
-            view = null;
-        }
+        view = null;
     }
 
     /**
