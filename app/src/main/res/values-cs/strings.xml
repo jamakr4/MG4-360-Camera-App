@@ -424,4 +424,7 @@
     <string name="companion_park_stop">Vyrovnejte a zastavte</string>
     <string name="companion_park_needed">Potřebné místo %1$s</string>
     <string name="companion_park_too_short">Místo je příliš krátké: %1$s &lt; %2$s</string>
+    <string name="companion_park_harder">Krátké místo: náročnější manévr</string>
+    <string name="companion_park_gear_drive">Zařaďte D</string>
+    <string name="companion_park_gear_reverse">Zařaďte R</string>
 </resources>

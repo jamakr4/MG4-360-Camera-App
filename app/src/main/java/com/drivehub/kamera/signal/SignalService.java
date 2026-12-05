@@ -66,6 +66,8 @@ public class SignalService extends Service {
     private static final int HAZARD_LIGHTS_SWITCH_PROP_ID = 0x11400e13;
     /** Gear value reported by {@code arcsoft.avm.mCurCarGear} when reverse is engaged. */
     private static final int REVERSE_GEAR_VALUE = 2;
+    /** P as this car reports it (manoeuvre CSVs: 1 parked, 2 in R, 4 while driving). */
+    private static final int PARK_GEAR_VALUE = 1;
     private static final String OEM_AVM_PACKAGE = "com.saicmotor.hmi.aroundview";
     // Broadcasts emitted by AVMActivity in the OEM AVM app (verified via decompiled smali).
     private static final String ACTION_RESTORE_OEM_CAMERA = "com.drivehub.kamera.action.RESTORE_OEM_CAMERA";
@@ -531,6 +533,7 @@ public class SignalService extends Service {
         ipkRearview = new IpkCameraOverlay(this);
         systemPerformanceOverlay = new SystemPerformanceOverlay(this);
         reverseCompanion = new com.drivehub.kamera.parking.ReverseCompanionOverlay(this);
+        reverseCompanion.setOnPlanEnded(this::syncReverseCompanion);
         com.drivehub.kamera.parking.ManoeuvreReplay.sync(this,
                 UiPrefs.isDevManoeuvreReplayEnabled(UiPrefs.getPrefs(this)));
         manoeuvreRecorder = new com.drivehub.kamera.parking.ManoeuvreRecorder(this);
@@ -701,8 +704,11 @@ public class SignalService extends Service {
         if (reverseCompanion == null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         // A replay also shows it, so the emulator or a parked car can display the replayed manoeuvre.
+        // A parallel-parking plan keeps it up out of R too (N on the way, D for the forward reprise
+        // moves) until P; driving off ends the plan in the view itself.
         reverseCompanion.update(UiPrefs.isDevReverseCompanionEnabled(prefs)
                 && (currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
+                        || currentGear != PARK_GEAR_VALUE && currentGear > 0 && reverseCompanion.planActive()
                         || com.drivehub.kamera.parking.ManoeuvreReplay.active()));
     }
 

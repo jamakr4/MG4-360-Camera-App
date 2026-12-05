@@ -27,6 +27,7 @@ final class ParkingScene {
     private final Set<Long> cells = new HashSet<>();
 
     private ParallelParkPlan plan;
+    private boolean reprise;
     private double[] planTrace, planGhost;
     private double planStartM;
 
@@ -40,6 +41,7 @@ final class ParkingScene {
     /** Starts a plan built in the current car frame; it then stays fixed on the ground. */
     synchronized void startPlan(ParallelParkPlan value) {
         plan = value;
+        reprise = false;
         planTrace = toStartAll(value.trace);
         planGhost = toStartAll(value.ghost);
         planStartM = odometry.pathM();
@@ -47,6 +49,15 @@ final class ParkingScene {
 
     synchronized void clearPlan() {
         plan = null;
+    }
+
+    /** The space ended before the plan: the guide now works in reprise moves. Sticky until a new plan. */
+    synchronized void startReprise() {
+        reprise = true;
+    }
+
+    synchronized boolean reprise() {
+        return reprise;
     }
 
     synchronized ParallelParkPlan plan() {
@@ -90,7 +101,17 @@ final class ParkingScene {
 
     /** One motion sample in R: whole km/h from the car, SAIC steering degrees. */
     synchronized void move(long nowMs, float speedKmh, float steerDeg) {
-        odometry.update(nowMs, ManoeuvreOdometry.REVERSE_GEAR, Float.NaN, Float.NaN, speedKmh, steerDeg);
+        move(nowMs, speedKmh, steerDeg, true);
+    }
+
+    /** reverse: the car moves backwards; otherwise forwards (D during a reprise). */
+    synchronized void move(long nowMs, float speedKmh, float steerDeg, boolean reverse) {
+        odometry.update(nowMs, reverse ? ManoeuvreOdometry.REVERSE_GEAR : 0, Float.NaN, Float.NaN, speedKmh, steerDeg);
+    }
+
+    /** Heading turned since R was engaged, positive left. */
+    synchronized double headingDeg() {
+        return odometry.headingDeg();
     }
 
     /** Obstacle points seen now, in the current car frame. */

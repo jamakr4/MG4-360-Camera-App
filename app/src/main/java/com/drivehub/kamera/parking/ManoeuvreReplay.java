@@ -29,6 +29,7 @@ public final class ManoeuvreReplay {
     private static volatile boolean enabled;
     private static volatile String source = "off";
     private static volatile float steerDeg = Float.NaN, speedKmh = Float.NaN;
+    private static volatile int gear = -1;
     private static long startMs, lastOffset = -1;
 
     private ManoeuvreReplay() {
@@ -64,6 +65,11 @@ public final class ManoeuvreReplay {
         return steerDeg;
     }
 
+    /** Gear of the row last replayed, the car's own value; -1 before the first row. */
+    public static int gear() {
+        return gear;
+    }
+
     /** Speed of the row last replayed, km/h; NaN before the first row. */
     public static float speedKmh() {
         return speedKmh;
@@ -94,6 +100,7 @@ public final class ManoeuvreReplay {
         ManoeuvreLog row = rowAt(r, first + offset);
         steerDeg = row.steerDeg;
         speedKmh = row.speedKmh;
+        gear = row.gear;
         ManoeuvreRecorder.odometry().update(nowMs, row.gear, row.rearLeftKmh(), row.rearRightKmh(), row.speedKmh, row.steerDeg);
         return row;
     }
