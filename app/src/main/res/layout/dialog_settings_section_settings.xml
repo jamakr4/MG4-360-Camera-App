@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -57,7 +57,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:backgroundTint="@null"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:enabled="true"
             android:text="@string/parking_oem_restore"
             android:textColor="@color/settings_text_primary"
@@ -97,7 +97,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -122,7 +122,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -150,7 +150,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -177,7 +177,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -197,7 +197,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -229,7 +229,7 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_settings_inline_card"
         android:gravity="center_vertical"
-        android:minHeight="64dp"
+        android:minHeight="72dp"
         android:orientation="horizontal"
         android:paddingStart="18dp"
         android:paddingTop="12dp"
