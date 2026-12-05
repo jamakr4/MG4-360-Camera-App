@@ -348,4 +348,7 @@
     <string name="companion_park_stop">Redressez et arrêtez</string>
     <string name="companion_park_needed">Place nécessaire %1$s</string>
     <string name="companion_park_too_short">Place trop courte : %1$s &lt; %2$s</string>
+    <string name="companion_park_harder">Place courte : manœuvre plus difficile</string>
+    <string name="companion_park_gear_drive">Passez en D</string>
+    <string name="companion_park_gear_reverse">Passez en R</string>
 </resources>

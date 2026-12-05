@@ -425,4 +425,7 @@
     <string name="companion_park_stop">Straighten and stop</string>
     <string name="companion_park_needed">Space needed: %1$s</string>
     <string name="companion_park_too_short">Space too short: %1$s &lt; %2$s</string>
+    <string name="companion_park_harder">Short space: harder manoeuvre</string>
+    <string name="companion_park_gear_drive">Shift to D</string>
+    <string name="companion_park_gear_reverse">Shift to R</string>
 </resources>
