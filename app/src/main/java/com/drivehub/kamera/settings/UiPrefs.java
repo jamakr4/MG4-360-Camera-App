@@ -503,6 +503,13 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
     }
 
+    /** Dev: the companion's top view on the driver's cluster screen instead of the centre screen. */
+    public static final String KEY_DEV_REVERSE_COMPANION_CLUSTER = "devReverseCompanionCluster";
+
+    public static boolean isDevReverseCompanionOnCluster(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION_CLUSTER, false);
+    }
+
     /** Dev: loop a recorded manoeuvre in place of the PDC sources (never in R or moving). */
     public static final String KEY_DEV_MANOEUVRE_REPLAY = "devManoeuvreReplay";
 

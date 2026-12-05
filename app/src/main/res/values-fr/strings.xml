@@ -336,6 +336,7 @@
     <string name="settings_dev_reverse_companion">Compagnon de marche arrière</string>
     <string name="settings_dev_reverse_companion_enabled">Afficher la trajectoire de recul au-dessus de la vue arrière OEM</string>
     <string name="settings_dev_reverse_companion_hint">En R avec la caméra OEM autorisée, affiche en haut à gauche, par-dessus la vue arrière d\'origine, une vue de dessus : la trajectoire que prendra la voiture en reculant selon l\'angle du volant, et les arcs PDC à leur distance. Les appuis passent à l\'écran d\'origine.</string>
+    <string name="settings_dev_reverse_companion_cluster">Vue de dessus sur l\'écran conducteur (derrière le volant) ; les boutons Créneau restent sur l\'écran central</string>
     <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P, voiture à l\'arrêt : jamais en R, N, D ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>

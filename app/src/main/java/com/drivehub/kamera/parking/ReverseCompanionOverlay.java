@@ -56,6 +56,9 @@ public final class ReverseCompanionOverlay {
     private LinearLayout controls;
     /** The view's window is on screen; isAttachedToWindow lags addView by a traversal. */
     private boolean onScreen;
+    /** Where the top view goes: the centre screen, or the driver's cluster (Dev switch). */
+    private WindowManager viewWindows;
+    private boolean onCluster;
 
     public ReverseCompanionOverlay(Context context) {
         this.context = context.getApplicationContext();
@@ -91,7 +94,24 @@ public final class ReverseCompanionOverlay {
                 addWindows(view);
             return;
         }
-        CompanionView created = new CompanionView(context);
+        // The screen is chosen once per view: the Dev switch closes the view to move it.
+        Context target = context;
+        viewWindows = windowManager;
+        onCluster = false;
+        if (UiPrefs.isDevReverseCompanionOnCluster(UiPrefs.getPrefs(context))) {
+            android.view.Display cluster = com.drivehub.kamera.camera.IpkCameraOverlay.clusterDisplay(
+                    (android.hardware.display.DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE));
+            if (cluster != null) {
+                target = context.createDisplayContext(cluster);
+                viewWindows = (WindowManager) target.getSystemService(Context.WINDOW_SERVICE);
+                onCluster = viewWindows != null;
+            }
+            if (!onCluster) {
+                Log.w(TAG, "No cluster display: companion stays on the centre screen");
+                viewWindows = windowManager;
+            }
+        }
+        CompanionView created = new CompanionView(target);
         if (!addWindows(created))
             return;
         view = created;
@@ -108,23 +128,34 @@ public final class ReverseCompanionOverlay {
     }
 
     private boolean addWindows(CompanionView created) {
-        float density = context.getResources().getDisplayMetrics().density;
+        android.util.DisplayMetrics metrics = created.getResources().getDisplayMetrics();
+        float density = metrics.density;
+        // On the cluster: centred between the dials, never taller than the screen.
+        int height = Math.round(330 * density);
+        if (onCluster)
+            height = Math.min(height, metrics.heightPixels - Math.round(16 * density));
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(Math.round(240 * density),
-                Math.round(330 * density), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.START;
-        params.x = Math.round(12 * density);
-        params.y = Math.round(TOP_DP * density);
+        if (onCluster) {
+            params.gravity = Gravity.CENTER;
+        } else {
+            params.gravity = Gravity.TOP | Gravity.START;
+            params.x = Math.round(12 * density);
+            params.y = Math.round(TOP_DP * density);
+        }
         try {
-            windowManager.addView(created, params);
+            viewWindows.addView(created, params);
         } catch (RuntimeException failure) {
             Log.w(TAG, "Reverse companion unavailable", failure);
             return false;
         }
         onScreen = true;
-        showControls(created, density);
+        // The buttons need a touch screen: they stay on the centre screen, at the panel's place
+        // when the panel is on the cluster.
+        showControls(created, context.getResources().getDisplayMetrics().density, onCluster ? TOP_DP : TOP_DP + 330 + 8);
         return true;
     }
 
@@ -132,7 +163,7 @@ public final class ReverseCompanionOverlay {
      * Two buttons under the top view to start a parallel-parking plan on either side, or cancel it.
      * A window of its own: the top view stays untouchable, so the OEM controls under it still work.
      */
-    private void showControls(CompanionView companion, float density) {
+    private void showControls(CompanionView companion, float density, int topDp) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         TextView left = button(density), right = button(density);
@@ -163,7 +194,7 @@ public final class ReverseCompanionOverlay {
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = Math.round(12 * density);
-        params.y = Math.round((TOP_DP + 330 + 8) * density);
+        params.y = Math.round(topDp * density);
         try {
             windowManager.addView(row, params);
             controls = row;
@@ -199,7 +230,7 @@ public final class ReverseCompanionOverlay {
         if (view != null && onScreen) {
             onScreen = false;
             try {
-                windowManager.removeView(view);
+                viewWindows.removeView(view);
             } catch (RuntimeException failure) {
                 Log.w(TAG, "Reverse companion already gone", failure);
             }

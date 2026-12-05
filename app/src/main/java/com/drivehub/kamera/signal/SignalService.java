@@ -728,6 +728,11 @@ public class SignalService extends Service {
         oemCoexistPrefListener = (sp, key) -> {
             if (UiPrefs.KEY_DEV_MANOEUVRE_RECORDER.equals(key)) mainHandler.post(this::syncManoeuvreRecorder);
             if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
+            if (UiPrefs.KEY_DEV_REVERSE_COMPANION_CLUSTER.equals(key)) mainHandler.post(() -> {
+                // The screen is chosen when the windows are added: close them, then reopen if still in R.
+                if (reverseCompanion != null) reverseCompanion.update(false, false);
+                syncReverseCompanion();
+            });
             if (UiPrefs.KEY_DEV_MANOEUVRE_REPLAY.equals(key)) mainHandler.post(() -> {
                 com.drivehub.kamera.parking.ManoeuvreReplay.sync(this, UiPrefs.isDevManoeuvreReplayEnabled(sp));
                 syncReverseCompanion();
