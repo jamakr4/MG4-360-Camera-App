@@ -127,6 +127,7 @@ public class SignalService extends Service {
     private int lastLamp = Integer.MIN_VALUE;
     private int currentLamp = 0;
     private volatile int currentGear = 0;
+    private boolean companionShown;
     private volatile com.drivehub.kamera.steering.GearSnapshot guidanceGear=com.drivehub.kamera.steering.GearSnapshot.EMPTY;
     private volatile com.drivehub.kamera.steering.VehicleMotionSnapshot vehicleMotion=com.drivehub.kamera.steering.VehicleMotionSnapshot.EMPTY;
     private int currentMode = -1; // -1:init, 0:none, 1:left, 2:right, 3:reverse, 4:rearview
@@ -707,11 +708,18 @@ public class SignalService extends Service {
         // A replay still shows it where no gear is reported at all (the emulator). A parallel-parking
         // plan is still tracked out of R (N on the way, D for the forward reprise moves) and comes back
         // with the next R; P ends it, and driving off ends it in the view itself.
+        // The car always publishes its AVM gear; currentGear alone is 0 until the first gear change.
+        boolean emulator = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarGear", -1) < 0;
         boolean enabled = UiPrefs.isDevReverseCompanionEnabled(prefs);
-        reverseCompanion.update(enabled
-                && (currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
-                        || currentGear <= 0 && com.drivehub.kamera.parking.ManoeuvreReplay.active()),
-                enabled && currentGear != PARK_GEAR_VALUE && currentGear > 0);
+        boolean reverse = currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs);
+        boolean replay = emulator && com.drivehub.kamera.parking.ManoeuvreReplay.active();
+        boolean show = enabled && (reverse || replay);
+        if (show != companionShown) {
+            companionShown = show;
+            DevRuntimeLog.add("SignalService", "Reverse companion " + (show ? "shown" : "hidden")
+                    + ": gear=" + currentGear + " reverse=" + reverse + " replay=" + replay);
+        }
+        reverseCompanion.update(show, enabled && currentGear != PARK_GEAR_VALUE && currentGear > 0);
     }
 
     private boolean isOemCoexistActive() {
