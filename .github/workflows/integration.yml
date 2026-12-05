@@ -1,6 +1,6 @@
 # Fork-only: every push to local/integration builds, tests and signs the APK with the
-# platform key, then publishes it as the one rolling pre-release tagged "unstable" (same
-# channel name as the other EVSuite apps); the run number lives in the APK name. Upstream's
+# platform key, then publishes it as the one rolling pre-release tagged v<versionName>.<run>
+# (e.g. v0.9.7.17), so the in-app OTA, pointed at this fork, sees a newer version each build.
 # release.yml (tags v*) is untouched; this file never goes into an upstream PR.
 name: Integration APK
 
@@ -33,8 +33,13 @@ jobs:
         run: |
           version="$(sed -n 's/.*versionName "\(.*\)".*/\1/p' app/build.gradle | head -n 1)"
           test -n "$version" || { echo "::error::No versionName in app/build.gradle"; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "apk=MG4-360-Camera-App-v$version-unstable-${{ github.run_number }}.apk" >> "$GITHUB_OUTPUT"
+          # The in-app OTA compares version names: each fork build gets base.run (0.9.7.17), newer
+          # than the base and than the build before it, and the release tag carries it.
+          build="$version.${{ github.run_number }}"
+          sed -i "s/versionName \"$version\"/versionName \"$build\"/" app/build.gradle
+          grep -q "versionName \"$build\"" app/build.gradle || { echo "::error::versionName not rewritten"; exit 1; }
+          echo "version=$build" >> "$GITHUB_OUTPUT"
+          echo "apk=MG4-360-Camera-App-v$build-unstable.apk" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4.7.1
@@ -123,8 +128,9 @@ jobs:
             echo "Merged feature branches:"
             git log --merges --format='- %s' origin/main..HEAD 2>/dev/null || true
           } > notes.md
-          # One rolling pre-release: drop the previous one and its tag so the new one points at
-          # this commit. The concurrency group above keeps a single publisher.
-          gh release delete unstable --yes --cleanup-tag || true
-          gh release create unstable dist/* --prerelease --target "$GITHUB_SHA" \
+          # One rolling pre-release: drop the previous ones and their tags (the old fixed "unstable"
+          # tag included). The concurrency group above keeps a single publisher.
+          gh release list --limit 50 --json tagName,isPrerelease -q '.[] | select(.isPrerelease) | .tagName' \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
+          gh release create "v${{ steps.version.outputs.version }}" dist/* --prerelease --target "$GITHUB_SHA" \
             --title "Unstable ${{ github.run_number }} (v${{ steps.version.outputs.version }})" --notes-file notes.md
