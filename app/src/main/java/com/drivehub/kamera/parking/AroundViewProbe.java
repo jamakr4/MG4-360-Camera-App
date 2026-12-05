@@ -60,9 +60,10 @@ final class AroundViewProbe {
             if (!connected.await(3, TimeUnit.SECONDS))
                 return "aroundview: bound, no connection in 3 s\n";
             IBinder service = getService(hub.get());
+            String apa = "apasys: " + apa(hub.get()) + "\n";
             if (service == null)
-                return "aroundview: hub has no \"aroundview\" service\n";
-            return "aroundview: " + describe(service) + "\n";
+                return "aroundview: hub has no \"aroundview\" service\n" + apa;
+            return "aroundview: " + describe(service) + "\n" + apa;
         } catch (Exception | LinkageError failure) {
             return "aroundview: " + failure.getClass().getSimpleName() + ": " + failure.getMessage() + "\n";
         } finally {
@@ -76,10 +77,51 @@ final class AroundViewProbe {
     }
 
     static IBinder getService(IBinder hub) throws Exception {
+        return getService(hub, "aroundview");
+    }
+
+    /**
+     * The APA service's parking-slot getters (IApaStsService, remoteuiservice firmware): whether this
+     * car measures a slot itself. Getters only; the set* and listener transactions are never sent.
+     */
+    static String apa(IBinder hub) {
+        try {
+            IBinder service = getService(hub, "apasys");
+            if (service == null)
+                return "hub has no \"apasys\" service";
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < APA_GETTERS.length; i++) {
+                Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+                try {
+                    data.writeInterfaceToken(APA);
+                    service.transact(APA_CODES[i], data, reply, 0);
+                    reply.readException();
+                    out.append(i == 0 ? "" : " ").append(APA_GETTERS[i]).append('=').append(reply.readInt());
+                } catch (Exception failure) {
+                    out.append(i == 0 ? "" : " ").append(APA_GETTERS[i]).append('=')
+                            .append(failure.getClass().getSimpleName());
+                } finally {
+                    data.recycle();
+                    reply.recycle();
+                }
+            }
+            return out.toString();
+        } catch (Exception | LinkageError failure) {
+            return failure.getClass().getSimpleName() + ": " + failure.getMessage();
+        }
+    }
+
+    private static final String APA = "com.saicmotor.sdk.aroundview.IApaStsService";
+    static final String[] APA_GETTERS = { "apaSts", "parkingInfoDsp", "progressBar", "spaceLength", "spaceX",
+            "spaceY", "spaceAzimuth", "parkingDirection", "inOrOut" };
+    /** IApaStsService.Stub transaction ids of those getters. */
+    static final int[] APA_CODES = { 8, 10, 7, 12, 13, 14, 17, 16, 15 };
+
+    static IBinder getService(IBinder hub, String name) throws Exception {
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(HUB);
-            data.writeString("aroundview");
+            data.writeString(name);
             hub.transact(HUB_GET_SERVICE, data, reply, 0);
             reply.readException();
             return reply.readStrongBinder();

@@ -8,9 +8,12 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.util.Log;
+import java.util.ArrayList;
+import java.util.List;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader;
 import com.drivehub.kamera.rivela.CarFrame;
 import com.drivehub.kamera.rivela.PdcBars;
 import com.drivehub.kamera.steering.SteeringModel;
@@ -69,6 +72,8 @@ public final class ReverseCompanionOverlay {
         reader.start();
         steering = new SteeringReader(context, created::setSteering);
         steering.start();
+        // Each reverse refreshes the read-only parking survey that goes into the OEM export.
+        ParkingSignalProbe.refresh(context);
     }
 
     private void hide() {
@@ -106,6 +111,7 @@ public final class ReverseCompanionOverlay {
         private final Path path = new Path();
         private final CarFrame frame = new CarFrame(0, 0, CAR.lengthMm, CAR.widthMm);
         private final SteeringModel steering = new SteeringModel();
+        private final ParkingScene scene = new ParkingScene();
         private PdcSnapshot snapshot = PdcSnapshot.EMPTY;
         private SteeringSnapshot wheel = SteeringSnapshot.EMPTY;
         private float scale, originX, originY;
@@ -120,7 +126,31 @@ public final class ReverseCompanionOverlay {
 
         void setSnapshot(PdcSnapshot value) {
             snapshot = value;
+            boolean replay = ManoeuvreReplay.active();
+            float speed = replay ? ManoeuvreReplay.speedKmh() : VehicleSpeedReader.readSpeedKmhOrNaN();
+            scene.move(android.os.SystemClock.elapsedRealtime(), speed, steeringDegrees(replay));
+            scene.sense(obstaclePoints(value.spatialLevels(), value.closestCm, false));
+            scene.sense(obstaclePoints(value.frontSpatialLevels(), value.frontClosestCm, true));
             invalidate();
+        }
+
+        private float steeringDegrees(boolean replay) {
+            return replay ? ManoeuvreReplay.steerDeg()
+                    : wheel.fresh(android.os.SystemClock.elapsedRealtime()) ? wheel.rawDegrees : Float.NaN;
+        }
+
+        /** The PDC arcs at their exact distance (zero thickness), as obstacle points in the car frame. */
+        private List<double[]> obstaclePoints(int[] levels, int closestCm, boolean front) {
+            double[] dmm = new double[4];
+            int[] bands = new int[4];
+            PdcBars.targets(levels, closestCm, PdcDistanceTable::cmForLevel, dmm, bands);
+            List<double[]> out = new ArrayList<>();
+            // The whole arc: a sensor gives a distance, not where along its sector the obstacle is, so the
+            // contact is taken at the arc's nearest point. Travel to contact can read below the PDC distance.
+            for (PdcBars.Bar bar : PdcBars.at(frame, dmm, bands, 0f, front))
+                for (int i = 0; i < bar.xy.length; i += 4)
+                    out.add(new double[] { bar.xy[i], bar.xy[i + 1] });
+            return out;
         }
 
         void setSteering(SteeringSnapshot value) {
@@ -137,11 +167,14 @@ public final class ReverseCompanionOverlay {
             originX = w / 2;
             originY = (float) (h / 2 - scale * (PATH_MM - FRONT_MARGIN_MM + 300) / 2);
             boolean replay = ManoeuvreReplay.active();
-            float raw = replay ? ManoeuvreReplay.steerDeg()
-                    : wheel.fresh(android.os.SystemClock.elapsedRealtime()) ? wheel.rawDegrees : Float.NaN;
-            SteeringModel.Solution pose = steering.solve(raw);
+            SteeringModel.Solution pose = steering.solve(steeringDegrees(replay));
+            List<double[]> obstacles = scene.remembered();
+            fill.setColor(0xFF8A939E);
+            for (double[] p : obstacles)
+                canvas.drawCircle(x(p[0]), y(p[1]), 2.5f * d, fill);
+            double contact = pose.valid ? ParkingScene.contactMm(pose.curvaturePerMm, obstacles, PATH_MM) : Double.NaN;
             if (pose.valid)
-                drawPath(canvas, pose.curvaturePerMm, d);
+                drawPath(canvas, pose.curvaturePerMm, contact, d);
             PdcSnapshot s = snapshot;
             drawBars(canvas, s.frontSpatialLevels(), s.frontClosestCm, true);
             drawBars(canvas, s.spatialLevels(), s.closestCm, false);
@@ -161,7 +194,7 @@ public final class ReverseCompanionOverlay {
         }
 
         /** The corridor swept by the rear bumper corners, with a mark every metre. */
-        private void drawPath(Canvas canvas, double curvaturePerMm, float d) {
+        private void drawPath(Canvas canvas, double curvaturePerMm, double contactMm, float d) {
             int n = 24;
             double y = frame.rear(), half = CAR.widthMm / 2, axleY = CAR.rearAxleY(0);
             double[] left = reverseSweep(curvaturePerMm, -half, y, axleY, PATH_MM, n);
@@ -173,9 +206,11 @@ public final class ReverseCompanionOverlay {
             for (int i = n; i >= 0; i--)
                 path.lineTo(x(right[2 * i]), y(right[2 * i + 1]));
             path.close();
-            fill.setColor(0x3329B6F6);
+            boolean hit = !Double.isNaN(contactMm);
+            int colour = hit ? 0xFFFF3B30 : 0xFF34C759;
+            fill.setColor(colour & 0x33FFFFFF);
             canvas.drawPath(path, fill);
-            stroke.setColor(0xFF29B6F6);
+            stroke.setColor(colour);
             stroke.setStrokeWidth(3 * d);
             for (double[] side : new double[][] { left, right }) {
                 path.reset();
@@ -189,6 +224,30 @@ public final class ReverseCompanionOverlay {
             for (int m = 1; m * 1000 <= PATH_MM; m++) {
                 int i = (int) Math.round(n * m * 1000 / PATH_MM);
                 canvas.drawLine(x(left[2 * i]), y(left[2 * i + 1]), x(right[2 * i]), y(right[2 * i + 1]), stroke);
+            }
+            // The nose swings to the side opposite the turn: its outer front corner's trace.
+            if (curvaturePerMm != 0) {
+                double[] nose = reverseSweep(curvaturePerMm, curvaturePerMm > 0 ? -half : half, frame.front(), axleY,
+                        PATH_MM, n);
+                path.reset();
+                path.moveTo(x(nose[0]), y(nose[1]));
+                for (int i = 1; i <= n; i++)
+                    path.lineTo(x(nose[2 * i]), y(nose[2 * i + 1]));
+                stroke.setColor(0xFFFF9F0A);
+                stroke.setStrokeWidth(2 * d);
+                canvas.drawPath(path, stroke);
+            }
+            if (hit) {
+                // Where the rear bumper will be when the body first touches: a stop bar and the distance left.
+                double[] l = reverseSweep(curvaturePerMm, -half, y, axleY, contactMm, 1);
+                double[] r = reverseSweep(curvaturePerMm, half, y, axleY, contactMm, 1);
+                stroke.setColor(0xFFFF3B30);
+                stroke.setStrokeWidth(5 * d);
+                canvas.drawLine(x(l[2]), y(l[3]), x(r[2]), y(r[3]), stroke);
+                text.setTextSize(18 * d);
+                text.setColor(0xFFFF3B30);
+                canvas.drawText(String.format(java.util.Locale.ROOT, "%.1f m", contactMm / 1000), x((l[2] + r[2]) / 2),
+                        y((l[3] + r[3]) / 2) + 22 * d, text);
             }
         }
 

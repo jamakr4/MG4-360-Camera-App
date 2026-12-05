@@ -28,7 +28,7 @@ public final class ManoeuvreReplay {
     private static volatile List<ManoeuvreLog> rows;
     private static volatile boolean enabled;
     private static volatile String source = "off";
-    private static volatile float steerDeg = Float.NaN;
+    private static volatile float steerDeg = Float.NaN, speedKmh = Float.NaN;
     private static long startMs, lastOffset = -1;
 
     private ManoeuvreReplay() {
@@ -64,6 +64,11 @@ public final class ManoeuvreReplay {
         return steerDeg;
     }
 
+    /** Speed of the row last replayed, km/h; NaN before the first row. */
+    public static float speedKmh() {
+        return speedKmh;
+    }
+
     /** Replaying, and the real car is in P (or reports no gear: emulator) and not moving. */
     public static boolean active() {
         if (!enabled)
@@ -88,6 +93,7 @@ public final class ManoeuvreReplay {
         lastOffset = offset;
         ManoeuvreLog row = rowAt(r, first + offset);
         steerDeg = row.steerDeg;
+        speedKmh = row.speedKmh;
         ManoeuvreRecorder.odometry().update(nowMs, row.gear, row.rearLeftKmh(), row.rearRightKmh(), row.speedKmh, row.steerDeg);
         return row;
     }
