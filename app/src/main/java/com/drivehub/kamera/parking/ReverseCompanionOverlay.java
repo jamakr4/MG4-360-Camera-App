@@ -98,7 +98,7 @@ public final class ReverseCompanionOverlay {
     static final class CompanionView extends View {
         /** How far back the path is drawn. */
         static final double PATH_MM = 3000;
-        private static final double FRONT_MARGIN_MM = 800, SIDE_SPAN_MM = 3400;
+        private static final double FRONT_MARGIN_MM = 1400, SIDE_SPAN_MM = 3400;
         private static final VehicleGeometry CAR = VehicleGeometry.MG4;
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
                 text = new Paint(Paint.ANTI_ALIAS_FLAG);
