@@ -26,10 +26,66 @@ final class ParkingScene {
     private final List<double[]> memory = new ArrayList<>();
     private final Set<Long> cells = new HashSet<>();
 
+    private ParallelParkPlan plan;
+    private double[] planTrace, planGhost;
+    private double planStartM;
+
     synchronized void reset() {
         odometry.reset();
         memory.clear();
         cells.clear();
+        plan = null;
+    }
+
+    /** Starts a plan built in the current car frame; it then stays fixed on the ground. */
+    synchronized void startPlan(ParallelParkPlan value) {
+        plan = value;
+        planTrace = toStartAll(value.trace);
+        planGhost = toStartAll(value.ghost);
+        planStartM = odometry.pathM();
+    }
+
+    synchronized void clearPlan() {
+        plan = null;
+    }
+
+    synchronized ParallelParkPlan plan() {
+        return plan;
+    }
+
+    /** Distance reversed since the plan started. */
+    synchronized double planTravelledMm() {
+        return (odometry.pathM() - planStartM) * 1000;
+    }
+
+    /** The plan's rear-bumper trace in the current car frame, or null. */
+    synchronized double[] planTrace() {
+        return plan == null ? null : toCarAll(planTrace);
+    }
+
+    /** The plan's final body corners in the current car frame, or null. */
+    synchronized double[] planGhost() {
+        return plan == null ? null : toCarAll(planGhost);
+    }
+
+    private double[] toStartAll(double[] xy) {
+        double[] out = new double[xy.length];
+        for (int i = 0; i < xy.length; i += 2) {
+            double[] p = toStart(new double[] { xy[i], xy[i + 1] });
+            out[i] = p[0];
+            out[i + 1] = p[1];
+        }
+        return out;
+    }
+
+    private double[] toCarAll(double[] xy) {
+        double[] out = new double[xy.length];
+        for (int i = 0; i < xy.length; i += 2) {
+            double[] p = toCar(new double[] { xy[i], xy[i + 1] });
+            out[i] = p[0];
+            out[i + 1] = p[1];
+        }
+        return out;
     }
 
     /** One motion sample in R: whole km/h from the car, SAIC steering degrees. */
