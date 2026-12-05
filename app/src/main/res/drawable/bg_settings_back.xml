@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Filled, outlined surface so "back to camera" reads as a button, not a bare glyph. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/settings_button_surface" />
-    <stroke
-        android:width="1dp"
-        android:color="@color/settings_button_stroke" />
-    <corners android:radius="16dp" />
-</shape>
+<!-- Filled light surface, the one bright block on the dark rail, so "back to camera" is found at a glance. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/settings_tab_inactive" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/settings_accent" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</selector>
