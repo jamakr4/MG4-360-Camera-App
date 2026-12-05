@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tow_mode_normal_view">Normale Rückansicht anzeigen</string>
+    <string name="tow_mode_zoom_view">Kupplungszoom anzeigen</string>
+    <string name="tow_mode_on">An</string>
+    <string name="tow_mode_off">Aus</string>
+    <string name="tow_mode_auto">Auto</string>
+    <string name="tow_mode_hint">Vergrößert den Kupplungsbereich in der hinteren Hauptkamera. Für die Rückkamera im Hauptbild nach unten wischen. Auto folgt dem MG-TowMode. Ändert nur die Kameraansicht.</string>
+    <string name="tow_mode_vehicle_on">MG-TowMode an</string>
+    <string name="tow_mode_vehicle_off">MG-TowMode aus</string>
+    <string name="tow_mode_vehicle_unknown">MG-Status nicht verfügbar · normale Ansicht aktiv</string>
+</resources>

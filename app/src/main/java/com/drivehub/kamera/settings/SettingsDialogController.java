@@ -457,6 +457,7 @@ public final class SettingsDialogController {
 
     private void wireParkingSettings(SharedPreferences prefs) {
         ParkingAutomationSettings.bind(dialog, prefs);
+        TowModeSettings.bind(dialog, prefs);
         GuidelineSettings.bind(dialog,prefs);
         Switch blackBox = dialog.findViewById(R.id.switchParkingBirdseyeBlackBox);
         blackBox.setChecked(UiPrefs.isBirdseyeBlackBoxEnabled(prefs));

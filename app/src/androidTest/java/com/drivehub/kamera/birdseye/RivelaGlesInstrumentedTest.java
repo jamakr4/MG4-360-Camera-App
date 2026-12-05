@@ -133,6 +133,32 @@ public class RivelaGlesInstrumentedTest {
         // Static geometry comparisons intentionally use a zero-duration reveal. Animation is checked with a controlled clock below.
         BirdseyeRenderer r=new BirdseyeRenderer(frames,null,()->0L,0);r.setMesh(new BirdseyeMesh(frames.calibration));r.setScene(scene);r.setModel(model);r.setGuideStyle(WheelGuides.Style.COLORED);return r;
     }
+    @Test public void disabledPdcSkipsGeometryAndShaderCreationInBothViewsThenResumes() throws Exception {
+        BirdseyeSynthetic frames=new BirdseyeSynthetic();frames.fixedClockUs=1_000_000;
+        RivelaScene scene=new RivelaScene(frames.calibration);scene.prepareBowl();BirdseyeRenderer r=renderer(frames,scene);
+        java.util.concurrent.atomic.AtomicInteger evaluations=new java.util.concurrent.atomic.AtomicInteger();
+        PdcGeometry geometry=new PdcGeometry() {
+            @Override public synchronized java.util.List<com.drivehub.kamera.rivela.PdcBars.Bar> bars(
+                    com.drivehub.kamera.rivela.CarFrame car,long now) {
+                assertTrue("Disabled PDC must not be evaluated",isEnabled());
+                evaluations.incrementAndGet();return super.bars(car,now);
+            }
+        };
+        geometry.setEnabled(false);r.setPdcGeometry(geometry);
+        try(Egl egl=new Egl()) {
+            r.onSurfaceCreated(null,null);r.onSurfaceChanged(null,W,H);
+            r.setThreeD(false);r.onDrawFrame(null);assertNull(r.error);assertEquals(15,r.freshMask);
+            java.lang.reflect.Field top=BirdseyeRenderer.class.getDeclaredField("pdcPass");top.setAccessible(true);
+            assertNull(top.get(r));
+            r.setThreeD(true);r.onDrawFrame(null);assertTrue(r.threeDActive);assertNull(r.threeDError);
+            java.lang.reflect.Field bowl=BirdseyeRenderer.class.getDeclaredField("bowlPass");bowl.setAccessible(true);
+            java.lang.reflect.Field pdc=RivelaBowlPass.class.getDeclaredField("pdc");pdc.setAccessible(true);
+            assertNull(pdc.get(bowl.get(r)));assertEquals(0,evaluations.get());
+            geometry.setEnabled(true);geometry.set(SyntheticRearPdc.sample(SystemClock.elapsedRealtime()));
+            r.onDrawFrame(null);assertNotNull(pdc.get(bowl.get(r)));assertTrue(evaluations.get()>0);
+            r.setThreeD(false);r.onDrawFrame(null);assertNotNull(top.get(r));assertNull(r.error);
+        }
+    }
     @Test public void packedGroundBowlModelAndPdcSurviveContextRecreation() throws Exception {
         BirdseyeSynthetic frames=new BirdseyeSynthetic();frames.fixedClockUs=1_000_000;
         RivelaScene scene=new RivelaScene(frames.calibration);scene.prepareBowl();BirdseyeRenderer r=renderer(frames,scene);

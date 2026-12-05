@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tow_mode_normal_view">Show normal rear view</string>
+    <string name="tow_mode_zoom_view">Show tow-bar zoom</string>
+    <string name="tow_mode_title" translatable="false">TowMode</string>
+    <string name="tow_mode_on">On</string>
+    <string name="tow_mode_off">Off</string>
+    <string name="tow_mode_auto">Auto</string>
+    <string name="tow_mode_hint">Enlarges the tow-bar area in the rear main camera. Swipe down on the main image to select the rear camera. Auto follows the MG towing mode. This only changes the camera view.</string>
+    <string name="tow_mode_vehicle_on">MG towing mode on</string>
+    <string name="tow_mode_vehicle_off">MG towing mode off</string>
+    <string name="tow_mode_vehicle_unknown">MG status unavailable · showing the normal view</string>
+</resources>

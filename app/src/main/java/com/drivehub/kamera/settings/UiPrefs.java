@@ -17,6 +17,13 @@ public final class UiPrefs {
     public static final String KEY_MAIN_SIDE_CAMERA_WHEELS = "main_surround_left_wheels";
     public static final String KEY_PARKING_SURROUND_3D = "parkingSurround3d";
     public static final String KEY_PARKING_SURROUND_WIDE = "parkingSurroundWide";
+    public static final String KEY_PARKING_TOW_MODE = "parkingTowMode";
+    public static com.drivehub.kamera.tow.TowMode.Mode getParkingTowMode(SharedPreferences prefs) {
+        return com.drivehub.kamera.tow.TowMode.Mode.fromId(prefs.getString(KEY_PARKING_TOW_MODE, "auto"));
+    }
+    public static void setParkingTowMode(SharedPreferences prefs, com.drivehub.kamera.tow.TowMode.Mode mode) {
+        prefs.edit().putString(KEY_PARKING_TOW_MODE, mode.id).apply();
+    }
     public static final String KEY_PARKING_SURROUND_GUIDES = "parkingSurroundGuides";
     public static final String KEY_PARKING_GUIDE_SPEED_LIMIT = "parkingGuideSpeedLimit";
     public static final String KEY_PARKING_GUIDE_SPEED_KMH = "parkingGuideSpeedKmh";

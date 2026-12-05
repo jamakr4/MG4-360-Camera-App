@@ -44,6 +44,37 @@
                 style="@style/DrivehubSettingsSwitch"
                 android:contentDescription="@string/show_safety_warning" />
         </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:gravity="center_vertical"
+            android:minHeight="48dp" android:orientation="horizontal">
+            <TextView style="@style/DrivehubSettingsCardRowLabel"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="@string/tow_mode_title" />
+            <com.drivehub.kamera.settings.SegmentedControl
+                android:id="@+id/segParkingTowMode" style="@style/DrivehubSettingsSegmentGroup"
+                android:layout_height="48dp"
+                android:contentDescription="@string/tow_mode_title">
+                <TextView android:id="@+id/segParkingTowOn" style="@style/DrivehubSettingsSegmentItem"
+                    android:layout_width="wrap_content" android:layout_height="44dp" android:minWidth="56dp" android:paddingStart="10dp" android:paddingEnd="10dp"
+                    android:background="@drawable/bg_tow_mode_segment" android:textColor="@color/tow_mode_segment_text"
+                    android:text="@string/tow_mode_on" />
+                <TextView android:id="@+id/segParkingTowOff" style="@style/DrivehubSettingsSegmentItem"
+                    android:layout_width="wrap_content" android:layout_height="44dp" android:minWidth="56dp" android:paddingStart="10dp" android:paddingEnd="10dp"
+                    android:background="@drawable/bg_tow_mode_segment" android:textColor="@color/tow_mode_segment_text"
+                    android:text="@string/tow_mode_off" />
+                <TextView android:id="@+id/segParkingTowAuto" style="@style/DrivehubSettingsSegmentItem"
+                    android:layout_width="wrap_content" android:layout_height="44dp" android:minWidth="56dp" android:paddingStart="10dp" android:paddingEnd="10dp"
+                    android:background="@drawable/bg_tow_mode_segment" android:textColor="@color/tow_mode_segment_text"
+                    android:text="@string/tow_mode_auto" />
+            </com.drivehub.kamera.settings.SegmentedControl>
+        </LinearLayout>
+        <TextView style="@style/DrivehubSettingsCaption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:text="@string/tow_mode_hint" />
+        <TextView android:id="@+id/tvParkingTowModeStatus" style="@style/DrivehubSettingsCaption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:visibility="gone" android:accessibilityLiveRegion="polite" />
     </LinearLayout>
 
     <LinearLayout

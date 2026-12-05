@@ -56,6 +56,7 @@ int64_t mainPreviewFrameAgeMs(int videoIndex);
 void detachAllPreviews();
 // Independent preview outputs. Sink IDs do not address the main preview's own output worker.
 bool attachPreviewSink(JNIEnv* env, int videoIndex, int sinkId, jobject surface,bool ipkRearview=false);
+bool setMainRearPreviewCrop(float left,float top,float width,float height);
 void setIpkRearviewSession(int token);
 bool setIpkRearviewMap(int token,const std::vector<float>* uv);
 void detachPreviewSink(int videoIndex, int sinkId);

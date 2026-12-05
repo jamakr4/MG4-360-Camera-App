@@ -70,6 +70,41 @@ public class PdcOverlayInstrumentedTest {
             }
         });
     }
+
+    @Test public void towModeKeepsPdcAlignedWithTheLowerMiddleCropAndRestoresNormal() {
+        ui(() -> {
+            try(Fixture fixture=new Fixture()) {
+                // This synthetic camera points straight down, normally putting rear bands above
+                // the image centre. Move its principal point to exercise the focused lower half.
+                byte[] calibration=BirdseyeSynthetic.calibrationBytes();
+                java.nio.ByteBuffer.wrap(calibration).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                        .putDouble((1+3*16+3)*8,440);
+                fixture.scene=new RivelaScene(BirdseyeCalibration.parse(calibration));
+                fixture.geometry.set(new PdcSnapshot(new int[]{1,3,6,9},80,0,SystemClock.elapsedRealtime()));
+                Bitmap normal=Bitmap.createBitmap(720,480,Bitmap.Config.ARGB_8888);
+                fixture.overlay.draw(new Canvas(normal));
+                fixture.overlay.setMainRearCrop(com.drivehub.kamera.tow.TowModeGeometry.FOCUSED);
+                Bitmap focused=Bitmap.createBitmap(720,480,Bitmap.Config.ARGB_8888);
+                fixture.overlay.draw(new Canvas(focused));
+                int checked=0,colored=0;
+                for(int y=4;y<476;y+=4)for(int x=4;x<716;x+=4) {
+                    int sx=180+x/2,sy=240+y/2,expected=normal.getPixel(sx,sy);
+                    boolean interior=true;
+                    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
+                        if(normal.getPixel(sx+dx,sy+dy)!=expected)interior=false;
+                    if(!interior)continue;
+                    assertEquals("PDC alignment at "+x+","+y,expected,focused.getPixel(x,y));
+                    checked++;if((expected>>>24)!=0)colored++;
+                }
+                assertTrue(checked>1000);assertTrue("Visible PDC inside tow crop",colored>0);
+                fixture.overlay.setMainRearCrop(com.drivehub.kamera.tow.TowModeGeometry.FULL);
+                Bitmap restored=Bitmap.createBitmap(720,480,Bitmap.Config.ARGB_8888);
+                fixture.overlay.draw(new Canvas(restored));
+                assertTrue(normal.sameAs(restored));
+                normal.recycle();focused.recycle();restored.recycle();
+            }
+        });
+    }
     @Test public void mainRearImageProjectsEverySectorIndividuallyAcrossNearAndFarDistances() {
         ui(() -> {
             try(Fixture fixture=new Fixture()) {
