@@ -410,8 +410,8 @@
     <string name="settings_dev_manoeuvre_recorder_enabled">Record manoeuvres</string>
     <string name="settings_dev_manoeuvre_recorder_hint">In R or below 10 km/h, writes gear, speed, steering, wheel speeds and both PDC rows every 100 ms. The ten newest manoeuvres go out with the OEM diagnostic export, for offline development and replay.</string>
     <string name="settings_dev_reverse_companion">Reverse companion</string>
-    <string name="settings_dev_reverse_companion_enabled">Show PDC above the OEM rear view</string>
-    <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws this app\'s front and rear PDC readings in the top-left corner above the stock rear view, without taking the cameras. Touches pass through to the OEM screen. For testing new parking features next to the stock view.</string>
+    <string name="settings_dev_reverse_companion_enabled">Show the reverse path above the OEM rear view</string>
+    <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws a top view in the top-left corner above the stock rear view: the path the steering will take the car along in reverse, and the PDC arcs at their distance. Touches pass through to the OEM screen.</string>
     <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P with the car still: never in R, N, D or while moving. Shows in the reverse companion.</string>
