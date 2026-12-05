@@ -722,6 +722,11 @@ public final class SettingsDialogController {
         // SignalService listens to this key and shows the companion on the next R with Allow OEM.
         toggle.setOnCheckedChangeListener((button, enabled) ->
                 prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
+        Switch cluster = dialog.findViewById(R.id.switchDevReverseCompanionCluster);
+        if (cluster == null) return;
+        cluster.setChecked(UiPrefs.isDevReverseCompanionOnCluster(prefs));
+        cluster.setOnCheckedChangeListener((button, enabled) ->
+                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION_CLUSTER, enabled).apply());
     }
 
     private void wireManoeuvreReplay(SharedPreferences prefs) {
