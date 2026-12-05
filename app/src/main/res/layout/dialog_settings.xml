@@ -16,30 +16,11 @@
         android:paddingEnd="16dp"
         android:paddingBottom="16dp">
 
-        <Button
-            android:id="@+id/btnClose"
-            android:layout_width="wrap_content"
-            android:layout_height="72dp"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_settings_back"
-            android:drawableStart="@drawable/ic_arrow_back_material"
-            android:drawablePadding="14dp"
-            android:drawableTint="@color/settings_text_primary"
-            android:focusable="false"
-            android:gravity="center_vertical"
-            android:minWidth="0dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="24dp"
-            android:text="@string/settings_back_to_camera"
-            android:textAllCaps="false"
-            android:textColor="@color/settings_text_primary"
-            android:textSize="24sp" />
 
         <ScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="4dp"
             android:overScrollMode="ifContentScrolls"
             android:scrollbars="none">
 
@@ -97,6 +78,27 @@
 
             </LinearLayout>
         </ScrollView>
+
+        <!-- At the foot of the rail, filled light: at the top it sat out of sight on the car. -->
+        <Button
+            android:id="@+id/btnClose"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_settings_back"
+            android:drawableStart="@drawable/ic_arrow_back_material"
+            android:drawablePadding="14dp"
+            android:drawableTint="@color/settings_surface"
+            android:focusable="false"
+            android:gravity="center_vertical"
+            android:minWidth="0dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="24dp"
+            android:text="@string/settings_back_to_camera"
+            android:textAllCaps="false"
+            android:textColor="@color/settings_surface"
+            android:textSize="24sp" />
 
         <TextView
             android:id="@+id/tvDialogUpdateTag"
