@@ -703,14 +703,14 @@ public class SignalService extends Service {
     private void syncReverseCompanion() {
         if (reverseCompanion == null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
-        // A replay also shows it, so the emulator or a parked car can display the replayed manoeuvre.
-        // Shown in R only: no overlay while the car moves forward. A parallel-parking plan is still
-        // tracked out of R (N on the way, D for the forward reprise moves) and comes back with the
-        // next R; P ends it, and driving off ends it in the view itself.
+        // On the car, R only: a replay left switched on in Dev showed it at every stop in P.
+        // A replay still shows it where no gear is reported at all (the emulator). A parallel-parking
+        // plan is still tracked out of R (N on the way, D for the forward reprise moves) and comes back
+        // with the next R; P ends it, and driving off ends it in the view itself.
         boolean enabled = UiPrefs.isDevReverseCompanionEnabled(prefs);
         reverseCompanion.update(enabled
                 && (currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
-                        || com.drivehub.kamera.parking.ManoeuvreReplay.active()),
+                        || currentGear <= 0 && com.drivehub.kamera.parking.ManoeuvreReplay.active()),
                 enabled && currentGear != PARK_GEAR_VALUE && currentGear > 0);
     }
 
