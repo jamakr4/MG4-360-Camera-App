@@ -409,8 +409,8 @@
     <string name="settings_dev_manoeuvre_recorder_enabled">Manöver aufzeichnen</string>
     <string name="settings_dev_manoeuvre_recorder_hint">In R oder unter 10 km/h werden alle 100 ms Gang, Geschwindigkeit, Lenkung, Radgeschwindigkeiten und beide PDC-Reihen aufgezeichnet. Die zehn neuesten Manöver gehen mit dem OEM-Diagnoseexport hinaus, für Entwicklung und Wiedergabe außerhalb des Autos.</string>
     <string name="settings_dev_reverse_companion">Rückfahr-Begleiter</string>
-    <string name="settings_dev_reverse_companion_enabled">PDC über der OEM-Rückansicht anzeigen</string>
-    <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App ihre PDC-Werte vorne und hinten oben links über der Original-Rückansicht an, ohne die Kameras zu übernehmen. Berührungen gehen an den OEM-Bildschirm. Zum Testen neuer Parkfunktionen neben der Originalansicht.</string>
+    <string name="settings_dev_reverse_companion_enabled">Rückfahrweg über der OEM-Rückansicht anzeigen</string>
+    <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App oben links über der Original-Rückansicht eine Draufsicht: den Weg, den das Auto beim aktuellen Lenkwinkel rückwärts fährt, und die PDC-Bögen in ihrem Abstand. Berührungen gehen an den OEM-Bildschirm.</string>
     <string name="settings_dev_manoeuvre_replay">Manöver-Wiedergabe</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Manöver wiedergeben</string>
     <string name="settings_dev_manoeuvre_replay_hint">Spielt Download/evsuite-replay.csv, sonst die neueste Aufzeichnung, sonst ein mitgeliefertes Beispiel in Schleife anstelle der PDC-Quellen ab. Nur in P bei stehendem Auto: nie in R, N, D oder während der Fahrt. Erscheint im Rückfahr-Begleiter.</string>

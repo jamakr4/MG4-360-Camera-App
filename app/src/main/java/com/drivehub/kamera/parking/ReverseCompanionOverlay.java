@@ -4,20 +4,25 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import com.drivehub.kamera.rivela.CarFrame;
 import com.drivehub.kamera.rivela.PdcBars;
+import com.drivehub.kamera.steering.SteeringModel;
+import com.drivehub.kamera.steering.SteeringReader;
+import com.drivehub.kamera.steering.SteeringSnapshot;
+import com.drivehub.kamera.steering.VehicleGeometry;
 
 /**
- * Test companion drawn above the OEM rear view while Allow OEM keeps the cameras with it.
- * It needs no camera: like an EVS client adding virtual elements to the stock image, it
- * only shows what this app reads (front and rear PDC) so new parking features can be
- * checked against the OEM screen in the same reverse manoeuvre. Not touchable, so the
- * OEM controls under it keep working.
+ * Reverse companion drawn above the OEM rear view while Allow OEM keeps the cameras with it.
+ * It needs no camera: a top view of the car with the path the steering will take it along
+ * in reverse, and the PDC arcs at their distance, beside the stock image. Not touchable,
+ * so the OEM controls under it keep working.
  */
 public final class ReverseCompanionOverlay {
     private static final String TAG = "ReverseCompanion";
@@ -25,6 +30,7 @@ public final class ReverseCompanionOverlay {
     private final WindowManager windowManager;
     private CompanionView view;
     private PdcReader reader;
+    private SteeringReader steering;
 
     public ReverseCompanionOverlay(Context context) {
         this.context = context.getApplicationContext();
@@ -61,9 +67,15 @@ public final class ReverseCompanionOverlay {
         view = created;
         reader = new PdcReader(context, created::setSnapshot);
         reader.start();
+        steering = new SteeringReader(context, created::setSteering);
+        steering.start();
     }
 
     private void hide() {
+        if (steering != null) {
+            steering.close();
+            steering = null;
+        }
         if (reader != null) {
             reader.close();
             reader = null;
@@ -78,17 +90,32 @@ public final class ReverseCompanionOverlay {
         }
     }
 
-    /** Top-down car with four front and four rear sectors, coloured like PdcBars. */
+    /**
+     * Top view: the car, the path its rear corners will sweep over the next metres in reverse at the
+     * current steering angle, and the PDC arcs at their measured distance. Millimetres in the car
+     * frame (centre of the body, X right, Y rear) are scaled to the panel.
+     */
     static final class CompanionView extends View {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** How far back the path is drawn. */
+        static final double PATH_MM = 3000;
+        private static final double FRONT_MARGIN_MM = 800, SIDE_SPAN_MM = 3400;
+        private static final VehicleGeometry CAR = VehicleGeometry.MG4;
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
+                text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final Path path = new Path();
+        private final CarFrame frame = new CarFrame(0, 0, CAR.lengthMm, CAR.widthMm);
+        private final SteeringModel steering = new SteeringModel();
         private PdcSnapshot snapshot = PdcSnapshot.EMPTY;
+        private SteeringSnapshot wheel = SteeringSnapshot.EMPTY;
+        private float scale, originX, originY;
 
         CompanionView(Context context) {
             super(context);
-            text.setColor(Color.WHITE);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeCap(Paint.Cap.ROUND);
             text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(16 * getResources().getDisplayMetrics().scaledDensity);
+            text.setFakeBoldText(true);
         }
 
         void setSnapshot(PdcSnapshot value) {
@@ -96,40 +123,147 @@ public final class ReverseCompanionOverlay {
             invalidate();
         }
 
+        void setSteering(SteeringSnapshot value) {
+            wheel = value;
+            invalidate();
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
-            fill.setColor(0xC0000000);
+            fill.setColor(0xE6101418);
             rect.set(0, 0, w, h);
-            canvas.drawRoundRect(rect, 12 * d, 12 * d, fill);
-            float carW = w * 0.34f, carH = h * 0.42f, cx = w / 2, cy = h / 2;
-            fill.setColor(0xFF5A6068);
-            rect.set(cx - carW / 2, cy - carH / 2, cx + carW / 2, cy + carH / 2);
-            canvas.drawRoundRect(rect, 14 * d, 14 * d, fill);
-            PdcSnapshot s = snapshot;
-            float bandH = 14 * d, gap = 8 * d, sector = (w - 16 * d) / 4;
-            for (int i = 0; i < 4; i++) {
-                float left = 8 * d + i * sector + 2 * d, right = left + sector - 4 * d;
-                drawSector(canvas, s.frontSpatialLevels()[i], left, cy - carH / 2 - gap - bandH, right, bandH);
-                drawSector(canvas, s.spatialLevels()[i], left, cy + carH / 2 + gap, right, bandH);
-            }
-            float line = text.getTextSize() * 1.2f;
-            canvas.drawText(label("F", s.frontClosestCm, s.hasFrontSectors()), cx, line, text);
-            canvas.drawText(label("R", s.closestCm, s.hasSectors()), cx, h - line / 2, text);
+            canvas.drawRoundRect(rect, 16 * d, 16 * d, fill);
+            scale = (float) Math.min(w / SIDE_SPAN_MM, h / (FRONT_MARGIN_MM + CAR.lengthMm + PATH_MM + 300));
+            originX = w / 2;
+            originY = (float) (h / 2 - scale * (PATH_MM - FRONT_MARGIN_MM + 300) / 2);
             boolean replay = ManoeuvreReplay.active();
-            canvas.drawText(replay ? "REPLAY" : "EVSuite test", cx, cy - text.getTextSize() / 2, text);
-            canvas.drawText(ManoeuvreRecorder.odometry().summary(), cx, cy + text.getTextSize(), text);
+            float raw = replay ? ManoeuvreReplay.steerDeg()
+                    : wheel.fresh(android.os.SystemClock.elapsedRealtime()) ? wheel.rawDegrees : Float.NaN;
+            SteeringModel.Solution pose = steering.solve(raw);
+            if (pose.valid)
+                drawPath(canvas, pose.curvaturePerMm, d);
+            PdcSnapshot s = snapshot;
+            drawBars(canvas, s.frontSpatialLevels(), s.frontClosestCm, true);
+            drawBars(canvas, s.spatialLevels(), s.closestCm, false);
+            drawCar(canvas, pose, d);
+            text.setTextSize(28 * d);
+            if (s.closestCm > 0) {
+                int band = PdcBars.band(minLevel(s.spatialLevels()));
+                text.setColor(band < 0 ? Color.WHITE : PdcBars.BAND_COLOR[band]);
+                canvas.drawText(s.closestCm + " cm", w / 2, 34 * d, text);
+            }
+            text.setTextSize(13 * d);
+            text.setColor(0xB3FFFFFF);
+            if (replay)
+                canvas.drawText("REPLAY", w / 2, h - 10 * d, text);
+            else if (!pose.valid)
+                canvas.drawText("steering unavailable", w / 2, h - 10 * d, text);
         }
 
-        private void drawSector(Canvas canvas, int level, float left, float top, float right, float height) {
-            int band = PdcBars.band(level);
-            fill.setColor(band < 0 ? 0x40FFFFFF : PdcBars.BAND_COLOR[band]);
-            canvas.drawRect(left, top, right, top + height, fill);
+        /** The corridor swept by the rear bumper corners, with a mark every metre. */
+        private void drawPath(Canvas canvas, double curvaturePerMm, float d) {
+            int n = 24;
+            double y = frame.rear(), half = CAR.widthMm / 2, axleY = CAR.rearAxleY(0);
+            double[] left = reverseSweep(curvaturePerMm, -half, y, axleY, PATH_MM, n);
+            double[] right = reverseSweep(curvaturePerMm, half, y, axleY, PATH_MM, n);
+            path.reset();
+            path.moveTo(x(left[0]), y(left[1]));
+            for (int i = 1; i <= n; i++)
+                path.lineTo(x(left[2 * i]), y(left[2 * i + 1]));
+            for (int i = n; i >= 0; i--)
+                path.lineTo(x(right[2 * i]), y(right[2 * i + 1]));
+            path.close();
+            fill.setColor(0x3329B6F6);
+            canvas.drawPath(path, fill);
+            stroke.setColor(0xFF29B6F6);
+            stroke.setStrokeWidth(3 * d);
+            for (double[] side : new double[][] { left, right }) {
+                path.reset();
+                path.moveTo(x(side[0]), y(side[1]));
+                for (int i = 1; i <= n; i++)
+                    path.lineTo(x(side[2 * i]), y(side[2 * i + 1]));
+                canvas.drawPath(path, stroke);
+            }
+            stroke.setStrokeWidth(1.5f * d);
+            stroke.setColor(0x99FFFFFF);
+            for (int m = 1; m * 1000 <= PATH_MM; m++) {
+                int i = (int) Math.round(n * m * 1000 / PATH_MM);
+                canvas.drawLine(x(left[2 * i]), y(left[2 * i + 1]), x(right[2 * i]), y(right[2 * i + 1]), stroke);
+            }
         }
 
-        static String label(String side, int cm, boolean available) {
-            if (!available)
-                return side + ": no data";
-            return cm > 0 ? side + ": " + cm + " cm" : side + ": --";
+        private void drawBars(Canvas canvas, int[] levels, int closestCm, boolean front) {
+            double[] dmm = new double[4];
+            int[] bands = new int[4];
+            PdcBars.targets(levels, closestCm, PdcDistanceTable::cmForLevel, dmm, bands);
+            stroke.setStrokeWidth(Math.max(3, (float) (PdcBars.BAR_WIDTH * 1.5 * scale)));
+            for (PdcBars.Bar bar : PdcBars.at(frame, dmm, bands, 1.5f, front)) {
+                stroke.setColor(bar.color);
+                path.reset();
+                path.moveTo(x(bar.xy[0]), y(bar.xy[1]));
+                for (int i = 2; i < bar.xy.length; i += 2)
+                    path.lineTo(x(bar.xy[i]), y(bar.xy[i + 1]));
+                canvas.drawPath(path, stroke);
+            }
+        }
+
+        /** Body and wheels; the front wheels turn with the steering. */
+        private void drawCar(Canvas canvas, SteeringModel.Solution pose, float d) {
+            fill.setColor(0xFFDDE3EA);
+            rect.set(x(-CAR.widthMm / 2), y(frame.front()), x(CAR.widthMm / 2), y(frame.rear()));
+            canvas.drawRoundRect(rect, 10 * d, 10 * d, fill);
+            fill.setColor(0xFF4A5563);
+            float glassTop = y(frame.front() + 1300), glassBottom = y(frame.front() + 1900);
+            rect.set(x(-CAR.widthMm / 2 + 150), glassTop, x(CAR.widthMm / 2 - 150), glassBottom);
+            canvas.drawRoundRect(rect, 4 * d, 4 * d, fill);
+            double rearAxle = CAR.rearAxleY(0), frontAxle = CAR.frontAxleY(0);
+            float left = pose.valid ? pose.leftDegrees : 0, right = pose.valid ? pose.rightDegrees : 0;
+            fill.setColor(0xFF111111);
+            drawWheel(canvas, -CAR.rearTrackMm / 2, rearAxle, 0);
+            drawWheel(canvas, CAR.rearTrackMm / 2, rearAxle, 0);
+            drawWheel(canvas, -CAR.frontTrackMm / 2, frontAxle, left);
+            drawWheel(canvas, CAR.frontTrackMm / 2, frontAxle, right);
+        }
+
+        private void drawWheel(Canvas canvas, double cx, double cy, float degrees) {
+            canvas.save();
+            canvas.rotate(degrees, x(cx), y(cy));
+            rect.set(x(cx - 120), y(cy - 340), x(cx + 120), y(cy + 340));
+            canvas.drawRect(rect, fill);
+            canvas.restore();
+        }
+
+        private float x(double mm) { return originX + (float) (mm * scale); }
+
+        private float y(double mm) { return originY + (float) (mm * scale); }
+
+        private static int minLevel(int[] levels) {
+            int min = 0;
+            for (int v : levels)
+                if (v > 0 && (min == 0 || v < min))
+                    min = v;
+            return min;
+        }
+
+        /**
+         * Where a body point (x, y) will be after reversing 0..travelMm, in n steps: x0,y0,x1,y1...
+         * The body turns about the point on the rear axle line at 1/k to the right (k > 0 turns
+         * right when driving forward). Same frame as the car: X right, Y rear, millimetres.
+         */
+        static double[] reverseSweep(double curvaturePerMm, double x, double y, double axleY, double travelMm, int n) {
+            double[] out = new double[2 * (n + 1)];
+            for (int i = 0; i <= n; i++) {
+                double t = travelMm * i / n;
+                if (Math.abs(curvaturePerMm) < 1e-9) {
+                    out[2 * i] = x;
+                    out[2 * i + 1] = y + t;
+                    continue;
+                }
+                double cx = 1 / curvaturePerMm, a = -curvaturePerMm * t, dx = x - cx, dy = y - axleY;
+                out[2 * i] = cx + dx * Math.cos(a) - dy * Math.sin(a);
+                out[2 * i + 1] = axleY + dx * Math.sin(a) + dy * Math.cos(a);
+            }
+            return out;
         }
     }
 }
