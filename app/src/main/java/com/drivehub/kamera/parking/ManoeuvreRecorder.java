@@ -171,6 +171,7 @@ public final class ManoeuvreRecorder {
             writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(target), StandardCharsets.UTF_8));
             writer.write(ManoeuvreLog.HEADER);
             writer.newLine();
+            writer.flush();
             file = target;
             rows = 0;
             ODOMETRY.reset();
@@ -188,7 +189,9 @@ public final class ManoeuvreRecorder {
         try {
             writer.write(row.format());
             writer.newLine();
-            if (++rows % 50 == 0)
+            // Every second: the head unit powers off seconds after P, and an unflushed buffer
+            // left a 0-byte manoeuvre on 2026-12-05.
+            if (++rows % 10 == 0)
                 writer.flush();
             status = "recording " + file.getName() + " (" + rows + " rows; " + wheels.diagnostic() + "; "
                     + ODOMETRY.summary() + ")";
