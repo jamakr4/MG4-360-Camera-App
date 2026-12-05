@@ -5,6 +5,20 @@ import java.util.List;
 import static org.junit.Assert.*;
 public class PdcGeometryTest {
     private static final CarFrame CAR=new CarFrame(0,0,4287,1836);
+    @Test public void disabledGeometryDropsCachedAndLateSamplesUntilFreshReadAfterResume() {
+        PdcGeometry geometry=new PdcGeometry();
+        PdcSnapshot sample=new PdcSnapshot(new int[]{1,3,6,9},80,0,1000);
+        geometry.set(sample);assertFalse(geometry.bars(CAR,1000).isEmpty());
+        geometry.setEnabled(false);
+        assertFalse(geometry.isEnabled());assertSame(PdcSnapshot.EMPTY,geometry.snapshot());
+        geometry.set(sample);
+        assertSame(PdcSnapshot.EMPTY,geometry.snapshot());assertFalse(geometry.hasEstimatedPositions(1000));
+        assertTrue(geometry.bars(null,1000).isEmpty()); // No geometry evaluation while disabled.
+        geometry.setEnabled(true);
+        assertSame(PdcSnapshot.EMPTY,geometry.snapshot());assertTrue(geometry.bars(CAR,1000).isEmpty());
+        geometry.set(sample);assertEquals(4,geometry.bars(CAR,1000).size());
+        geometry.setEnabled(true);assertSame(sample,geometry.snapshot()); // Repeated enable retains current data.
+    }
     @Test public void snapshotsDefendArraysValidateRangesAndExpire() {
         int[] values={1,2,0,9};PdcSnapshot s=new PdcSnapshot(values,100,77,1000);values[0]=9;
         assertEquals(1,s.level(0));s.spatialLevels()[0]=8;assertEquals(1,s.level(0));

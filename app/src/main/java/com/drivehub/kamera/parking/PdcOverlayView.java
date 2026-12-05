@@ -34,6 +34,10 @@ public final class PdcOverlayView extends View {
     private BooleanSupplier rearShown=()->false;
     private LongSupplier mainPreviewFrameAgeMs=()->-1;
     private boolean active;
+    private com.drivehub.kamera.tow.TowModeGeometry crop=com.drivehub.kamera.tow.TowModeGeometry.FULL;
+    public void setMainRearCrop(com.drivehub.kamera.tow.TowModeGeometry crop) {
+        this.crop=crop;invalidate();
+    }
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
@@ -73,11 +77,11 @@ public final class PdcOverlayView extends View {
         }
     }
     public static float[] imageToView(float u,float v,int width,int height) {
-        return new float[]{(719-u)*width/720f,v*height/480f};
+        return com.drivehub.kamera.tow.TowModeGeometry.FULL.imageToView(u,v,width,height);
     }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if(!active||pdc==null||!rearShown.getAsBoolean()){recordProjection("inactive or not showing rear in R",0,0);return;}
+        if(!active||pdc==null||!pdc.isEnabled()||!rearShown.getAsBoolean()){recordProjection("inactive or not showing rear in R",0,0);return;}
         long age=mainPreviewFrameAgeMs.getAsLong();
         if(age<0||age>500){recordProjection("no fresh main camera frame",0,0);return;}
         RivelaScene scene=calibratedScene.get();if(scene==null){recordProjection("no calibration",0,0);return;}
@@ -88,7 +92,7 @@ public final class PdcOverlayView extends View {
         for(int i=0;i<polys.size();i++) {
             float[] points=polys.get(i);path.reset();
             for(int k=0;k<points.length;k+=2) {
-                float[] p=imageToView(points[k],points[k+1],getWidth(),getHeight());
+                float[] p=crop.imageToView(points[k],points[k+1],getWidth(),getHeight());
                 if(k==0)path.moveTo(p[0],p[1]);else path.lineTo(p[0],p[1]);
             }
             path.close();paint.setColor(colors.get(i));canvas.drawPath(path,paint);

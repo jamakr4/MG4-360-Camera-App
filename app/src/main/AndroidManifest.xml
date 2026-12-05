@@ -13,7 +13,10 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" tools:ignore="ProtectedPermissions" />
-    <queries><package android:name="com.saicmotor.hmi.aroundview" /></queries>
+    <queries>
+        <package android:name="com.saicmotor.hmi.aroundview" />
+        <package android:name="com.saicmotor.service.vehicle" />
+    </queries>
     <uses-permission android:name="android.permission.REAL_GET_TASKS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />

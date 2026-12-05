@@ -21,20 +21,33 @@ public class PdcGeometry {
     }
 
     private volatile PdcSnapshot snapshot = PdcSnapshot.EMPTY;
+    private volatile boolean enabled = true;
     private PdcSnapshot applied;
     private PdcBars.Anim animation = new PdcBars.Anim();
     private long last;
 
-    public void set(PdcSnapshot snapshot) {
-        this.snapshot = snapshot;
+    public synchronized void set(PdcSnapshot snapshot) {
+        if (enabled) this.snapshot = snapshot;
     }
 
+    /** Stops every PDC projection/animation path and drops cached or late sensor values. */
+    public synchronized void setEnabled(boolean enabled) {
+        if (this.enabled == enabled) return;
+        this.enabled = enabled;
+        snapshot = PdcSnapshot.EMPTY;
+        applied = null;
+        animation = new PdcBars.Anim();
+        last = 0;
+    }
+
+    public boolean isEnabled() { return enabled; }
+
     public PdcSnapshot snapshot() {
-        return snapshot;
+        return enabled ? snapshot : PdcSnapshot.EMPTY;
     }
 
     public boolean hasEstimatedPositions(long nowMs) {
-        PdcSnapshot s = snapshot;
+        PdcSnapshot s = snapshot();
         if (!liveTable || !s.fresh(nowMs))
             return false;
         int[] levels = s.spatialLevels();
@@ -46,6 +59,7 @@ public class PdcGeometry {
     }
 
     public synchronized List<PdcBars.Bar> bars(CarFrame car, long nowMs) {
+        if (!enabled) return Collections.emptyList();
         PdcSnapshot s = snapshot;
         if (!s.fresh(nowMs)) {
             applied = null;

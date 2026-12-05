@@ -123,6 +123,7 @@ A community camera mod for the MG4 EV (AAOS 9, pre-2026 facelift), featuring liv
 
 <h2 align="center">Many other cool features!</h2>
 
+- **TowMode**: zoom in on the tow-bar area with the rear camera. Choose **On / Off / Auto**; Auto follows the MG towing mode. An on-screen button switches between the hitching zoom and normal rear view. PDC polling and overlays pause while the MG towing mode is active.
 - **OEM 360 AVM coexistence**: can briefly yield camera access so the stock reverse/360 view still opens when needed.
 - **Full Screen**: the app hides the (side) navigationbar and also the top bar on demand to get extra space.
 - **External trigger support**: send `com.drivehub.kamera.action.TRIGGER_DASHCAM_EVENT` from ADB or another app to save an event clip. Compatible [MG4Control](https://github.com/SliDeeN/MG4Control) versions also support direct `App function` shortcuts for **Save dashcam event**, **Save parking snapshot**, **Toggle digital rearview**, and **Toggle IPK rearview Wide/Normal**.
@@ -224,7 +225,11 @@ The app uses the full screen width, with the SAIC side navigation hidden in the 
 
 The main screen has a left camera panel, the single-camera preview in the center, and an experimental **2D/3D surround view** on the right. Select **Wheels** for four wheel close-ups (front wheels above, rear wheels below), or **Sides** for two tall side views. The selected mode is saved.
 
+**Parking → Main view → TowMode** offers **On / Off / Auto**, saved with **Off** as the default. On enlarges the lower middle of the rear main-camera image by 2× to show the tow-bar area, including when the rear camera is selected manually outside reverse. Auto reads the MG towing mode; if its status is unavailable or stale, the normal camera view returns. This setting only changes our camera view and never switches the vehicle towing mode. Rear PDC graphics follow the zoom; recordings, Digital Rearview and surround/side views keep their existing framing. Tow-ball visibility still needs validation on a vehicle with a fitted tow bar.
+
 In reverse, rear PDC reads all four sectors together from the OEM system property `arcsoft.avm.mPdcBackObsShow`, with minimum distance from `arcsoft.avm.mBackObsClosestDistance` and status from `arcsoft.avm.ID_PDC_FRONT_REAR_STS`. An unknown or invalid sector hides only its own bar; valid sectors remain visible. Missing minimum distance retains the existing estimated level positions. These properties depend on the stock `CarManagerServer` publishing vehicle data.
+
+While TowMode is active in the rear main view, a Material Symbols button above the recording buttons switches between the hitching zoom and the normal view. The choice is retained through backgrounding and screen rotation for the current camera session. Opening a new camera session, changing On/Off/Auto, or switching the MG towing mode from on to off restores the initial zoom choice. The button changes neither the saved TowMode selection nor the MG towing/PDC state.
 
 Under **Parking → MG4 vehicle color**, eight color circles select the pre-rendered vehicle graphic (white, grey, black, red, orange, blue, silver or matte Hunter Green). The selection is saved and applies immediately to the Birdseye view.
 

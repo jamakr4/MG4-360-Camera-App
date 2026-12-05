@@ -152,6 +152,18 @@
 
         </RelativeLayout>
 
+        <ImageButton
+            android:id="@+id/btnTowZoom"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:layout_marginEnd="16dp" android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_tow_zoom_button"
+            android:contentDescription="@string/tow_mode_normal_view"
+            android:src="@drawable/ic_zoom_out_map_material"
+            android:scaleType="fitCenter" android:padding="12dp"
+            android:visibility="gone" app:tint="@android:color/white"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintBottom_toTopOf="@id/btnTriggerEventSave" />
+
         <Button
             android:id="@+id/btnTriggerEventSave"
             style="@style/SideCameraModeButton"

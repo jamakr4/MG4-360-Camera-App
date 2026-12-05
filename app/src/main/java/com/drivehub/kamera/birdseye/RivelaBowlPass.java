@@ -68,7 +68,7 @@ final class RivelaBowlPass {
                 +"vec3 specular=mix(vec3(1.0),base,uFinish.x*0.65);"
                 +"gl_FragColor=vec4(clamp(base*light+specular*highlight,0.0,1.0),1.0);}");
             GLES20.glGenBuffers(buffers.length,buffers,0);int[] t=new int[1];GLES20.glGenTextures(1,t,0);atlas=t[0];
-            pdc=new PdcGroundPass();GlPrograms.check();
+            GlPrograms.check();
         }catch(RuntimeException|OutOfMemoryError e){close();throw e;}
     }
     void draw(int width,int height,RivelaScene scene,VehicleModel model,BirdseyeCarColor color,int[] textures,int displayMask,int freshMask,OrbitCamera orbit,WheelSteering.Angles steering,PdcGeometry geometry,long nowMs,GuidelineFrame guideFrame,boolean rearArtifactFix) {
@@ -129,7 +129,10 @@ final class RivelaBowlPass {
         GLES20.glDrawElements(GLES20.GL_TRIANGLES,scene.bowl().indices.length,GLES20.GL_UNSIGNED_SHORT,0);
         GLES20.glDisable(GLES20.GL_CULL_FACE);GLES20.glFrontFace(GLES20.GL_CCW);
         disableAttributes();
-        if(geometry!=null&&(freshMask&8)!=0)pdc.draw(mvp,scene,geometry.bars(scene.car,nowMs));
+        if(geometry!=null&&geometry.isEnabled()&&(freshMask&8)!=0) {
+            if(pdc==null)pdc=new PdcGroundPass();
+            pdc.draw(mvp,scene,geometry.bars(scene.car,nowMs));
+        }
         if(guideFrame.visible()) {
             if(guides==null)guides=new WheelGuidePass();
             guides.draw(mvp,scene,guideFrame,false);
