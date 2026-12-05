@@ -7,6 +7,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
@@ -43,12 +45,17 @@ public final class ReverseCompanionOverlay {
      * 1920x720 panel (measured on SWI68), so anything above 80dp is drawn under that strip.
      */
     private static final int TOP_DP = 80 + 8;
+    /** Panel palette: a dark slate gradient with a hairline edge, like the OEM cards around it. */
+    private static final int PANEL_TOP = 0xF21C232C, PANEL_BOTTOM = 0xF20A0D11, PANEL_EDGE = 0x33FFFFFF,
+            PANEL_TOP_PRESSED = 0xFF2C3642;
     private final Context context;
     private final WindowManager windowManager;
     private CompanionView view;
     private PdcReader reader;
     private SteeringReader steering;
     private LinearLayout controls;
+    /** The view's window is on screen; isAttachedToWindow lags addView by a traversal. */
+    private boolean onScreen;
 
     public ReverseCompanionOverlay(Context context) {
         this.context = context.getApplicationContext();
@@ -62,23 +69,45 @@ public final class ReverseCompanionOverlay {
         onPlanEnded = value;
     }
 
-    /** A parallel-parking plan is running: the view stays up in D for the reprise moves. */
-    public boolean planActive() {
-        return view != null && view.planActive();
-    }
-
-    /** Main thread. Safe to call on every gear sample. */
-    public void update(boolean show) {
+    /**
+     * Main thread. Safe to call on every gear sample. keepPlan: when hidden, a running
+     * parallel-parking plan keeps being tracked off screen (D for the reprise moves) so the
+     * next R shows it where the car now is.
+     */
+    public void update(boolean show, boolean keepPlan) {
         if (show)
             show();
+        else if (keepPlan && view != null && view.planActive())
+            removeWindows();
         else
             hide();
     }
 
     private void show() {
-        if (view != null || windowManager == null)
+        if (windowManager == null)
             return;
+        if (view != null) {
+            if (!onScreen)
+                addWindows(view);
+            return;
+        }
         CompanionView created = new CompanionView(context);
+        if (!addWindows(created))
+            return;
+        view = created;
+        created.onPlanEnded = () -> {
+            if (onPlanEnded != null)
+                onPlanEnded.run();
+        };
+        reader = new PdcReader(context, created::setSnapshot);
+        reader.start();
+        steering = new SteeringReader(context, created::setSteering);
+        steering.start();
+        // Each reverse refreshes the read-only parking survey that goes into the OEM export.
+        ParkingSignalProbe.refresh(context);
+    }
+
+    private boolean addWindows(CompanionView created) {
         float density = context.getResources().getDisplayMetrics().density;
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(Math.round(240 * density),
                 Math.round(330 * density), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -92,20 +121,11 @@ public final class ReverseCompanionOverlay {
             windowManager.addView(created, params);
         } catch (RuntimeException failure) {
             Log.w(TAG, "Reverse companion unavailable", failure);
-            return;
+            return false;
         }
-        view = created;
-        created.onPlanEnded = () -> {
-            if (onPlanEnded != null)
-                onPlanEnded.run();
-        };
-        reader = new PdcReader(context, created::setSnapshot);
-        reader.start();
-        steering = new SteeringReader(context, created::setSteering);
-        steering.start();
-        // Each reverse refreshes the read-only parking survey that goes into the OEM export.
-        ParkingSignalProbe.refresh(context);
+        onScreen = true;
         showControls(created, density);
+        return true;
     }
 
     /**
@@ -156,13 +176,18 @@ public final class ReverseCompanionOverlay {
         TextView b = new TextView(context);
         b.setGravity(Gravity.CENTER);
         b.setTextColor(Color.WHITE);
-        b.setTextSize(16);
-        b.setBackgroundColor(0xE6101418);
+        b.setTextSize(17);
+        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[] { android.R.attr.state_pressed }, pill(PANEL_TOP_PRESSED, density));
+        states.addState(new int[0], pill(PANEL_TOP, density));
+        b.setBackground(states);
         b.setPadding(Math.round(8 * density), 0, Math.round(8 * density), 0);
         return b;
     }
 
-    private void hide() {
+    /** Takes both windows off the screen; the view, its readers and its plan stay alive. */
+    private void removeWindows() {
         if (controls != null) {
             try {
                 windowManager.removeView(controls);
@@ -171,6 +196,26 @@ public final class ReverseCompanionOverlay {
             }
             controls = null;
         }
+        if (view != null && onScreen) {
+            onScreen = false;
+            try {
+                windowManager.removeView(view);
+            } catch (RuntimeException failure) {
+                Log.w(TAG, "Reverse companion already gone", failure);
+            }
+        }
+    }
+
+    private static android.graphics.drawable.GradientDrawable pill(int colour, float density) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(colour);
+        g.setCornerRadius(14 * density);
+        g.setStroke(Math.round(density), PANEL_EDGE);
+        return g;
+    }
+
+    private void hide() {
+        removeWindows();
         if (steering != null) {
             steering.close();
             steering = null;
@@ -179,14 +224,7 @@ public final class ReverseCompanionOverlay {
             reader.close();
             reader = null;
         }
-        if (view != null) {
-            try {
-                windowManager.removeView(view);
-            } catch (RuntimeException failure) {
-                Log.w(TAG, "Reverse companion already gone", failure);
-            }
-            view = null;
-        }
+        view = null;
     }
 
     /**
@@ -211,6 +249,8 @@ public final class ReverseCompanionOverlay {
         private float scale, originX, originY;
         /** The app's MG4 top view in the chosen paint; null until decoded, or when absent. */
         private Bitmap art;
+        private Shader panelShader;
+        private float panelShaderHeight = -1;
         private final RectF artBody = new RectF();
 
         CompanionView(Context context) {
@@ -298,9 +338,18 @@ public final class ReverseCompanionOverlay {
 
         @Override protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
-            fill.setColor(0xE6101418);
+            if (panelShaderHeight != h) {
+                panelShader = new LinearGradient(0, 0, 0, h, PANEL_TOP, PANEL_BOTTOM, Shader.TileMode.CLAMP);
+                panelShaderHeight = h;
+            }
+            fill.setShader(panelShader);
             rect.set(0, 0, w, h);
-            canvas.drawRoundRect(rect, 16 * d, 16 * d, fill);
+            canvas.drawRoundRect(rect, 20 * d, 20 * d, fill);
+            fill.setShader(null);
+            stroke.setColor(PANEL_EDGE);
+            stroke.setStrokeWidth(d);
+            rect.inset(d / 2, d / 2);
+            canvas.drawRoundRect(rect, 20 * d, 20 * d, stroke);
             ParallelParkPlan plan = scene.plan();
             double[] trace = scene.planTrace(), ghost = scene.planGhost();
             if (plan != null && trace != null)
@@ -329,11 +378,20 @@ public final class ReverseCompanionOverlay {
                 drawInstruction(canvas, plan, pose, contact, w, h, d);
                 return;
             }
-            text.setTextSize(28 * d);
+            text.setTextSize(30 * d);
             if (s.closestCm > 0) {
                 int band = PdcBars.band(minLevel(s.spatialLevels()));
                 text.setColor(band < 0 ? Color.WHITE : PdcBars.BAND_COLOR[band]);
-                canvas.drawText(s.closestCm + " cm", w / 2, 34 * d, text);
+                String number = Integer.toString(s.closestCm), unit = " cm";
+                float numberW = text.measureText(number);
+                text.setTextSize(15 * d);
+                float unitW = text.measureText(unit);
+                float start = w / 2 - (numberW + unitW) / 2;
+                text.setTextAlign(Paint.Align.LEFT);
+                canvas.drawText(unit, start + numberW, 36 * d, text);
+                text.setTextSize(30 * d);
+                canvas.drawText(number, start, 36 * d, text);
+                text.setTextAlign(Paint.Align.CENTER);
             }
             text.setTextSize(13 * d);
             text.setColor(0xB3FFFFFF);
@@ -425,9 +483,9 @@ public final class ReverseCompanionOverlay {
                 text.setTextSize(22 * d);
                 canvas.drawText(detail, w / 2, 52 * d, text);
             }
-            fill.setColor(0xE6101418);
-            rect.set(0, h - 24 * d, w, h);
-            canvas.drawRect(rect, fill);
+            fill.setColor(PANEL_BOTTOM);
+            rect.set(d, h - 26 * d, w - d, h - d);
+            canvas.drawRoundRect(rect, 19 * d, 19 * d, fill);
             int slotMm = AroundViewProbe.apaSlotMm();
             ParkingGuide.Space space = ParkingGuide.space(slotMm, plan.spaceNeededMm);
             String needed = String.format(java.util.Locale.getDefault(), "%.1f m", plan.spaceNeededMm / 1000);
@@ -469,10 +527,13 @@ public final class ReverseCompanionOverlay {
             path.close();
             boolean hit = !Double.isNaN(contactMm);
             int colour = hit ? 0xFFFF3B30 : 0xFF34C759;
-            fill.setColor(colour & 0x33FFFFFF);
+            float near = y(frame.rear()), far = y(frame.rear() + PATH_MM);
+            fill.setShader(new LinearGradient(0, near, 0, far, colour & 0x66FFFFFF, colour & 0x00FFFFFF,
+                    Shader.TileMode.CLAMP));
             canvas.drawPath(path, fill);
-            stroke.setColor(colour);
-            stroke.setStrokeWidth(3 * d);
+            fill.setShader(null);
+            stroke.setColor(colour & 0xE6FFFFFF);
+            stroke.setStrokeWidth(2.5f * d);
             for (double[] side : new double[][] { left, right }) {
                 path.reset();
                 path.moveTo(x(side[0]), y(side[1]));
