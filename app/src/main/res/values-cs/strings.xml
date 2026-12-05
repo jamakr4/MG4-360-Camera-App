@@ -415,4 +415,13 @@
     <string name="settings_dev_manoeuvre_replay">Přehrávání manévru</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Přehrát manévr</string>
     <string name="settings_dev_manoeuvre_replay_hint">Ve smyčce přehrává Download/evsuite-replay.csv, jinak nejnovější záznam, jinak přiložený vzorek, místo zdrojů PDC. Jen v P se stojícím autem: nikdy v R, N, D ani za jízdy. Zobrazuje se v doprovodu při couvání.</string>
+    <string name="companion_park_left">◀ Podélně</string>
+    <string name="companion_park_right">Podélně ▶</string>
+    <string name="companion_park_cancel">✕</string>
+    <string name="companion_park_straight">Kola rovně</string>
+    <string name="companion_park_full_right">Plný rejd vpravo</string>
+    <string name="companion_park_full_left">Plný rejd vlevo</string>
+    <string name="companion_park_stop">Vyrovnejte a zastavte</string>
+    <string name="companion_park_needed">Potřebné místo %1$s</string>
+    <string name="companion_park_too_short">Místo je příliš krátké: %1$s &lt; %2$s</string>
 </resources>

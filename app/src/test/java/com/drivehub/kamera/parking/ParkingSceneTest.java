@@ -56,4 +56,21 @@ public class ParkingSceneTest {
         scene.sense(point(10, 2610));
         assertEquals(1, scene.remembered().size());
     }
+
+    @Test public void aPlanStaysOnTheGroundWhileTheCarReverses() {
+        ParkingScene scene = new ParkingScene();
+        ParallelParkPlan plan = ParallelParkPlan.build(true);
+        scene.startPlan(plan);
+        double[] before = scene.planGhost();
+        long t = 1000;
+        scene.move(t, 0, 0);
+        for (int i = 0; i < 10; i++)
+            scene.move(t += 100, 3.6f, 0); // 1 m straight back
+        double[] after = scene.planGhost();
+        assertEquals(1000, scene.planTravelledMm(), 1);
+        for (int i = 0; i < before.length; i += 2) {
+            assertEquals(before[i], after[i], 1);
+            assertEquals(before[i + 1] - 1000, after[i + 1], 1);
+        }
+    }
 }

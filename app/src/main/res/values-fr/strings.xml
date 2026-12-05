@@ -339,4 +339,13 @@
     <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P, voiture à l\'arrêt : jamais en R, N, D ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>
+    <string name="companion_park_left">◀ Créneau</string>
+    <string name="companion_park_right">Créneau ▶</string>
+    <string name="companion_park_cancel">✕</string>
+    <string name="companion_park_straight">Roues droites</string>
+    <string name="companion_park_full_right">Braquez à fond à droite</string>
+    <string name="companion_park_full_left">Braquez à fond à gauche</string>
+    <string name="companion_park_stop">Redressez et arrêtez</string>
+    <string name="companion_park_needed">Place nécessaire %1$s</string>
+    <string name="companion_park_too_short">Place trop courte : %1$s &lt; %2$s</string>
 </resources>

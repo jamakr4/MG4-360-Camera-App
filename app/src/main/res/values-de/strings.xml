@@ -414,4 +414,13 @@
     <string name="settings_dev_manoeuvre_replay">Manöver-Wiedergabe</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Manöver wiedergeben</string>
     <string name="settings_dev_manoeuvre_replay_hint">Spielt Download/evsuite-replay.csv, sonst die neueste Aufzeichnung, sonst ein mitgeliefertes Beispiel in Schleife anstelle der PDC-Quellen ab. Nur in P bei stehendem Auto: nie in R, N, D oder während der Fahrt. Erscheint im Rückfahr-Begleiter.</string>
+    <string name="companion_park_left">◀ Einparken</string>
+    <string name="companion_park_right">Einparken ▶</string>
+    <string name="companion_park_cancel">✕</string>
+    <string name="companion_park_straight">Räder gerade</string>
+    <string name="companion_park_full_right">Voll rechts einschlagen</string>
+    <string name="companion_park_full_left">Voll links einschlagen</string>
+    <string name="companion_park_stop">Gerade stellen und anhalten</string>
+    <string name="companion_park_needed">Benötigte Lücke %1$s</string>
+    <string name="companion_park_too_short">Lücke zu kurz: %1$s &lt; %2$s</string>
 </resources>
