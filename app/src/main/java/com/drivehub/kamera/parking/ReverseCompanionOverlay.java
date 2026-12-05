@@ -1,6 +1,8 @@
 package com.drivehub.kamera.parking;
 
 import android.content.Context;
+import android.content.res.AssetManager;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -17,6 +19,9 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.drivehub.kamera.R;
+import com.drivehub.kamera.birdseye.BirdseyeCarArtwork;
+import com.drivehub.kamera.birdseye.BirdseyeCarColor;
+import com.drivehub.kamera.settings.UiPrefs;
 import com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader;
 import com.drivehub.kamera.rivela.CarFrame;
 import com.drivehub.kamera.rivela.PdcBars;
@@ -33,6 +38,11 @@ import com.drivehub.kamera.steering.VehicleGeometry;
  */
 public final class ReverseCompanionOverlay {
     private static final String TAG = "ReverseCompanion";
+    /**
+     * Top of both windows, below the vendor's top strip: an app gets w1778dp h640dp of the
+     * 1920x720 panel (measured on SWI68), so anything above 80dp is drawn under that strip.
+     */
+    private static final int TOP_DP = 80 + 8;
     private final Context context;
     private final WindowManager windowManager;
     private CompanionView view;
@@ -77,7 +87,7 @@ public final class ReverseCompanionOverlay {
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = Math.round(12 * density);
-        params.y = Math.round(12 * density);
+        params.y = Math.round(TOP_DP * density);
         try {
             windowManager.addView(created, params);
         } catch (RuntimeException failure) {
@@ -133,7 +143,7 @@ public final class ReverseCompanionOverlay {
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = Math.round(12 * density);
-        params.y = Math.round((12 + 330 + 8) * density);
+        params.y = Math.round((TOP_DP + 330 + 8) * density);
         try {
             windowManager.addView(row, params);
             controls = row;
@@ -190,7 +200,7 @@ public final class ReverseCompanionOverlay {
         private static final double FRONT_MARGIN_MM = 1400, SIDE_SPAN_MM = 3400;
         private static final VehicleGeometry CAR = VehicleGeometry.MG4;
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
-                text = new Paint(Paint.ANTI_ALIAS_FLAG);
+                text = new Paint(Paint.ANTI_ALIAS_FLAG), artPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private final CarFrame frame = new CarFrame(0, 0, CAR.lengthMm, CAR.widthMm);
@@ -199,6 +209,9 @@ public final class ReverseCompanionOverlay {
         private PdcSnapshot snapshot = PdcSnapshot.EMPTY;
         private SteeringSnapshot wheel = SteeringSnapshot.EMPTY;
         private float scale, originX, originY;
+        /** The app's MG4 top view in the chosen paint; null until decoded, or when absent. */
+        private Bitmap art;
+        private final RectF artBody = new RectF();
 
         CompanionView(Context context) {
             super(context);
@@ -206,6 +219,18 @@ public final class ReverseCompanionOverlay {
             stroke.setStrokeCap(Paint.Cap.ROUND);
             text.setTextAlign(Paint.Align.CENTER);
             text.setFakeBoldText(true);
+            BirdseyeCarColor colour = UiPrefs.getBirdseyeCarColor(UiPrefs.getPrefs(context));
+            AssetManager assets = context.getAssets();
+            new Thread(() -> {
+                RectF body = new RectF();
+                Bitmap decoded = BirdseyeCarArtwork.canvasTopView(assets, colour, 4, body);
+                if (decoded != null)
+                    post(() -> {
+                        artBody.set(body);
+                        art = decoded;
+                        invalidate();
+                    });
+            }, "CompanionCar").start();
         }
 
         void setSnapshot(PdcSnapshot value) {
@@ -502,8 +527,22 @@ public final class ReverseCompanionOverlay {
             }
         }
 
-        /** Body and wheels; the front wheels turn with the steering. */
+        /**
+         * The app's MG4 top view, its body bounds on the car frame; without the artwork, a drawn body
+         * and wheels whose front pair turns with the steering.
+         */
         private void drawCar(Canvas canvas, SteeringModel.Solution pose, float d) {
+            Bitmap car = art;
+            if (car != null) {
+                float left = x(-CAR.widthMm / 2), top = y(frame.front()), right = x(CAR.widthMm / 2),
+                        bottom = y(frame.rear());
+                float fullW = (right - left) / artBody.width(), fullH = (bottom - top) / artBody.height();
+                rect.set(left - artBody.left * fullW, top - artBody.top * fullH, 0, 0);
+                rect.right = rect.left + fullW;
+                rect.bottom = rect.top + fullH;
+                canvas.drawBitmap(car, null, rect, artPaint);
+                return;
+            }
             fill.setColor(0xFFDDE3EA);
             rect.set(x(-CAR.widthMm / 2), y(frame.front()), x(CAR.widthMm / 2), y(frame.rear()));
             canvas.drawRoundRect(rect, 10 * d, 10 * d, fill);
