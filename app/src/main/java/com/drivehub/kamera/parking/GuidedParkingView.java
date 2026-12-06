@@ -290,10 +290,15 @@ public final class GuidedParkingView extends FrameLayout {
 
     // --- main thread: controls and touch ---------------------------------------------------------
 
+    /** Told when the guide is switched on or off (main thread): the owner shows a higher view. */
+    public java.util.function.Consumer<Boolean> onActiveChanged;
+
     private void setActive(boolean value) {
         if (active == value)
             return;
         active = value;
+        if (onActiveChanged != null)
+            onActiveChanged.accept(value);
         menu.setVisibility(value ? VISIBLE : GONE);
         styleButtons();
         if (value)

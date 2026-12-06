@@ -21,13 +21,17 @@ public final class BirdseyeMesh {
     public final int coveredVertices;
     public final float groundWidth,groundHeight;
 
+    /** Field of view of the wide 2D view, and of the higher one the parking guide uses. */
+    public static final float WIDE_SCALE=2,HIGH_SCALE=3;
     public BirdseyeMesh(BirdseyeCalibration calibration) {
-        this(calibration,null);
+        this(calibration,null,1);
     }
     /** Same Rivela bowl surface as 3D, resampled into a fixed top-view grid at twice the normal field of view. */
-    public BirdseyeMesh(RivelaScene wideScene) {this(wideScene.calibration,wideScene);}
-    private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene) {
-        groundWidth=GROUND_WIDTH*(wideScene==null?1:2);groundHeight=GROUND_HEIGHT*(wideScene==null?1:2);
+    public BirdseyeMesh(RivelaScene wideScene) {this(wideScene.calibration,wideScene,WIDE_SCALE);}
+    /** The same bowl at scale times the normal field of view. */
+    public BirdseyeMesh(RivelaScene wideScene,float scale) {this(wideScene.calibration,wideScene,scale);}
+    private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene,float scale) {
+        groundWidth=GROUND_WIDTH*scale;groundHeight=GROUND_HEIGHT*scale;
         vertices = ByteBuffer.allocateDirect((COLS+1)*(ROWS+1)*FLOATS*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         indices = ByteBuffer.allocateDirect(indexCount*2).order(ByteOrder.nativeOrder()).asShortBuffer();
         int covered = 0;

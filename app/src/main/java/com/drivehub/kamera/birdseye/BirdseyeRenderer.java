@@ -129,8 +129,19 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     public void setMesh(BirdseyeMesh mesh) { requestedMesh = mesh; invalidateFrames(); }
     public void setWideMesh(BirdseyeMesh mesh,String error){wideMesh=mesh;wideError=error;}
     public void setWide(boolean enabled){wideRequested=enabled;}
+    /** The higher 2D view, built on demand; requested while the parking guide is on. */
+    private volatile BirdseyeMesh highMesh;
+    public volatile boolean highRequested;
+    public void setHighMesh(BirdseyeMesh mesh){highMesh=mesh;}
+    public boolean hasHighMesh(){return highMesh!=null;}
+    public void setHigh(boolean enabled){highRequested=enabled;}
+    /** The 2D mesh drawn now: high over wide over normal, each only when built. */
+    private BirdseyeMesh topMesh(){
+        BirdseyeMesh high=highMesh,wide=wideMesh;
+        return highRequested&&high!=null?high:wideRequested&&wide!=null?wide:requestedMesh;
+    }
     /** Ground width and height (mm) the 2D view spans now, centred on the car, or null before a calibration. */
-    public float[] groundSpan(){BirdseyeMesh m=wideRequested&&wideMesh!=null?wideMesh:requestedMesh;
+    public float[] groundSpan(){BirdseyeMesh m=topMesh();
         return m==null?null:new float[]{m.groundWidth,m.groundHeight};}
     int drawnGeneration() { return appliedGeneration; } // GL thread only
     boolean isCurrentGeneration(int generation) { return generation == resetGeneration; }
@@ -219,8 +230,8 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
             if (generation != appliedGeneration) {
                 Arrays.fill(capturedUs, 0); appliedGeneration = generation;
             }
-            boolean useWide=wideRequested&&wideMesh!=null;
-            BirdseyeMesh mesh = useWide?wideMesh:requestedMesh;
+            BirdseyeMesh mesh = topMesh();
+            boolean useWide=mesh!=requestedMesh;
             GLES20.glUseProgram(program);
             GLES20.glUniform2f(GLES20.glGetUniformLocation(program,"uGroundHalf"),mesh.groundWidth/2,-mesh.groundHeight/2);
             BirdseyeCarColor color=requestedCarColor;

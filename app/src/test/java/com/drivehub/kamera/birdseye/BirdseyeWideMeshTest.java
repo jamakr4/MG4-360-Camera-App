@@ -8,6 +8,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class BirdseyeWideMeshTest {
+    @Test public void theGuidesHighViewTriplesTheFieldOfView() {
+        BirdseyeSynthetic frames=new BirdseyeSynthetic();
+        RivelaScene scene=new RivelaScene(frames.calibration,RivelaScene.GUIDANCE_FLAT_MM);
+        BirdseyeMesh normal=new BirdseyeMesh(frames.calibration),high=new BirdseyeMesh(scene,BirdseyeMesh.HIGH_SCALE);
+        assertEquals(normal.groundWidth*3,high.groundWidth,0);assertEquals(normal.groundHeight*3,high.groundHeight,0);
+        assertTrue(high.coveredVertices>0);
+    }
     @Test public void wideViewDoublesTheFieldOfViewAndUsesTheBowlCameraCoordinates() {
         double flat=RivelaScene.GUIDANCE_FLAT_MM;
         BirdseyeSynthetic frames=new BirdseyeSynthetic();RivelaScene scene=new RivelaScene(frames.calibration,flat);
