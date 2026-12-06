@@ -417,4 +417,24 @@
     <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P with the car still: never in R, N, D or while moving. Shows in the reverse companion.</string>
+    <string name="guide_toggle" translatable="false">P</string>
+    <string name="guide_toggle_description">Parking guide</string>
+    <string name="guide_parallel">Parallel</string>
+    <string name="guide_perpendicular">Bay</string>
+    <string name="guide_angled">Angled</string>
+    <string name="guide_u_turn">U-turn</string>
+    <string name="guide_rotate_left">Turn target left</string>
+    <string name="guide_rotate_right">Turn target right</string>
+    <string name="guide_place_hint">Tap where the rear goes,</string>
+    <string name="guide_place_hint_draw">or draw the space front to back</string>
+    <string name="guide_left">Full lock left</string>
+    <string name="guide_right">Full lock right</string>
+    <string name="guide_straight">Wheels straight</string>
+    <string name="guide_arrived">Wheels straight: target reached</string>
+    <string name="guide_blocked">No clear path: move the target</string>
+    <string name="guide_too_small">Space too small</string>
+    <string name="guide_wheel_ok">wheel OK</string>
+    <string name="guide_wheel_more_left">more left</string>
+    <string name="guide_wheel_more_right">more right</string>
+    <string name="guide_moves">%1$d moves</string>
 </resources>

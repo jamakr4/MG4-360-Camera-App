@@ -340,4 +340,23 @@
     <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P, voiture à l\'arrêt : jamais en R, N, D ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>
+    <string name="guide_toggle_description">Guidage de stationnement</string>
+    <string name="guide_parallel">Créneau</string>
+    <string name="guide_perpendicular">Bataille</string>
+    <string name="guide_angled">Épi</string>
+    <string name="guide_u_turn">Demi-tour</string>
+    <string name="guide_rotate_left">Tourner la cible à gauche</string>
+    <string name="guide_rotate_right">Tourner la cible à droite</string>
+    <string name="guide_place_hint">Touchez où va l\'arrière,</string>
+    <string name="guide_place_hint_draw">ou tracez la place de l\'avant vers l\'arrière</string>
+    <string name="guide_left">Braquez à fond à gauche</string>
+    <string name="guide_right">Braquez à fond à droite</string>
+    <string name="guide_straight">Roues droites</string>
+    <string name="guide_arrived">Roues droites, cible atteinte</string>
+    <string name="guide_blocked">Pas de passage libre : déplacez la cible</string>
+    <string name="guide_too_small">Place trop petite</string>
+    <string name="guide_wheel_ok">volant OK</string>
+    <string name="guide_wheel_more_left">encore à gauche</string>
+    <string name="guide_wheel_more_right">encore à droite</string>
+    <string name="guide_moves">%1$d manœuvres</string>
 </resources>

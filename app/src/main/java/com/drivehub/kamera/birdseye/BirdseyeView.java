@@ -51,6 +51,7 @@ public final class BirdseyeView extends FrameLayout {
     private final TextView message, cameraWarning;
     private final Source source = new Source(BirdseyeOwnerIds.next());
     private final BirdseyeRenderer renderer;
+    private final com.drivehub.kamera.parking.GuidedParkingView guide;
     private ScheduledFuture<?> task;
     private volatile int generation;
     private long handoffGeneration;
@@ -78,8 +79,8 @@ public final class BirdseyeView extends FrameLayout {
     private final java.util.concurrent.atomic.AtomicBoolean preparing3d=new java.util.concurrent.atomic.AtomicBoolean();
     public PdcGeometry pdcGeometry() { return pdc; }
     public RivelaScene scene() { return scene; }
-    public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); }
-    public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; }
+    public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); guide.setPdcSnapshot(snapshot); }
+    public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; guide.setSteering(snapshot); }
     private void updateSteeringFrame() {
         updateSteeringFrame(com.drivehub.kamera.signal.SignalService.guidanceGear(),
                 com.drivehub.kamera.signal.SignalService.vehicleMotion(),SystemClock.elapsedRealtime());
@@ -101,6 +102,7 @@ public final class BirdseyeView extends FrameLayout {
     private void applyMode() {
         boolean mode=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false);
         renderer.setThreeD(mode);
+        guide.setAvailable(!mode);
         boolean wide=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false);
         renderer.setWide(wide);
         if(wideToggle!=null){
@@ -308,6 +310,10 @@ public final class BirdseyeView extends FrameLayout {
         message.setText(R.string.birdseye_loading);
         message.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         addView(message, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // After the warning and the message: child indices 0 (surface) and 1 (warning) stay as tests expect.
+        guide = new com.drivehub.kamera.parking.GuidedParkingView(context, renderer::groundSpan);
+        addView(guide, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        renderer.frameTap = guide::frame;
         modeToggle = new Button(context);
         modeToggle.setId(R.id.surroundModeToggle);
         modeToggle.setAllCaps(false);
@@ -382,6 +388,7 @@ public final class BirdseyeView extends FrameLayout {
     public void pauseDisplay() {
         if (!resumed) return;
         resumed = false;
+        guide.pause();
         CameraHandoffController.demand("birdseye", false);
         steeringSnapshot=SteeringSnapshot.EMPTY;steeringGuidance.reset();
         updateSteeringFrame(GearSnapshot.EMPTY,SystemClock.elapsedRealtime());
@@ -443,7 +450,7 @@ public final class BirdseyeView extends FrameLayout {
                     ProjectionAssets projection=ProjectionAssets.get(c);trace("projection ready");
                     main.post(() -> {
                         if (generation != token) return;
-                        scene=projection.scene;renderer.setScene(projection.scene);
+                        scene=projection.scene;renderer.setScene(projection.scene);guide.setCalibration(c);
                         renderer.setMesh(projection.mesh);renderer.setWideMesh(projection.wideMesh,projection.wideError); source.ready = true; lastMask = -1;
                         gl.setContinuousRendering(true);
                         gl.requestRender();

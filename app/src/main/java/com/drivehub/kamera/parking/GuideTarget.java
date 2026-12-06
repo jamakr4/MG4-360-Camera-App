@@ -1,0 +1,200 @@
+package com.drivehub.kamera.parking;
+
+import java.util.List;
+
+/**
+ * Where the driver wants the car to end, and the magnet that settles it there: the target
+ * aligns on a kerb or a marking line the camera found next to it, then slides out of the
+ * obstacles seen so far. The driver places it; the magnet only corrects within SNAP_MM.
+ *
+ * <p>A pose is {x, y, heading} of the rear axle in the plan frame of {@link GuidePlanner}
+ * (x forward, y left, mm, radians). Pure, testable on the JVM.
+ */
+final class GuideTarget {
+    enum Manoeuvre { PARALLEL, PERPENDICULAR, ANGLED, U_TURN }
+
+    static final double ANGLED_DEG = 60;
+    /** Kerb to the body side in a parallel space, and kerb to the rear bumper in a bay. */
+    static final double KERB_SIDE_GAP_MM = 250, KERB_REAR_GAP_MM = 300;
+    /** The magnet's reach: further, or more turned, than this, the driver's choice stands. */
+    static final double SNAP_MM = 1500, SNAP_DEG = 25;
+    static final double OBSTACLE_GAP_MM = 200;
+    static final double OVERHANG = GuidePlanner.CAR.lengthMm / 2 - GuidePlanner.AXLE_Y;
+    private static final double HALF_W = GuidePlanner.CAR.widthMm / 2, LEN = GuidePlanner.CAR.lengthMm;
+
+    /** A straight edge on the ground, plan frame: a point and a unit direction. */
+    static final class Line {
+        final double x, y, dx, dy;
+
+        Line(double x, double y, double dx, double dy) {
+            double n = Math.hypot(dx, dy);
+            this.x = x;
+            this.y = y;
+            this.dx = dx / n;
+            this.dy = dy / n;
+        }
+    }
+
+    static final class Snapped {
+        final double[] pose;
+        final boolean onKerb, fits;
+
+        Snapped(double[] pose, boolean onKerb, boolean fits) {
+            this.pose = pose;
+            this.onKerb = onKerb;
+            this.fits = fits;
+        }
+    }
+
+    private GuideTarget() {}
+
+    /** Rear-axle pose whose rear bumper centre is at (rx, ry), body heading h. */
+    static double[] fromRear(double rx, double ry, double h) {
+        return new double[] { rx + OVERHANG * Math.cos(h), ry + OVERHANG * Math.sin(h), h };
+    }
+
+    /** A tap: the rear goes there, the heading is the manoeuvre's own. */
+    static double[] fromTap(Manoeuvre m, double px, double py) {
+        boolean left = py > 0;
+        double h;
+        switch (m) {
+            case PERPENDICULAR:
+                h = left ? -Math.PI / 2 : Math.PI / 2;
+                break;
+            case ANGLED:
+                h = Math.toRadians(left ? -ANGLED_DEG : ANGLED_DEG);
+                break;
+            case U_TURN:
+                h = Math.PI;
+                break;
+            default:
+                h = 0;
+        }
+        return fromRear(px, py, h);
+    }
+
+    /** A stroke drawn from the space's front (a) to its back (b): the rear goes to b. */
+    static double[] fromStroke(double ax, double ay, double bx, double by) {
+        return fromRear(bx, by, Math.atan2(ay - by, ax - bx));
+    }
+
+    static Snapped snap(Manoeuvre m, double[] pose, Line kerb, List<double[]> planObstacles) {
+        double[] p = pose.clone();
+        boolean onKerb = kerb != null && m != Manoeuvre.U_TURN && snapKerb(m, p, kerb);
+        double[] before = p.clone();
+        boolean fits = push(p, planObstacles, onKerb);
+        if (Math.hypot(p[0] - before[0], p[1] - before[1]) > SNAP_MM) {
+            p = before;
+            fits = false;
+        }
+        return new Snapped(p, onKerb, fits);
+    }
+
+    private static boolean snapKerb(Manoeuvre m, double[] p, Line k) {
+        double a = Math.atan2(k.dy, k.dx);
+        double[] wanted = m == Manoeuvre.PARALLEL ? new double[] { a, a + Math.PI }
+                : m == Manoeuvre.PERPENDICULAR ? new double[] { a + Math.PI / 2, a - Math.PI / 2 }
+                : new double[] { a + Math.toRadians(ANGLED_DEG), a - Math.toRadians(ANGLED_DEG),
+                        a + Math.toRadians(180 - ANGLED_DEG), a - Math.toRadians(180 - ANGLED_DEG) };
+        double best = Double.NaN, bestDiff = Math.toRadians(SNAP_DEG);
+        for (double w : wanted) {
+            double diff = Math.abs(Math.IEEEremainder(w - p[2], 2 * Math.PI));
+            if (diff <= bestDiff) {
+                bestDiff = diff;
+                best = w;
+            }
+        }
+        if (Double.isNaN(best))
+            return false;
+        double[] centre = centre(p);
+        double nx = -k.dy, ny = k.dx, dc = nx * (centre[0] - k.x) + ny * (centre[1] - k.y);
+        if (m == Manoeuvre.PARALLEL && Math.abs(dc) - HALF_W > SNAP_MM)
+            return false;
+        // Turn about the body centre, then slide across the line to the gap.
+        double h = Math.IEEEremainder(best, 2 * Math.PI);
+        double[] turned = fromCentre(centre[0], centre[1], h);
+        double side = Math.signum(dc) == 0 ? 1 : Math.signum(dc), shift;
+        if (m == Manoeuvre.PARALLEL) {
+            shift = side * (HALF_W + KERB_SIDE_GAP_MM) - dc;
+        } else {
+            double nearest = Double.POSITIVE_INFINITY;
+            for (double[] c : rearCorners(turned))
+                nearest = Math.min(nearest, side * (nx * (c[0] - k.x) + ny * (c[1] - k.y)));
+            // Only when the rear faces the line: a bay ends at the kerb, it does not start there.
+            if (nearest > side * dc || nearest > SNAP_MM)
+                return false;
+            shift = side * (KERB_REAR_GAP_MM - nearest);
+        }
+        p[0] = turned[0] + nx * shift;
+        p[1] = turned[1] + ny * shift;
+        p[2] = h;
+        return true;
+    }
+
+    /** Slides the body out of the obstacle points, deepest first. False if it never clears. */
+    private static boolean push(double[] p, List<double[]> points, boolean alongOnly) {
+        double rear = -OVERHANG - OBSTACLE_GAP_MM, front = LEN - OVERHANG + OBSTACLE_GAP_MM,
+                half = HALF_W + OBSTACLE_GAP_MM;
+        for (int iteration = 0; iteration < 12; iteration++) {
+            double c = Math.cos(p[2]), s = Math.sin(p[2]);
+            double deepest = 0, moveX = 0, moveY = 0;
+            for (double[] q : points) {
+                double dx = q[0] - p[0], dy = q[1] - p[1];
+                double lx = dx * c + dy * s, ly = -dx * s + dy * c;
+                if (lx < rear || lx > front || Math.abs(ly) > half)
+                    continue;
+                double toFront = front - lx, toRear = lx - rear, toSide = half - Math.abs(ly);
+                // The body moves away from the point by the shortest way out.
+                double depth, mx = 0, my = 0;
+                if (toFront <= toRear) {
+                    depth = toFront;
+                    mx = -toFront;
+                } else {
+                    depth = toRear;
+                    mx = toRear;
+                }
+                if (!alongOnly && toSide < depth) {
+                    depth = toSide;
+                    mx = 0;
+                    my = -Math.signum(ly) * toSide;
+                }
+                if (depth > deepest) {
+                    deepest = depth;
+                    moveX = mx;
+                    moveY = my;
+                }
+            }
+            if (deepest == 0)
+                return true;
+            p[0] += (moveX + Math.signum(moveX) * 10) * c - (moveY + Math.signum(moveY) * 10) * s;
+            p[1] += (moveX + Math.signum(moveX) * 10) * s + (moveY + Math.signum(moveY) * 10) * c;
+        }
+        return false;
+    }
+
+    static double[] centre(double[] p) {
+        double d = LEN / 2 - OVERHANG;
+        return new double[] { p[0] + d * Math.cos(p[2]), p[1] + d * Math.sin(p[2]) };
+    }
+
+    private static double[] fromCentre(double cx, double cy, double h) {
+        double d = LEN / 2 - OVERHANG;
+        return new double[] { cx - d * Math.cos(h), cy - d * Math.sin(h), h };
+    }
+
+    /** The four body corners (rear-left, rear-right, front-right, front-left), plan frame. */
+    static double[][] corners(double[] p) {
+        double c = Math.cos(p[2]), s = Math.sin(p[2]);
+        double[][] local = { { -OVERHANG, HALF_W }, { -OVERHANG, -HALF_W }, { LEN - OVERHANG, -HALF_W },
+                { LEN - OVERHANG, HALF_W } };
+        double[][] out = new double[4][];
+        for (int i = 0; i < 4; i++)
+            out[i] = new double[] { p[0] + local[i][0] * c - local[i][1] * s, p[1] + local[i][0] * s + local[i][1] * c };
+        return out;
+    }
+
+    private static double[][] rearCorners(double[] p) {
+        double[][] all = corners(p);
+        return new double[][] { all[0], all[1] };
+    }
+}

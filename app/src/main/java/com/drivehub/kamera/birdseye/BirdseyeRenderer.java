@@ -23,6 +23,9 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
         /** Newest receipt per camera without copying; false = unknown, so every display frame draws. */
         default boolean latest(long[] latestUs) { return false; }
     }
+    /** Sees each new camera frame on the GL thread, right after its upload. Must return within ~1 ms. */
+    public interface FrameTap { void frame(int camera, ByteBuffer uyvy); }
+    public volatile FrameTap frameTap;
     private final Frames frames;
     private final BirdseyeCarArtwork.Source artworkSource;
     private final java.util.function.LongSupplier guideClock;
@@ -126,6 +129,9 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     public void setMesh(BirdseyeMesh mesh) { requestedMesh = mesh; invalidateFrames(); }
     public void setWideMesh(BirdseyeMesh mesh,String error){wideMesh=mesh;wideError=error;}
     public void setWide(boolean enabled){wideRequested=enabled;}
+    /** Ground width and height (mm) the 2D view spans now, centred on the car, or null before a calibration. */
+    public float[] groundSpan(){BirdseyeMesh m=wideRequested&&wideMesh!=null?wideMesh:requestedMesh;
+        return m==null?null:new float[]{m.groundWidth,m.groundHeight};}
     int drawnGeneration() { return appliedGeneration; } // GL thread only
     boolean isCurrentGeneration(int generation) { return generation == resetGeneration; }
     public void invalidateFrames() { resetGeneration++; freshMask = 0; displayMask = 0; }
@@ -240,6 +246,8 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, 360, 480,
                                 GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, upload);
                         capturedUs[i] = captured; statsUploads[i]++;
+                        FrameTap tap=frameTap;
+                        if(tap!=null)tap.frame(i,upload);
                     }
                 }
             }

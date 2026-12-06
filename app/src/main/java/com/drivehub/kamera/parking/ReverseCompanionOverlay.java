@@ -13,7 +13,6 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.util.Log;
-import java.util.ArrayList;
 import java.util.List;
 import android.view.Gravity;
 import android.view.View;
@@ -212,28 +211,14 @@ public final class ReverseCompanionOverlay {
             reverse = replay ? ManoeuvreReplay.gear() == ManoeuvreOdometry.REVERSE_GEAR
                     : com.drivehub.kamera.signal.SignalService.isReverseActive();
             scene.move(android.os.SystemClock.elapsedRealtime(), speed, steeringDegrees(replay), reverse);
-            scene.sense(obstaclePoints(value.spatialLevels(), value.closestCm, false));
-            scene.sense(obstaclePoints(value.frontSpatialLevels(), value.frontClosestCm, true));
+            scene.sense(ParkingScene.pdcPoints(value.spatialLevels(), value.closestCm, false));
+            scene.sense(ParkingScene.pdcPoints(value.frontSpatialLevels(), value.frontClosestCm, true));
             invalidate();
         }
 
         private float steeringDegrees(boolean replay) {
             return replay ? ManoeuvreReplay.steerDeg()
                     : wheel.fresh(android.os.SystemClock.elapsedRealtime()) ? wheel.rawDegrees : Float.NaN;
-        }
-
-        /** The PDC arcs at their exact distance (zero thickness), as obstacle points in the car frame. */
-        private List<double[]> obstaclePoints(int[] levels, int closestCm, boolean front) {
-            double[] dmm = new double[4];
-            int[] bands = new int[4];
-            PdcBars.targets(levels, closestCm, PdcDistanceTable::cmForLevel, dmm, bands);
-            List<double[]> out = new ArrayList<>();
-            // The whole arc: a sensor gives a distance, not where along its sector the obstacle is, so the
-            // contact is taken at the arc's nearest point. Travel to contact can read below the PDC distance.
-            for (PdcBars.Bar bar : PdcBars.at(frame, dmm, bands, 0f, front))
-                for (int i = 0; i < bar.xy.length; i += 4)
-                    out.add(new double[] { bar.xy[i], bar.xy[i + 1] });
-            return out;
         }
 
         private boolean reverse = true;

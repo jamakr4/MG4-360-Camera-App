@@ -63,17 +63,51 @@ final class ParkingScene {
         return out;
     }
 
+    /**
+     * The car's pose in the start frame {x, y, heading}: a car-frame point p sits at
+     * (x, y) + rot(heading) p there.
+     */
+    synchronized double[] pose() {
+        double[] o = toStart(new double[] { 0, 0 }), e = toStart(new double[] { 1000, 0 });
+        return new double[] { o[0], o[1], Math.atan2(e[1] - o[1], e[0] - o[0]) };
+    }
+
+    synchronized double[] startToCar(double[] p) {
+        return toCar(p);
+    }
+
+    synchronized double[] carToStart(double[] p) {
+        return toStart(p);
+    }
+
+    private static final com.drivehub.kamera.rivela.CarFrame FRAME =
+            new com.drivehub.kamera.rivela.CarFrame(0, 0, CAR.lengthMm, CAR.widthMm);
+
+    /** The PDC arcs at their exact distance (zero thickness), as obstacle points in the car frame. */
+    static List<double[]> pdcPoints(int[] levels, int closestCm, boolean front) {
+        double[] dmm = new double[4];
+        int[] bands = new int[4];
+        com.drivehub.kamera.rivela.PdcBars.targets(levels, closestCm, PdcDistanceTable::cmForLevel, dmm, bands);
+        List<double[]> out = new ArrayList<>();
+        // The whole arc: a sensor gives a distance, not where along its sector the obstacle is, so the
+        // contact is taken at the arc's nearest point. Travel to contact can read below the PDC distance.
+        for (com.drivehub.kamera.rivela.PdcBars.Bar bar : com.drivehub.kamera.rivela.PdcBars.at(FRAME, dmm, bands, 0f, front))
+            for (int i = 0; i < bar.xy.length; i += 4)
+                out.add(new double[] { bar.xy[i], bar.xy[i + 1] });
+        return out;
+    }
+
     synchronized double travelledMm() {
         return -odometry.distanceM() * 1000;
     }
 
-    private double[] toStart(double[] p) {
+    double[] toStart(double[] p) {
         double h = Math.toRadians(odometry.headingDeg()), dx = p[0], dy = p[1] - AXLE_Y;
         return new double[] { odometry.xM() * 1000 + dx * Math.cos(-h) - dy * Math.sin(-h),
                 AXLE_Y - odometry.yM() * 1000 + dx * Math.sin(-h) + dy * Math.cos(-h) };
     }
 
-    private double[] toCar(double[] p) {
+    double[] toCar(double[] p) {
         double h = Math.toRadians(odometry.headingDeg());
         double dx = p[0] - odometry.xM() * 1000, dy = p[1] - (AXLE_Y - odometry.yM() * 1000);
         return new double[] { dx * Math.cos(h) - dy * Math.sin(h), AXLE_Y + dx * Math.sin(h) + dy * Math.cos(h) };
