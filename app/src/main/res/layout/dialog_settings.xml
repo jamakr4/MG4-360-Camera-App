@@ -87,6 +87,7 @@
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
             android:background="@drawable/bg_settings_back"
+            android:backgroundTint="@null"
             android:drawableStart="@drawable/ic_arrow_back_material"
             android:drawablePadding="10dp"
             android:drawableTint="@color/settings_surface"
@@ -98,7 +99,8 @@
             android:text="@string/settings_back_to_camera"
             android:textAllCaps="false"
             android:textColor="@color/settings_surface"
-            android:textSize="20sp" />
+            android:textSize="20sp"
+            app:backgroundTint="@null" />
 
         <TextView
             android:id="@+id/tvDialogUpdateTag"
