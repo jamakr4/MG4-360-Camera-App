@@ -731,6 +731,12 @@ public final class SettingsDialogController {
         // SignalService listens to this key and shows the companion on the next R with Allow OEM.
         toggle.setOnCheckedChangeListener((button, enabled) ->
                 prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
+        Switch guided = dialog.findViewById(R.id.switchDevGuidedParking);
+        if (guided != null) {
+            guided.setChecked(UiPrefs.isDevGuidedParkingEnabled(prefs));
+            guided.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_DEV_GUIDED_PARKING, enabled).apply());
+        }
         Switch cluster = dialog.findViewById(R.id.switchDevReverseCompanionCluster);
         if (cluster == null) return;
         cluster.setChecked(UiPrefs.isDevReverseCompanionOnCluster(prefs));

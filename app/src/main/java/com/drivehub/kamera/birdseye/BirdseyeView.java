@@ -103,7 +103,7 @@ public final class BirdseyeView extends FrameLayout {
         boolean mode=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false);
         renderer.setThreeD(mode);
         guide.setAvailable(!mode);
-        boolean wide=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false);
+        boolean wide=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,true);
         renderer.setWide(wide);
         if(wideToggle!=null){
             wideToggle.setVisibility(mode?GONE:VISIBLE);wideToggle.setSelected(wide);
@@ -185,7 +185,8 @@ public final class BirdseyeView extends FrameLayout {
     }
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences = this::onPreferenceChanged;
     private void onPreferenceChanged(SharedPreferences p, String key) {
-        if(UiPrefs.KEY_PARKING_SURROUND_3D.equals(key)||UiPrefs.KEY_PARKING_SURROUND_WIDE.equals(key))applyMode();
+        if(UiPrefs.KEY_PARKING_SURROUND_3D.equals(key)||UiPrefs.KEY_PARKING_SURROUND_WIDE.equals(key)
+                ||UiPrefs.KEY_DEV_GUIDED_PARKING.equals(key))applyMode();
         if(UiPrefs.KEY_PARKING_SURROUND_GUIDES.equals(key)||UiPrefs.KEY_PARKING_GUIDE_SPEED_LIMIT.equals(key)
                 ||UiPrefs.KEY_PARKING_GUIDE_SPEED_KMH.equals(key)||UiPrefs.KEY_PARKING_GUIDE_STYLE.equals(key)
                 ||UiPrefs.KEY_PARKING_GUIDE_WIDTH_MODE.equals(key)||UiPrefs.KEY_PARKING_GUIDE_CUSTOM_WIDTH_MM.equals(key)
@@ -209,7 +210,7 @@ public final class BirdseyeView extends FrameLayout {
                 prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false).apply();
                 if(failure!=null)showThreeDFailure(failure);
             }
-            if(renderer.wideError!=null&&prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false)) {
+            if(renderer.wideError!=null&&prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,true)) {
                 prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false).apply();
                 Toast.makeText(getContext(),R.string.surround_wide_failed,Toast.LENGTH_LONG).show();
             }
@@ -340,7 +341,7 @@ public final class BirdseyeView extends FrameLayout {
         wideParams.rightMargin=toggleParams.rightMargin+size*3/2+Math.round(8*getResources().getDisplayMetrics().density);
         addView(wideToggle,wideParams);
         wideToggle.setOnClickListener(v->prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,
-                !prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false)).apply());
+                !prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,true)).apply());
         guidesToggle=new ImageButton(context);guidesToggle.setId(R.id.surroundGuidesToggle);
         guidesToggle.setImageResource(R.drawable.ic_horizontal_distribute);
         int iconPadding=Math.round(12*getResources().getDisplayMetrics().density);

@@ -412,6 +412,7 @@
     <string name="settings_dev_reverse_companion_enabled">Rückfahrweg über der OEM-Rückansicht anzeigen</string>
     <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App oben links über der Original-Rückansicht eine Draufsicht: den Weg, den das Auto beim aktuellen Lenkwinkel rückwärts fährt, und die PDC-Bögen in ihrem Abstand. Berührungen gehen an den OEM-Bildschirm.</string>
     <string name="settings_dev_reverse_companion_cluster">Draufsicht auf dem Fahrerdisplay (hinter dem Lenkrad); die Einparktasten bleiben auf dem Mitteldisplay</string>
+    <string name="settings_dev_guided_parking">Einparkführung mit Ziel in der 2D-Ansicht (experimentell: unter 1 km/h wandert das Ziel mit dem Auto)</string>
     <string name="settings_dev_manoeuvre_replay">Manöver-Wiedergabe</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Manöver wiedergeben</string>
     <string name="settings_dev_manoeuvre_replay_hint">Spielt Download/evsuite-replay.csv, sonst die neueste Aufzeichnung, sonst ein mitgeliefertes Beispiel in Schleife anstelle der PDC-Quellen ab. Nur in P bei stehendem Auto: nie in R, N, D oder während der Fahrt. Erscheint im Rückfahr-Begleiter.</string>

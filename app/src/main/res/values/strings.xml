@@ -414,6 +414,7 @@
     <string name="settings_dev_reverse_companion_enabled">Show the reverse path above the OEM rear view</string>
     <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws a top view in the top-left corner above the stock rear view: the path the steering will take the car along in reverse, and the PDC arcs at their distance. Touches pass through to the OEM screen.</string>
     <string name="settings_dev_reverse_companion_cluster">Top view on the driver\'s screen (behind the wheel); the Parallel park buttons stay on the centre screen</string>
+    <string name="settings_dev_guided_parking">Guided parking with a target on the 2D view (experimental: below 1 km/h the target moves with the car)</string>
     <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P with the car still: never in R, N, D or while moving. Shows in the reverse companion.</string>
