@@ -18,9 +18,6 @@ import java.util.List;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import com.drivehub.kamera.R;
 import com.drivehub.kamera.birdseye.BirdseyeCarArtwork;
 import com.drivehub.kamera.birdseye.BirdseyeCarColor;
 import com.drivehub.kamera.settings.UiPrefs;
@@ -46,14 +43,12 @@ public final class ReverseCompanionOverlay {
      */
     private static final int TOP_DP = 80 + 8;
     /** Panel palette: a dark slate gradient with a hairline edge, like the OEM cards around it. */
-    private static final int PANEL_TOP = 0xF21C232C, PANEL_BOTTOM = 0xF20A0D11, PANEL_EDGE = 0x33FFFFFF,
-            PANEL_TOP_PRESSED = 0xFF2C3642;
+    private static final int PANEL_TOP = 0xF21C232C, PANEL_BOTTOM = 0xF20A0D11, PANEL_EDGE = 0x33FFFFFF;
     private final Context context;
     private final WindowManager windowManager;
     private CompanionView view;
     private PdcReader reader;
     private SteeringReader steering;
-    private LinearLayout controls;
     /** The view's window is on screen; isAttachedToWindow lags addView by a traversal. */
     private boolean onScreen;
     /** Where the top view goes: the centre screen, or the driver's cluster (Dev switch). */
@@ -65,23 +60,10 @@ public final class ReverseCompanionOverlay {
         windowManager = (WindowManager) this.context.getSystemService(Context.WINDOW_SERVICE);
     }
 
-    private Runnable onPlanEnded;
-
-    /** Called when a plan ends, so the owner can close the view if the car is no longer in R. */
-    public void setOnPlanEnded(Runnable value) {
-        onPlanEnded = value;
-    }
-
-    /**
-     * Main thread. Safe to call on every gear sample. keepPlan: when hidden, a running
-     * parallel-parking plan keeps being tracked off screen (D for the reprise moves) so the
-     * next R shows it where the car now is.
-     */
-    public void update(boolean show, boolean keepPlan) {
+    /** Main thread. Safe to call on every gear sample. */
+    public void update(boolean show) {
         if (show)
             show();
-        else if (keepPlan && view != null && view.planActive())
-            removeWindows();
         else
             hide();
     }
@@ -115,10 +97,6 @@ public final class ReverseCompanionOverlay {
         if (!addWindows(created))
             return;
         view = created;
-        created.onPlanEnded = () -> {
-            if (onPlanEnded != null)
-                onPlanEnded.run();
-        };
         reader = new PdcReader(context, created::setSnapshot);
         reader.start();
         steering = new SteeringReader(context, created::setSteering);
@@ -153,80 +131,11 @@ public final class ReverseCompanionOverlay {
             return false;
         }
         onScreen = true;
-        // The buttons need a touch screen: they stay on the centre screen, at the panel's place
-        // when the panel is on the cluster.
-        showControls(created, context.getResources().getDisplayMetrics().density, onCluster ? TOP_DP : TOP_DP + 330 + 8);
         return true;
     }
 
-    /**
-     * Two buttons under the top view to start a parallel-parking plan on either side, or cancel it.
-     * A window of its own: the top view stays untouchable, so the OEM controls under it still work.
-     */
-    private void showControls(CompanionView companion, float density, int topDp) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        TextView left = button(density), right = button(density);
-        Runnable labels = () -> {
-            boolean active = companion.planActive();
-            left.setText(active ? context.getString(R.string.companion_park_cancel)
-                    : context.getString(R.string.companion_park_left));
-            right.setText(active ? context.getString(R.string.companion_park_cancel)
-                    : context.getString(R.string.companion_park_right));
-        };
-        left.setOnClickListener(v -> {
-            companion.togglePlan(false);
-            labels.run();
-        });
-        right.setOnClickListener(v -> {
-            companion.togglePlan(true);
-            labels.run();
-        });
-        labels.run();
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
-        half.setMargins(Math.round(2 * density), 0, Math.round(2 * density), 0);
-        row.addView(left, half);
-        row.addView(right, new LinearLayout.LayoutParams(half));
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(Math.round(240 * density),
-                Math.round(56 * density), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.START;
-        params.x = Math.round(12 * density);
-        params.y = Math.round(topDp * density);
-        try {
-            windowManager.addView(row, params);
-            controls = row;
-        } catch (RuntimeException failure) {
-            Log.w(TAG, "Parking controls unavailable", failure);
-        }
-    }
-
-    private TextView button(float density) {
-        TextView b = new TextView(context);
-        b.setGravity(Gravity.CENTER);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(17);
-        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-        states.addState(new int[] { android.R.attr.state_pressed }, pill(PANEL_TOP_PRESSED, density));
-        states.addState(new int[0], pill(PANEL_TOP, density));
-        b.setBackground(states);
-        b.setPadding(Math.round(8 * density), 0, Math.round(8 * density), 0);
-        return b;
-    }
-
-    /** Takes both windows off the screen; the view, its readers and its plan stay alive. */
+    /** Takes the view off the screen; its readers stay alive. */
     private void removeWindows() {
-        if (controls != null) {
-            try {
-                windowManager.removeView(controls);
-            } catch (RuntimeException failure) {
-                Log.w(TAG, "Parking controls already gone", failure);
-            }
-            controls = null;
-        }
         if (view != null && onScreen) {
             onScreen = false;
             try {
@@ -235,14 +144,6 @@ public final class ReverseCompanionOverlay {
                 Log.w(TAG, "Reverse companion already gone", failure);
             }
         }
-    }
-
-    private static android.graphics.drawable.GradientDrawable pill(int colour, float density) {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(colour);
-        g.setCornerRadius(14 * density);
-        g.setStroke(Math.round(density), PANEL_EDGE);
-        return g;
     }
 
     private void hide() {
@@ -311,12 +212,6 @@ public final class ReverseCompanionOverlay {
             reverse = replay ? ManoeuvreReplay.gear() == ManoeuvreOdometry.REVERSE_GEAR
                     : com.drivehub.kamera.signal.SignalService.isReverseActive();
             scene.move(android.os.SystemClock.elapsedRealtime(), speed, steeringDegrees(replay), reverse);
-            // Driving off ends the plan: the view then closes unless the car is in R.
-            if (scene.plan() != null && !reverse && speed > PLAN_MAX_KMH) {
-                scene.clearPlan();
-                if (onPlanEnded != null)
-                    onPlanEnded.run();
-            }
             scene.sense(obstaclePoints(value.spatialLevels(), value.closestCm, false));
             scene.sense(obstaclePoints(value.frontSpatialLevels(), value.frontClosestCm, true));
             invalidate();
@@ -341,27 +236,7 @@ public final class ReverseCompanionOverlay {
             return out;
         }
 
-        /** Above this in D, the driver has given up the reprise moves. */
-        static final float PLAN_MAX_KMH = 10;
         private boolean reverse = true;
-        Runnable onPlanEnded;
-
-        boolean planActive() {
-            return scene.plan() != null;
-        }
-
-        /** Starts a plan on that side from where the car stands, or cancels the one running. */
-        void togglePlan(boolean right) {
-            if (scene.plan() != null) {
-                scene.clearPlan();
-                if (onPlanEnded != null)
-                    onPlanEnded.run();
-            } else
-                scene.startPlan(ParallelParkPlan.build(right));
-            ParkingSignalProbe.refresh(getContext());
-            invalidate();
-        }
-
         void setSteering(SteeringSnapshot value) {
             wheel = value;
             invalidate();
@@ -381,17 +256,9 @@ public final class ReverseCompanionOverlay {
             stroke.setStrokeWidth(d);
             rect.inset(d / 2, d / 2);
             canvas.drawRoundRect(rect, 20 * d, 20 * d, stroke);
-            ParallelParkPlan plan = scene.plan();
-            double[] trace = scene.planTrace(), ghost = scene.planGhost();
-            if (plan != null && trace != null)
-                fit(w, h, d, trace, ghost);
-            else {
-                scale = (float) Math.min(w / SIDE_SPAN_MM, h / (FRONT_MARGIN_MM + CAR.lengthMm + PATH_MM + 300));
-                originX = w / 2;
-                originY = (float) (h / 2 - scale * (PATH_MM - FRONT_MARGIN_MM + 300) / 2);
-            }
-            if (plan != null && trace != null)
-                drawPlan(canvas, trace, ghost, d);
+            scale = (float) Math.min(w / SIDE_SPAN_MM, h / (FRONT_MARGIN_MM + CAR.lengthMm + PATH_MM + 300));
+            originX = w / 2;
+            originY = (float) (h / 2 - scale * (PATH_MM - FRONT_MARGIN_MM + 300) / 2);
             boolean replay = ManoeuvreReplay.active();
             SteeringModel.Solution pose = steering.solve(steeringDegrees(replay));
             List<double[]> obstacles = scene.remembered();
@@ -405,10 +272,6 @@ public final class ReverseCompanionOverlay {
             drawBars(canvas, s.frontSpatialLevels(), s.frontClosestCm, true);
             drawBars(canvas, s.spatialLevels(), s.closestCm, false);
             drawCar(canvas, pose, d);
-            if (plan != null) {
-                drawInstruction(canvas, plan, pose, contact, w, h, d);
-                return;
-            }
             text.setTextSize(30 * d);
             if (s.closestCm > 0) {
                 int band = PdcBars.band(minLevel(s.spatialLevels()));
@@ -432,118 +295,6 @@ public final class ReverseCompanionOverlay {
                 canvas.drawText("steering unavailable", w / 2, h - 10 * d, text);
         }
 
-        /** Zooms out so the car, the plan's trace and the parked ghost all fit, with room for the text. */
-        private void fit(float w, float h, float d, double[] trace, double[] ghost) {
-            double minX = -CAR.widthMm / 2, maxX = CAR.widthMm / 2, minY = frame.front(), maxY = frame.rear();
-            for (double[] xy : new double[][] { trace, ghost })
-                for (int i = 0; i < xy.length; i += 2) {
-                    minX = Math.min(minX, xy[i]);
-                    maxX = Math.max(maxX, xy[i]);
-                    minY = Math.min(minY, xy[i + 1]);
-                    maxY = Math.max(maxY, xy[i + 1]);
-                }
-            float top = 62 * d, bottom = 22 * d;
-            scale = (float) Math.min(w / (maxX - minX + 600), (h - top - bottom) / (maxY - minY + 600));
-            originX = (float) (w / 2 - scale * (minX + maxX) / 2);
-            originY = (float) (top + (h - top - bottom) / 2 - scale * (minY + maxY) / 2);
-        }
-
-        /** The rear bumper's planned trace and the car parked at its end, dashed white. */
-        private void drawPlan(Canvas canvas, double[] trace, double[] ghost, float d) {
-            stroke.setColor(0xCCFFFFFF);
-            stroke.setStrokeWidth(2 * d);
-            stroke.setPathEffect(new DashPathEffect(new float[] { 8 * d, 6 * d }, 0));
-            path.reset();
-            path.moveTo(x(trace[0]), y(trace[1]));
-            for (int i = 2; i < trace.length; i += 2)
-                path.lineTo(x(trace[i]), y(trace[i + 1]));
-            canvas.drawPath(path, stroke);
-            path.reset();
-            path.moveTo(x(ghost[0]), y(ghost[1]));
-            for (int i = 2; i < ghost.length; i += 2)
-                path.lineTo(x(ghost[i]), y(ghost[i + 1]));
-            path.close();
-            canvas.drawPath(path, stroke);
-            stroke.setPathEffect(null);
-        }
-
-        /**
-         * What to do now: the wheel position for the leg being driven (green once the wheel is there)
-         * and the distance left in it; then the space this plan needs, against the car's own slot
-         * length when the APA service reports one.
-         */
-        private void drawInstruction(Canvas canvas, ParallelParkPlan plan, SteeringModel.Solution pose,
-                double contactMm, float w, float h, float d) {
-            double travelled = scene.planTravelledMm();
-            int leg = plan.legAt(travelled);
-            PdcSnapshot s = snapshot;
-            if (!scene.reprise() && reverse && ParkingGuide.spaceEndsEarly(leg, plan.leftInLeg(travelled), contactMm))
-                scene.startReprise();
-            String action, detail = null;
-            boolean onTarget;
-            if (scene.reprise()) {
-                ParkingGuide.Move move = ParkingGuide.reprise(plan.right, scene.headingDeg(), reverse, s.closestCm,
-                        s.frontClosestCm);
-                if (move.done) {
-                    action = getContext().getString(R.string.companion_park_stop);
-                    onTarget = true;
-                } else if (move.changeGear) {
-                    action = getContext().getString(reverse ? R.string.companion_park_gear_drive
-                            : R.string.companion_park_gear_reverse);
-                    onTarget = false;
-                } else {
-                    action = wheelText(move.curvaturePerMm);
-                    onTarget = pose.valid && ParkingGuide.wheelOnTarget(pose.curvaturePerMm, move.curvaturePerMm);
-                    int cm = reverse ? s.closestCm : s.frontClosestCm;
-                    if (cm > 0)
-                        detail = cm + " cm";
-                }
-            } else if (leg < 0) {
-                action = getContext().getString(R.string.companion_park_stop);
-                onTarget = true;
-            } else {
-                double target = plan.legs.get(leg).curvaturePerMm;
-                action = wheelText(target);
-                onTarget = pose.valid && ParkingGuide.wheelOnTarget(pose.curvaturePerMm, target);
-                detail = String.format(java.util.Locale.getDefault(), "%.1f m", plan.leftInLeg(travelled) / 1000);
-            }
-            text.setTextSize(17 * d);
-            text.setColor(onTarget ? 0xFF34C759 : 0xFFFF9F0A);
-            canvas.drawText(action, w / 2, 24 * d, text);
-            if (detail != null) {
-                text.setTextSize(22 * d);
-                canvas.drawText(detail, w / 2, 52 * d, text);
-            }
-            fill.setColor(PANEL_BOTTOM);
-            rect.set(d, h - 26 * d, w - d, h - d);
-            canvas.drawRoundRect(rect, 19 * d, 19 * d, fill);
-            int slotMm = AroundViewProbe.apaSlotMm();
-            ParkingGuide.Space space = ParkingGuide.space(slotMm, plan.spaceNeededMm);
-            String needed = String.format(java.util.Locale.getDefault(), "%.1f m", plan.spaceNeededMm / 1000);
-            String line;
-            int colour;
-            if (space == ParkingGuide.Space.TOO_SHORT) {
-                line = getContext().getString(R.string.companion_park_too_short,
-                        String.format(java.util.Locale.getDefault(), "%.1f m", slotMm / 1000.0), needed);
-                colour = 0xFFFF3B30;
-            } else if (space == ParkingGuide.Space.HARDER || scene.reprise()) {
-                line = getContext().getString(R.string.companion_park_harder);
-                colour = 0xFFFF9F0A;
-            } else {
-                line = getContext().getString(R.string.companion_park_needed, needed);
-                colour = 0xB3FFFFFF;
-            }
-            text.setTextSize(13 * d);
-            text.setColor(colour);
-            canvas.drawText(line, w / 2, h - 8 * d, text);
-        }
-
-        private String wheelText(double curvaturePerMm) {
-            return getContext().getString(curvaturePerMm == 0 ? R.string.companion_park_straight
-                    : curvaturePerMm > 0 ? R.string.companion_park_full_right : R.string.companion_park_full_left);
-        }
-
-        /** The corridor swept by the rear bumper corners, with a mark every metre. */
         private void drawPath(Canvas canvas, double curvaturePerMm, double contactMm, float d) {
             int n = 24;
             double y = frame.rear(), half = CAR.widthMm / 2, axleY = CAR.rearAxleY(0);

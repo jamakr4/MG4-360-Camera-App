@@ -26,77 +26,10 @@ final class ParkingScene {
     private final List<double[]> memory = new ArrayList<>();
     private final Set<Long> cells = new HashSet<>();
 
-    private ParallelParkPlan plan;
-    private boolean reprise;
-    private double[] planTrace, planGhost;
-    private double planStartM;
-
     synchronized void reset() {
         odometry.reset();
         memory.clear();
         cells.clear();
-        plan = null;
-    }
-
-    /** Starts a plan built in the current car frame; it then stays fixed on the ground. */
-    synchronized void startPlan(ParallelParkPlan value) {
-        plan = value;
-        reprise = false;
-        planTrace = toStartAll(value.trace);
-        planGhost = toStartAll(value.ghost);
-        planStartM = odometry.pathM();
-    }
-
-    synchronized void clearPlan() {
-        plan = null;
-    }
-
-    /** The space ended before the plan: the guide now works in reprise moves. Sticky until a new plan. */
-    synchronized void startReprise() {
-        reprise = true;
-    }
-
-    synchronized boolean reprise() {
-        return reprise;
-    }
-
-    synchronized ParallelParkPlan plan() {
-        return plan;
-    }
-
-    /** Distance reversed since the plan started. */
-    synchronized double planTravelledMm() {
-        return (odometry.pathM() - planStartM) * 1000;
-    }
-
-    /** The plan's rear-bumper trace in the current car frame, or null. */
-    synchronized double[] planTrace() {
-        return plan == null ? null : toCarAll(planTrace);
-    }
-
-    /** The plan's final body corners in the current car frame, or null. */
-    synchronized double[] planGhost() {
-        return plan == null ? null : toCarAll(planGhost);
-    }
-
-    private double[] toStartAll(double[] xy) {
-        double[] out = new double[xy.length];
-        for (int i = 0; i < xy.length; i += 2) {
-            double[] p = toStart(new double[] { xy[i], xy[i + 1] });
-            out[i] = p[0];
-            out[i + 1] = p[1];
-        }
-        return out;
-    }
-
-    private double[] toCarAll(double[] xy) {
-        double[] out = new double[xy.length];
-        for (int i = 0; i < xy.length; i += 2) {
-            double[] p = toCar(new double[] { xy[i], xy[i + 1] });
-            out[i] = p[0];
-            out[i + 1] = p[1];
-        }
-        return out;
     }
 
     /** One motion sample in R: whole km/h from the car, SAIC steering degrees. */
@@ -104,14 +37,9 @@ final class ParkingScene {
         move(nowMs, speedKmh, steerDeg, true);
     }
 
-    /** reverse: the car moves backwards; otherwise forwards (D during a reprise). */
+    /** reverse: the car moves backwards; otherwise forwards (D). */
     synchronized void move(long nowMs, float speedKmh, float steerDeg, boolean reverse) {
         odometry.update(nowMs, reverse ? ManoeuvreOdometry.REVERSE_GEAR : 0, Float.NaN, Float.NaN, speedKmh, steerDeg);
-    }
-
-    /** Heading turned since R was engaged, positive left. */
-    synchronized double headingDeg() {
-        return odometry.headingDeg();
     }
 
     /** Obstacle points seen now, in the current car frame. */

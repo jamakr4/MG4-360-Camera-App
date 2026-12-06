@@ -67,7 +67,6 @@ public class SignalService extends Service {
     /** Gear value reported by {@code arcsoft.avm.mCurCarGear} when reverse is engaged. */
     private static final int REVERSE_GEAR_VALUE = 2;
     /** P as this car reports it (manoeuvre CSVs: 1 parked, 2 in R, 4 while driving). */
-    private static final int PARK_GEAR_VALUE = 1;
     private static final String OEM_AVM_PACKAGE = "com.saicmotor.hmi.aroundview";
     // Broadcasts emitted by AVMActivity in the OEM AVM app (verified via decompiled smali).
     private static final String ACTION_RESTORE_OEM_CAMERA = "com.drivehub.kamera.action.RESTORE_OEM_CAMERA";
@@ -534,7 +533,6 @@ public class SignalService extends Service {
         ipkRearview = new IpkCameraOverlay(this);
         systemPerformanceOverlay = new SystemPerformanceOverlay(this);
         reverseCompanion = new com.drivehub.kamera.parking.ReverseCompanionOverlay(this);
-        reverseCompanion.setOnPlanEnded(this::syncReverseCompanion);
         com.drivehub.kamera.parking.ManoeuvreReplay.sync(this,
                 UiPrefs.isDevManoeuvreReplayEnabled(UiPrefs.getPrefs(this)));
         manoeuvreRecorder = new com.drivehub.kamera.parking.ManoeuvreRecorder(this);
@@ -719,7 +717,7 @@ public class SignalService extends Service {
             DevRuntimeLog.add("SignalService", "Reverse companion " + (show ? "shown" : "hidden")
                     + ": gear=" + currentGear + " reverse=" + reverse + " replay=" + replay);
         }
-        reverseCompanion.update(show, enabled && currentGear != PARK_GEAR_VALUE && currentGear > 0);
+        reverseCompanion.update(show);
     }
 
     private boolean isOemCoexistActive() {
@@ -738,7 +736,7 @@ public class SignalService extends Service {
             if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
             if (UiPrefs.KEY_DEV_REVERSE_COMPANION_CLUSTER.equals(key)) mainHandler.post(() -> {
                 // The screen is chosen when the windows are added: close them, then reopen if still in R.
-                if (reverseCompanion != null) reverseCompanion.update(false, false);
+                if (reverseCompanion != null) reverseCompanion.update(false);
                 syncReverseCompanion();
             });
             if (UiPrefs.KEY_DEV_MANOEUVRE_REPLAY.equals(key)) mainHandler.post(() -> {
@@ -1518,7 +1516,7 @@ public class SignalService extends Service {
             systemPerformanceOverlay = null;
         }
         if (reverseCompanion != null) {
-            reverseCompanion.update(false, false);
+            reverseCompanion.update(false);
             reverseCompanion = null;
         }
         if (manoeuvreRecorder != null) {

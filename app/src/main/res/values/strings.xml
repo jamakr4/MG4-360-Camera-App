@@ -417,16 +417,4 @@
     <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P with the car still: never in R, N, D or while moving. Shows in the reverse companion.</string>
-    <string name="companion_park_left">◀ Parallel</string>
-    <string name="companion_park_right">Parallel ▶</string>
-    <string name="companion_park_cancel">✕</string>
-    <string name="companion_park_straight">Wheels straight</string>
-    <string name="companion_park_full_right">Full lock right</string>
-    <string name="companion_park_full_left">Full lock left</string>
-    <string name="companion_park_stop">Straighten and stop</string>
-    <string name="companion_park_needed">Space needed: %1$s</string>
-    <string name="companion_park_too_short">Space too short: %1$s &lt; %2$s</string>
-    <string name="companion_park_harder">Short space: harder manoeuvre</string>
-    <string name="companion_park_gear_drive">Shift to D</string>
-    <string name="companion_park_gear_reverse">Shift to R</string>
 </resources>
