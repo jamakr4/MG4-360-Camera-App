@@ -96,10 +96,7 @@ final class AroundViewProbe {
                     data.writeInterfaceToken(APA);
                     service.transact(APA_CODES[i], data, reply, 0);
                     reply.readException();
-                    int value = reply.readInt();
-                    if (i == APA_SPACE_LENGTH)
-                        spaceLength = value;
-                    out.append(i == 0 ? "" : " ").append(APA_GETTERS[i]).append('=').append(value);
+                    out.append(i == 0 ? "" : " ").append(APA_GETTERS[i]).append('=').append(reply.readInt());
                 } catch (Exception failure) {
                     out.append(i == 0 ? "" : " ").append(APA_GETTERS[i]).append('=')
                             .append(failure.getClass().getSimpleName());
@@ -115,18 +112,6 @@ final class AroundViewProbe {
     }
 
     private static final String APA = "com.saicmotor.sdk.aroundview.IApaStsService";
-    private static final int APA_SPACE_LENGTH = 3;
-    private static volatile int spaceLength = -1;
-
-    /**
-     * The slot length the car's APA reported at the last survey, in mm, or -1. shortcut: the unit is
-     * unverified; a raw value in the range of a parking slot in cm (3-15 m) is taken as cm. Check it
-     * against a measured slot in the next OEM export, and drop this if the car never reports one.
-     */
-    static int apaSlotMm() {
-        int raw = spaceLength;
-        return raw >= 300 && raw <= 1500 ? raw * 10 : -1;
-    }
     static final String[] APA_GETTERS = { "apaSts", "parkingInfoDsp", "progressBar", "spaceLength", "spaceX",
             "spaceY", "spaceAzimuth", "parkingDirection", "inOrOut" };
     /** IApaStsService.Stub transaction ids of those getters. */
