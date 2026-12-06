@@ -91,6 +91,7 @@ public class SignalService extends Service {
 
     private static volatile SignalService sInstance;
 
+    private com.drivehub.kamera.tow.TrailerRuntime trailerRuntime;
     private IpkCameraOverlay ipkRearview;
 
     private void hideCameraOverlays() {
@@ -519,6 +520,7 @@ public class SignalService extends Service {
     public void onCreate() {
         super.onCreate();
         sInstance = this;
+        trailerRuntime=new com.drivehub.kamera.tow.TrailerRuntime(this);
         reverseForeground=new ReverseForegroundController(this,mainHandler,
                 ()->!UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(this))&&!CameraProbe.isOemCameraAccessBlocked(),
                 job->{Handler worker=oemLifecycleHandler;return worker!=null&&worker.post(job);},
@@ -1460,6 +1462,7 @@ public class SignalService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if(trailerRuntime!=null){trailerRuntime.close();trailerRuntime=null;}
         if (ambientBrightness != null) ambientBrightness.close();
         if (systemPerformanceOverlay != null) {
             systemPerformanceOverlay.stop();

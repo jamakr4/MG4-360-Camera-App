@@ -886,7 +886,7 @@ public final class SettingsDialogController {
         TextView rendering=dialog.findViewById(R.id.tvDevStatusBirdseye);
         if(rendering!=null)rendering.setText(com.drivehub.kamera.birdseye.BirdseyeRenderer.timingStatus());
         TextView steering=dialog.findViewById(R.id.tvDevStatusSteering);
-        if(steering!=null)steering.setText(com.drivehub.kamera.steering.SteeringReader.diagnostic()+"\n\n"+SignalService.reverseForegroundDiagnostic());
+        if(steering!=null)steering.setText(com.drivehub.kamera.steering.SteeringReader.diagnostic()+"\n\n"+com.drivehub.kamera.tow.TrailerRuntime.diagnostic()+"\n\n"+SignalService.reverseForegroundDiagnostic());
     }
 
     private String readCameraProbeSummary() {

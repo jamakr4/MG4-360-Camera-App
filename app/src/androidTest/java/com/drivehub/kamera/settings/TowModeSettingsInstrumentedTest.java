@@ -16,6 +16,25 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class TowModeSettingsInstrumentedTest {
+    @Test public void geometryIsCollapsedAndValidatesAndPersistsOnlyExtraHitchOverhang() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+            SharedPreferences prefs=context.getSharedPreferences("trailer_geometry_test",Context.MODE_PRIVATE);
+            prefs.edit().clear().commit();Dialog dialog=fixture(context,prefs);
+            try {
+                assertEquals(View.GONE,dialog.findViewById(R.id.trailerGeometryFields).getVisibility());
+                dialog.findViewById(R.id.trailerGeometryExpand).performClick();
+                assertEquals(View.VISIBLE,dialog.findViewById(R.id.trailerGeometryFields).getVisibility());
+                android.widget.EditText hitch=dialog.findViewById(R.id.trailerHitchMm),b=dialog.findViewById(R.id.trailerDrawbarMm);
+                assertEquals("90",hitch.getText().toString());assertEquals("2150",b.getText().toString());
+                hitch.setText("120");b.setText("0");dialog.findViewById(R.id.trailerGeometrySave).performClick();
+                assertNotNull(b.getError());assertEquals(90,UiPrefs.getTrailerHitchMm(prefs));
+                b.setText("3000");dialog.findViewById(R.id.trailerGeometrySave).performClick();
+                assertEquals(120,UiPrefs.getTrailerHitchMm(prefs));assertEquals(3000,UiPrefs.getTrailerDrawbarMm(prefs));
+                assertEquals(.861,new com.drivehub.kamera.tow.TrailerModel(UiPrefs.getTrailerHitchMm(prefs)/1000.,3).a,1e-12);
+            }finally{dialog.dismiss();prefs.edit().clear().commit();}
+        });
+    }
     @Test public void everySelectedSegmentHasVisibleFillAndContrastingText() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
             Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();

@@ -75,6 +75,8 @@
         <TextView android:id="@+id/tvParkingTowModeStatus" style="@style/DrivehubSettingsCaption"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="4dp" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+        <include layout="@layout/view_trailer_geometry" />
+
     </LinearLayout>
 
     <LinearLayout

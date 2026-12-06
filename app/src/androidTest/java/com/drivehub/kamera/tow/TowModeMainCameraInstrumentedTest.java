@@ -19,6 +19,23 @@ import static org.junit.Assert.*;
 /** Manual rear routing outside R, preference changes, and Activity lifetime use the same crop. */
 @RunWith(AndroidJUnit4.class)
 public class TowModeMainCameraInstrumentedTest {
+    @Test public void trailerStateKeepsUpdatingAfterCameraActivityIsPaused() {
+        SharedPreferences prefs=UiPrefs.getPrefs(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        String saved=prefs.getString(UiPrefs.KEY_PARKING_TOW_MODE,null);
+        UiPrefs.setParkingTowMode(prefs,TowMode.Mode.ON);
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            android.os.SystemClock.sleep(150);
+            long before=TrailerRuntime.snapshot().atMs;
+            scenario.moveToState(Lifecycle.State.CREATED);
+            android.os.SystemClock.sleep(150);
+            assertTrue(SignalService.isRunning());
+            TrailerEstimate.Frame background=TrailerRuntime.snapshot();
+            assertTrue(background.active);assertTrue(background.atMs>before);
+            assertTrue(background.fresh(android.os.SystemClock.elapsedRealtime()));
+            // No Car API on the emulator: unavailable input must keep the line and warning hidden.
+            assertFalse(background.valid);assertFalse(background.warning);assertTrue(background.resetRequired);
+        }finally{restore(prefs,saved);}
+    }
     private static TowModeGeometry crop(MainActivity activity) {
         try {
             java.lang.reflect.Field field=MainActivity.class.getDeclaredField("towCrop");
@@ -149,7 +166,7 @@ public class TowModeMainCameraInstrumentedTest {
                 com.drivehub.kamera.parking.PdcGeometry geometry=birdseye.pdcGeometry();
                 for(TowMode.Mode mode:TowMode.Mode.values()) {
                     UiPrefs.setParkingTowMode(prefs,mode);route(activity,CameraIndex.REAR);
-                    assertEquals(true,field(field(activity,"towModeReader"),"running"));
+                    assertTrue("OEM TowMode is owned by the background service",SignalService.isRunning());
                     geometry.set(new com.drivehub.kamera.parking.PdcSnapshot(new int[]{1,3,6,9},80,0,android.os.SystemClock.elapsedRealtime()));
                     oemState(activity,TowMode.State.ON);
                     assertFalse(geometry.isEnabled());

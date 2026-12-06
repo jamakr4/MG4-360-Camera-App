@@ -24,6 +24,14 @@ public final class UiPrefs {
     public static void setParkingTowMode(SharedPreferences prefs, com.drivehub.kamera.tow.TowMode.Mode mode) {
         prefs.edit().putString(KEY_PARKING_TOW_MODE, mode.id).apply();
     }
+    public static final String KEY_TRAILER_HITCH_MM="trailerHitchOverhangMm";
+    public static final String KEY_TRAILER_DRAWBAR_MM="trailerDrawbarMm";
+    public static int getTrailerHitchMm(SharedPreferences prefs) {
+        int v=prefs.getInt(KEY_TRAILER_HITCH_MM,90);return v>=0&&v<=1000?v:90;
+    }
+    public static int getTrailerDrawbarMm(SharedPreferences prefs) {
+        int v=prefs.getInt(KEY_TRAILER_DRAWBAR_MM,2150);return v>=500&&v<=12000?v:2150;
+    }
     public static final String KEY_PARKING_SURROUND_GUIDES = "parkingSurroundGuides";
     public static final String KEY_PARKING_GUIDE_SPEED_LIMIT = "parkingGuideSpeedLimit";
     public static final String KEY_PARKING_GUIDE_SPEED_KMH = "parkingGuideSpeedKmh";

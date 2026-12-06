@@ -54,6 +54,27 @@ public class BirdseyeGlesInstrumentedTest {
         GLES20.glReadPixels(0,0,W,H,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,pixels);
         assertEquals(GLES20.GL_NO_ERROR,GLES20.glGetError());return pixels;
     }
+    @Test public void trailerCentrelineRendersInWideTwoDWithPdcOffAndDisappearsAfterGap() throws Exception {
+        BirdseyeSynthetic frames=new BirdseyeSynthetic();frames.fixedClockUs=1_000_000;
+        BirdseyeRenderer renderer=new BirdseyeRenderer(frames);
+        RivelaScene scene=new RivelaScene(frames.calibration,RivelaScene.GUIDANCE_FLAT_MM);
+        renderer.setMesh(new BirdseyeMesh(frames.calibration));renderer.setWideMesh(new BirdseyeMesh(scene),null);renderer.setScene(scene);
+        com.drivehub.kamera.parking.PdcGeometry pdc=new com.drivehub.kamera.parking.PdcGeometry();pdc.setEnabled(false);renderer.setPdcGeometry(pdc);
+        com.drivehub.kamera.tow.TrailerEstimate e=new com.drivehub.kamera.tow.TrailerEstimate(new com.drivehub.kamera.tow.TrailerModel(.09,2.15),.23950016);
+        java.util.concurrent.atomic.AtomicReference<com.drivehub.kamera.tow.TrailerEstimate.Frame> frame=new java.util.concurrent.atomic.AtomicReference<>();
+        long now=android.os.SystemClock.elapsedRealtime();e.reset(true,true,0,true,0,now);
+        frame.set(e.update(true,true,0,true,0,-1,now));renderer.setTrailerSource(frame::get);
+        try(Pbuffer egl=new Pbuffer()) {
+            renderer.onSurfaceCreated(null,null);renderer.onSurfaceChanged(null,W,H);
+            long at=android.os.SystemClock.elapsedRealtime();e.reset(true,true,0,true,0,at);frame.set(e.update(true,true,0,true,0,-1,at));renderer.onDrawFrame(null);
+            assertNull(renderer.error);assertTrue(renderer.wideActive);ByteBuffer shown=read();
+            save(shown,"trailer-centreline-2d-synthetic.png");
+            assertEquals(0x40D9FF,groundPixel(shown,0,2600)); // 5200 mm in the twice-wide view.
+            e.invalidate();frame.set(e.update(true,true,0,true,0,-1,android.os.SystemClock.elapsedRealtime()));renderer.onDrawFrame(null);
+            assertTrue(differences(shown,read())>30);assertNull(renderer.error);
+            frames.missingMask=8;renderer.onDrawFrame(null);assertNull(renderer.error);
+        }
+    }
     @Test public void rearSelfBodyContourIsFiniteOnMediumpGles() {
         try(Pbuffer egl=new Pbuffer()) {
             int program=GlPrograms.link("attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}",

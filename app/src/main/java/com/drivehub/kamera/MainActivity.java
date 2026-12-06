@@ -167,7 +167,14 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     private com.drivehub.kamera.parking.PdcReader pdcReader;
     private com.drivehub.kamera.steering.SteeringReader steeringReader;
     private com.drivehub.kamera.parking.PdcOverlayView pdcOverlay;
-    private com.drivehub.kamera.tow.TowModeReader towModeReader;
+    private com.drivehub.kamera.tow.TrailerOverlayView trailerOverlay;
+    private final android.os.Handler towUiHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean towPermissionAsked;
+    private final Runnable towUiTick=new Runnable(){public void run(){
+        if(!previewResumed)return;
+        onTowModeState(com.drivehub.kamera.tow.TowModeReader.latestState());
+        requestTowSpeedPermission();towUiHandler.postDelayed(this,250);
+    }};
     private com.drivehub.kamera.tow.TowModeGeometry towCrop;
     private com.drivehub.kamera.tow.TowMode.State oemTowMode=com.drivehub.kamera.tow.TowMode.State.UNKNOWN;
     private boolean pdcActive;
@@ -343,7 +350,13 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         pdcOverlay=findViewById(R.id.pdcOverlay);
         towZoomButton=findViewById(R.id.btnTowZoom);
         towZoomButton.setOnClickListener(v->{towZoomEnabled=!towZoomEnabled;updateTowMode();});
-        towModeReader=new com.drivehub.kamera.tow.TowModeReader(this,this::onTowModeState);
+        trailerOverlay=findViewById(R.id.trailerOverlay);
+        findViewById(R.id.btnTrailerReset).setOnClickListener(v->com.drivehub.kamera.tow.TrailerRuntime.resetAligned());
+        trailerOverlay.bind(birdseyeView::scene,
+                ()->currentVideoIndex==CameraIndex.REAR.getVideoIndex()&&!UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(this)),
+                ()->previewResumed&&previewRunning&&activePreviewCameraIndex==CameraIndex.REAR.getVideoIndex()
+                    ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1,
+                findViewById(R.id.trailerStatus),findViewById(R.id.btnTrailerReset));
         pdcOverlay.bind(birdseyeView::scene,birdseyeView.pdcGeometry(),findViewById(R.id.pdcStatus),
                 ()->SignalService.isReverseActive()&&currentVideoIndex==CameraIndex.REAR.getVideoIndex(),
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==CameraIndex.REAR.getVideoIndex()
@@ -456,6 +469,8 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         sideCameraPanel.resumeDisplay();
         birdseyeView.resumeDisplay();
         steeringReader.start();
+        trailerOverlay.resumeDisplay();
+        towUiHandler.removeCallbacks(towUiTick);towUiHandler.post(towUiTick);
         startPreviewIfReady();
     }
 
@@ -471,6 +486,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         sideCameraPanel.pauseDisplay();
         birdseyeView.pauseDisplay();
         steeringReader.stop();
+        trailerOverlay.pauseDisplay();towUiHandler.removeCallbacks(towUiTick);
         super.onPause();
     }
 
@@ -562,7 +578,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         otaController.stop();
         if(pdcReader!=null)pdcReader.close();
         if(steeringReader!=null)steeringReader.close();
-        if(towModeReader!=null)towModeReader.close();
+        towUiHandler.removeCallbacks(towUiTick);
         stopPreview();
     }
 
@@ -680,6 +696,15 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         PREVIEW_IO.execute(() -> openPreview(request));
     }
 
+    private void requestTowSpeedPermission() {
+        if(towPermissionAsked||!com.drivehub.kamera.tow.TowMode.active(UiPrefs.getParkingTowMode(UiPrefs.getPrefs(this)),oemTowMode))return;
+        String permission=com.drivehub.kamera.tow.TrailerRuntime.SPEED_PERMISSION;
+        if(checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+        // Stock emulators do not define android.car permissions.
+        try{getPackageManager().getPermissionInfo(permission,0);}catch(android.content.pm.PackageManager.NameNotFoundException missing){return;}
+        towPermissionAsked=true;requestPermissions(new String[]{permission},161);
+    }
+
     private void onTowModeState(com.drivehub.kamera.tow.TowMode.State state) {
         if(state==com.drivehub.kamera.tow.TowMode.State.OFF
                 &&oemTowMode==com.drivehub.kamera.tow.TowMode.State.ON)towZoomEnabled=true;
@@ -688,11 +713,10 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     }
 
     private void updateTowMode() {
-        if(towModeReader==null)return;
+        if(towZoomButton==null)return;
         com.drivehub.kamera.tow.TowMode.Mode mode=UiPrefs.getParkingTowMode(UiPrefs.getPrefs(this));
         // OEM towing disables PDC independently of our camera-only zoom override.
-        if(previewResumed)towModeReader.start();
-        else towModeReader.stop();
+
         boolean enablePdc=previewResumed&&oemTowMode!=com.drivehub.kamera.tow.TowMode.State.ON;
         birdseyeView.pdcGeometry().setEnabled(enablePdc);
         if(pdcActive!=enablePdc) {
@@ -715,6 +739,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         towCrop=next;
         CameraProbe.setMainRearPreviewCrop(next.left,next.top,next.width,next.height);
         pdcOverlay.setMainRearCrop(next);
+        trailerOverlay.setCrop(next);
     }
 
     private void openPreview(PreviewRequest request) {

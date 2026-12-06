@@ -407,4 +407,22 @@
     <string name="surround_label_2d" translatable="false">2D</string>
     <string name="surround_label_3d" translatable="false">3D</string>
     <string name="birdseye_calibration_rechecking">Rechecking vehicle calibration…</string>
+    <string name="trailer_geometry_expand">▾ Trailer geometry</string>
+    <string name="trailer_geometry_collapse">▴ Trailer geometry</string>
+    <string name="trailer_hitch_label">Bumper to hitch ball centre (mm)</string>
+    <string name="trailer_hitch_hint">Measure only the extra distance from the bumper to the ball centre (default 90 mm). The fixed MG4 rear overhang of 741 mm is added automatically: a = 831 mm by default. Straighten the trailer and reset after changing dimensions.</string>
+    <string name="trailer_drawbar_label">Hitch socket to trailer axle (mm)</string>
+    <string name="trailer_geometry_save">Apply dimensions</string>
+    <string name="trailer_hitch_range">Enter 0–1000 mm</string>
+    <string name="trailer_drawbar_range">Enter 500–12000 mm</string>
+    <string name="trailer_reset">Reset trailer angle</string>
+    <string name="trailer_align_reset">Straighten car and trailer, stop, then reset</string>
+    <string name="trailer_input_missing">Trailer: waiting for fresh motion and steering data</string>
+    <string name="trailer_warning">Trailer angle increasing despite full countersteer (estimate)</string>
+    <string name="trailer_tracking">Trailer path · estimated angle %1$.1f°</string>
+    <string name="trailer_debug">Trailer guidance</string>
+    <string name="trailer_debug_step">Travel 0.5 m</string>
+    <string name="trailer_debug_status">Estimated angle: %1$.1f° · %2$s</string>
+    <string name="trailer_debug_rear">Rear camera</string>
+    <string name="trailer_debug_gap">Simulate missed motion</string>
 </resources>

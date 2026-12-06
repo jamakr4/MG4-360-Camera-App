@@ -68,6 +68,45 @@ public final class BirdseyeDebugActivity extends Activity {
     SteeringModelPose.Frame steeringFrame;
     // 0.05 degree sensor steps, including both Float sensor endpoints.
     static final int STEERING_CENTER=10339;
+    private final com.drivehub.kamera.tow.TrailerEstimate trailerEstimate=new com.drivehub.kamera.tow.TrailerEstimate(
+            new com.drivehub.kamera.tow.TrailerModel(.09,2.15),Math.abs(steeringModel.solve(OemSteeringCurve.MAX_INPUT_DEGREES).curvaturePerMm)*1000);
+    volatile com.drivehub.kamera.tow.TrailerEstimate.Frame trailerFrame=com.drivehub.kamera.tow.TrailerEstimate.EMPTY;
+    private CheckBox trailerEnabled;
+    private TextView trailerStatus;
+    private FrameLayout rearPane;
+    private FrameLayout rearImagePane;
+    private android.widget.ImageView rearImage;
+    private com.drivehub.kamera.tow.TrailerOverlayView trailerRearOverlay;
+    private Button trailerRearButton;
+    private boolean showRear;
+    private int trailerHitch=-1,trailerDrawbar=-1;
+    private android.graphics.Bitmap syntheticRear;
+    private RivelaScene syntheticRearScene;
+    private void updateTrailer(double distance,boolean reset) {
+        if(trailerEnabled==null||guideDirection==null||steeringSlider==null||unavailableSteering==null||liveSteering==null)return;
+        int h=UiPrefs.getTrailerHitchMm(prefs),b=UiPrefs.getTrailerDrawbarMm(prefs);
+        if(h!=trailerHitch||b!=trailerDrawbar){trailerHitch=h;trailerDrawbar=b;trailerEstimate.dimensions(new com.drivehub.kamera.tow.TrailerModel(h/1000.,b/1000.));}
+        long now=SystemClock.elapsedRealtime();
+        if(liveSteering.isChecked()) {
+            trailerFrame=com.drivehub.kamera.tow.TrailerRuntime.snapshot();
+            setTrailerStatus(com.drivehub.kamera.tow.TrailerRuntime.diagnostic());return;
+        }
+        SteeringModel.Solution pose=steeringModel.solve(manualSteeringDegrees());
+        boolean valid=pose.valid&&!unavailableSteering.isChecked(),active=trailerEnabled.isChecked();
+        int direction=guideDirection.getCheckedRadioButtonId()==R.id.surroundDebugGuideForward?1:-1;
+        if(guideDirection.getCheckedRadioButtonId()==R.id.surroundDebugGuidePark)distance=0;
+        if(reset)trailerEstimate.reset(active,true,0,valid,pose.curvaturePerMm*1000,now);
+        trailerFrame=trailerEstimate.simulateDistance(active,valid,pose.curvaturePerMm*1000,direction,distance*direction,now);
+        setTrailerStatus(getString(R.string.trailer_debug_status,Math.toDegrees(trailerFrame.phi),
+                getString(trailerFrame.resetRequired?R.string.trailer_align_reset:!trailerFrame.valid?R.string.trailer_input_missing:
+                        trailerFrame.warning?R.string.trailer_warning:R.string.trailer_debug)));
+    }
+    private void setTrailerStatus(String text){if(!text.contentEquals(trailerStatus.getText()))trailerStatus.setText(text);}
+    private void refreshRearImage() {
+        if(rearImage==null)return;
+        android.graphics.Bitmap image=recording==null?syntheticRear:recording.image(3);
+        rearImage.setImageBitmap(image);
+    }
     private boolean resumed;
     private boolean destroyed;
     private boolean pdcEnabled;
@@ -94,6 +133,7 @@ public final class BirdseyeDebugActivity extends Activity {
         gl.requestRender();
     }
     private void updateSteeringFrame() {
+        updateTrailer(0,false);
         long now=SystemClock.elapsedRealtime();
         SteeringSnapshot sample=liveSteering.isChecked()?steeringSnapshot:
                 SteeringSnapshot.value(manualSteeringDegrees(),0,now,0);
@@ -162,6 +202,7 @@ public final class BirdseyeDebugActivity extends Activity {
         frames = new BirdseyeSynthetic();
         frameSource=new DebugFrameSource(frames);
         renderer = new BirdseyeRenderer(frameSource,getAssets());
+        renderer.setTrailerSource(()->trailerFrame);
         if(state!=null&&state.getBoolean("steeringHasValue",false))steeringPose.restore(state.getDouble("steeringCurvature",0));
         renderer.setPdcGeometry(pdc);
         try {
@@ -185,6 +226,16 @@ public final class BirdseyeDebugActivity extends Activity {
                     p.width = Math.round(450*scale); p.height = Math.round(640*scale);
                     p.leftMargin=Math.max(0,(MeasureSpec.getSize(widthSpec)-panelWidth-p.width)/2);
                 }
+                if(rearPane!=null) {
+                    FrameLayout.LayoutParams r=(FrameLayout.LayoutParams)rearPane.getLayoutParams();
+                    int available=MeasureSpec.getSize(widthSpec)-(controlScroll==null?0:controlScroll.getLayoutParams().width);
+                    int height=Math.max(1,MeasureSpec.getSize(heightSpec)-64);
+                    float scale=Math.min(available/720f,height/480f);
+                    r.width=Math.max(1,available);r.height=MeasureSpec.getSize(heightSpec);r.topMargin=0;
+                    FrameLayout.LayoutParams image=(FrameLayout.LayoutParams)rearImagePane.getLayoutParams();
+                    image.width=Math.max(1,Math.round(720*scale));image.height=Math.max(1,Math.round(480*scale));
+                    image.topMargin=64+Math.max(0,(height-image.height)/2);
+                }
                 super.onMeasure(widthSpec, heightSpec);
             }
         };
@@ -202,6 +253,23 @@ public final class BirdseyeDebugActivity extends Activity {
         gl.setOnTouchListener((v,event)->{if(!renderer.threeDRequested)return false;scale.onTouchEvent(event);if(!scale.isInProgress()&&event.getPointerCount()==1)gestures.onTouchEvent(event);return true;});
         // Use the full right-panel reference aspect, with no crop of the ground.
         root.addView(gl, new FrameLayout.LayoutParams(450,640,Gravity.START|Gravity.CENTER_VERTICAL));
+        rearPane=new FrameLayout(this);rearPane.setVisibility(android.view.View.GONE);rearPane.setBackgroundColor(Color.BLACK);
+        rearImagePane=new FrameLayout(this);
+        rearPane.addView(rearImagePane,new FrameLayout.LayoutParams(720,480,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        rearImage=new android.widget.ImageView(this);rearImage.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);rearImage.setScaleX(-1);
+        syntheticRear=android.graphics.Bitmap.createBitmap(720,480,android.graphics.Bitmap.Config.ARGB_8888);
+        BirdseyeCalibration rearCalibration=BirdseyeSynthetic.rearPreviewCalibration();
+        syntheticRearScene=new RivelaScene(rearCalibration);
+        int[] pixels=new int[720*480];
+        for(int y=0;y<480;y++)for(int x=0;x<720;x++){double[] pt=rearCalibration.groundPoint(3,x,y);pixels[y*720+x]=0xFF000000|(pt==null?0x192029:BirdseyeSynthetic.groundColor(pt[0],pt[1]));}
+        syntheticRear.setPixels(pixels,0,720,0,0,720,480);refreshRearImage();
+        rearImagePane.addView(rearImage,new FrameLayout.LayoutParams(-1,-1));
+        trailerRearOverlay=new com.drivehub.kamera.tow.TrailerOverlayView(this,null);
+        trailerRearOverlay.setId(R.id.debugTrailerRearOverlay);
+        trailerRearOverlay.setSource(()->trailerFrame);
+        trailerRearOverlay.bind(()->recording==null?syntheticRearScene:previewScene,()->showRear,()->0,null,null);
+        rearImagePane.addView(trailerRearOverlay,new FrameLayout.LayoutParams(-1,-1));
+        root.addView(rearPane,new FrameLayout.LayoutParams(450,300,Gravity.START|Gravity.TOP));
         TextView label = new TextView(this);sourceLabel=label;label.setText(com.drivehub.kamera.R.string.birdseye_synthetic_label);
         label.setTextColor(Color.WHITE); label.setGravity(Gravity.CENTER); label.setTextSize(20);
         root.addView(label,new FrameLayout.LayoutParams(-1,64,Gravity.TOP));
@@ -224,6 +292,18 @@ public final class BirdseyeDebugActivity extends Activity {
             if(recording!=null)intent.putExtra(PrivateCameraCapture.EXTRA_SET,recording.id);
             startActivity(intent);
         });
+        trailerEnabled=new CheckBox(this);trailerEnabled.setId(R.id.debugTrailerEnabled);trailerEnabled.setText(R.string.trailer_debug);trailerEnabled.setTextColor(Color.WHITE);
+        controls.addView(trailerEnabled);trailerEnabled.setOnCheckedChangeListener((v,checked)->{trailerEstimate.invalidate();updateTrailer(0,false);});
+        LinearLayout trailerActions=new LinearLayout(this);
+        Button trailerReset=new Button(this);trailerReset.setId(R.id.debugTrailerReset);trailerReset.setText(R.string.trailer_reset);
+        Button trailerStep=new Button(this);trailerStep.setId(R.id.debugTrailerStep);trailerStep.setText(R.string.trailer_debug_step);
+        trailerActions.addView(trailerReset,new LinearLayout.LayoutParams(0,-2,1));trailerActions.addView(trailerStep,new LinearLayout.LayoutParams(0,-2,1));controls.addView(trailerActions);
+        trailerReset.setOnClickListener(v->{if(liveSteering.isChecked())com.drivehub.kamera.tow.TrailerRuntime.resetAligned();else updateTrailer(0,true);});
+        trailerStep.setOnClickListener(v->{if(!liveSteering.isChecked())updateTrailer(.5,false);});
+        Button gap=new Button(this);gap.setId(R.id.debugTrailerGap);gap.setText(R.string.trailer_debug_gap);controls.addView(gap);gap.setOnClickListener(v->{trailerEstimate.invalidate();updateTrailer(0,false);});
+        trailerStatus=new TextView(this);trailerStatus.setId(R.id.debugTrailerStatus);trailerStatus.setTextColor(Color.WHITE);controls.addView(trailerStatus);
+        android.view.View trailerGeometry=getLayoutInflater().inflate(R.layout.view_trailer_geometry,controls,false);controls.addView(trailerGeometry);
+        com.drivehub.kamera.settings.TrailerGeometryControl.bind(trailerGeometry,prefs);
         TextView colorLabel = new TextView(this);
         colorLabel.setText(R.string.settings_parking_car_color);
         colorLabel.setTextColor(Color.WHITE); colorLabel.setTextSize(18);
@@ -232,6 +312,8 @@ public final class BirdseyeDebugActivity extends Activity {
         LinearLayout modes=new LinearLayout(this);twoD=new Button(this);threeD=new Button(this);
         twoD.setText("2D");threeD.setText("3D");twoD.setId(R.id.surroundMode2d);threeD.setId(R.id.surroundMode3d);
         modes.addView(twoD);modes.addView(threeD);
+        trailerRearButton=new Button(this);trailerRearButton.setId(R.id.debugTrailerRear);trailerRearButton.setText(R.string.trailer_debug_rear);modes.addView(trailerRearButton);
+        trailerRearButton.setOnClickListener(v->{showRear=!showRear;rearPane.setVisibility(showRear?android.view.View.VISIBLE:android.view.View.GONE);});
         wideToggle=new Button(this);wideToggle.setId(R.id.surroundWideToggle);wideToggle.setAllCaps(false);
         wideToggle.setOnClickListener(v->prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,!prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false)).apply());
         modes.addView(wideToggle);controls.addView(modes);
@@ -252,8 +334,8 @@ public final class BirdseyeDebugActivity extends Activity {
         modes.addView(zoomOut);modes.addView(zoomIn);
         zoomOut.setOnClickListener(v->{renderer.orbit.zoom(1/1.25f);gl.requestRender();});
         zoomIn.setOnClickListener(v->{renderer.orbit.zoom(1.25f);gl.requestRender();});
-        twoD.setOnClickListener(v->prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false).apply());
-        threeD.setOnClickListener(v->prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,true).apply());
+        twoD.setOnClickListener(v->{showRear=false;rearPane.setVisibility(android.view.View.GONE);prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false).apply();});
+        threeD.setOnClickListener(v->{showRear=false;rearPane.setVisibility(android.view.View.GONE);prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,true).apply();});
         Button pdcButton=new Button(this);pdcButton.setText(R.string.birdseye_debug_pdc);pdcButton.setId(R.id.surroundDebugPdc);
         pdcButton.setOnClickListener(v->{pdcEnabled=!pdcEnabled;if(!pdcEnabled)pdc.set(PdcSnapshot.EMPTY);});controls.addView(pdcButton);
         reverseGuides=new CheckBox(this);reverseGuides.setId(R.id.surroundDebugReverseGuides);
@@ -404,6 +486,7 @@ public final class BirdseyeDebugActivity extends Activity {
     private void switchSource(BirdseyeRenderer.Frames source,ProjectionAssets projection){
         // Offline debug switch: disconnect old EGL before reinitializing textures/calibration together.
         // The view owns no native cameras or recording sessions.
+        refreshRearImage();
         gl.onPause();frameSource.source=source;renderer.setMesh(projection.mesh);
         renderer.setWideMesh(projection.wideMesh,projection.wideError);
         previewScene=projection.scene;renderer.setScene(previewScene);
@@ -447,8 +530,9 @@ public final class BirdseyeDebugActivity extends Activity {
         prefs.registerOnSharedPreferenceChangeListener(preferences);
         renderer.setCarColor(UiPrefs.getBirdseyeCarColor(prefs));
         applyBlackBox();applyMode();
+        trailerEstimate.invalidate();trailerRearOverlay.resumeDisplay();
         resumed=true;if(liveSteering.isChecked())steeringReader.start();gl.onResume();handler.post(draw);
     }
-    @Override protected void onPause() { resumed=false;steeringReader.stop();steeringPose.pause();handler.removeCallbacks(draw); prefs.unregisterOnSharedPreferenceChangeListener(preferences); gl.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { destroyed=true;sourceGeneration++;sourceIo.shutdownNow();if(recording!=null)recording.close();steeringReader.close();super.onDestroy(); }
+    @Override protected void onPause() { trailerRearOverlay.pauseDisplay();trailerEstimate.invalidate();resumed=false;steeringReader.stop();steeringPose.pause();handler.removeCallbacks(draw); prefs.unregisterOnSharedPreferenceChangeListener(preferences); gl.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { destroyed=true;sourceGeneration++;sourceIo.shutdownNow();if(recording!=null)recording.close();steeringReader.close();if(syntheticRear!=null)syntheticRear.recycle();super.onDestroy(); }
 }

@@ -73,6 +73,7 @@ public final class BirdseyeView extends FrameLayout {
     private volatile RivelaScene scene;
     private Button modeToggle,wideToggle;
     private ImageButton guidesToggle;
+    private boolean trailerWide;
     private boolean guidesEnabled=true,guideSpeedLimitEnabled;
     private int guideSpeedKmh=com.drivehub.kamera.steering.GuidelinePolicy.DEFAULT_SPEED_KMH;
     private final java.util.concurrent.atomic.AtomicBoolean preparing3d=new java.util.concurrent.atomic.AtomicBoolean();
@@ -88,6 +89,9 @@ public final class BirdseyeView extends FrameLayout {
         updateSteeringFrame(gear,com.drivehub.kamera.steering.VehicleMotionSnapshot.EMPTY,nowMs);
     }
     void updateSteeringFrame(GearSnapshot gear,com.drivehub.kamera.steering.VehicleMotionSnapshot motion,long nowMs) {
+        com.drivehub.kamera.tow.TrailerEstimate.Frame trailer=com.drivehub.kamera.tow.TrailerRuntime.snapshot();
+        boolean nextTrailerWide=trailer.active&&trailer.fresh(nowMs);
+        if(trailerWide!=nextTrailerWide){trailerWide=nextTrailerWide;applyMode();}
         SteeringGuidance.Frame frame=steeringGuidance.update(steeringSnapshot,gear,resumed&&!blocked&&!renderFailed,nowMs);
         renderer.steering.setSolution(frame.wheels,frame.guidanceAvailable,frame.direction);
         updateGuideVisibility(motion,nowMs);
@@ -104,8 +108,8 @@ public final class BirdseyeView extends FrameLayout {
         boolean wide=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false);
         renderer.setWide(wide);
         if(wideToggle!=null){
-            wideToggle.setVisibility(mode?GONE:VISIBLE);wideToggle.setSelected(wide);
-            wideToggle.setText(wide?R.string.surround_label_normal:R.string.surround_label_wide);
+            wideToggle.setVisibility(mode?GONE:VISIBLE);wideToggle.setSelected(wide||trailerWide);wideToggle.setEnabled(!trailerWide);
+            wideToggle.setText(!trailerWide&&wide?R.string.surround_label_normal:R.string.surround_label_wide);
             wideToggle.setContentDescription(getContext().getString(wide?R.string.surround_mode_normal:R.string.surround_mode_wide));
         }
         if (modeToggle != null) {

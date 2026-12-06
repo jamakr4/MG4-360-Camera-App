@@ -3,4 +3,11 @@
     <item name="tag_ota_update_info" type="id" />
     <item name="tag_system_bars_guard" type="id" />
     <item name="surroundModeToggle" type="id" />
+    <item name="debugTrailerEnabled" type="id" />
+    <item name="debugTrailerReset" type="id" />
+    <item name="debugTrailerStep" type="id" />
+    <item name="debugTrailerGap" type="id" />
+    <item name="debugTrailerStatus" type="id" />
+    <item name="debugTrailerRear" type="id" />
+    <item name="debugTrailerRearOverlay" type="id" />
 </resources>

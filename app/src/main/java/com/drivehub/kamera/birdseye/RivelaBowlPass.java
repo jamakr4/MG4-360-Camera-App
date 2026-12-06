@@ -20,6 +20,7 @@ final class RivelaBowlPass {
     private float rearDisplayStart,rearDisplaySpan;
     private PdcGroundPass pdc;
     private WheelGuidePass guides;
+    private TrailerGuidePass trailerPass;
     static String groundVertex() {
         return BowlShaders.VERTEX.replace("varying vec2 t0;","varying vec2 vGround; varying vec2 t0;")
                 .replace("void main() {","void main() { vGround=aPos.xy;");
@@ -71,7 +72,7 @@ final class RivelaBowlPass {
             GlPrograms.check();
         }catch(RuntimeException|OutOfMemoryError e){close();throw e;}
     }
-    void draw(int width,int height,RivelaScene scene,VehicleModel model,BirdseyeCarColor color,int[] textures,int displayMask,int freshMask,OrbitCamera orbit,WheelSteering.Angles steering,PdcGeometry geometry,long nowMs,GuidelineFrame guideFrame,boolean rearArtifactFix) {
+    void draw(int width,int height,RivelaScene scene,VehicleModel model,BirdseyeCarColor color,int[] textures,int displayMask,int freshMask,OrbitCamera orbit,WheelSteering.Angles steering,PdcGeometry geometry,long nowMs,GuidelineFrame guideFrame,boolean rearArtifactFix,com.drivehub.kamera.tow.TrailerEstimate.Frame trailer) {
         if(scene!=uploadedScene) {
             Bowl mesh=scene.bowl();
             FloatBuffer v=ByteBuffer.allocateDirect(mesh.vertices.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();v.put(mesh.vertices).flip();
@@ -102,11 +103,22 @@ final class RivelaBowlPass {
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,paint.atlas,0);uploadedPaint=paint;
         }
         float[] pose=orbit.values();double yaw=Math.toRadians(pose[0]),pitch=Math.toRadians(pose[1]);
-        float cx=(float)scene.car.centerX,cy=(float)scene.car.centerY,distance=pose[2];
-        Matrix.perspectiveM(projection,0,45,Math.max(1,width)/(float)Math.max(1,height),150,60000);
-        float eyeX=cx+(float)(Math.sin(yaw)*Math.cos(pitch))*distance,
-                eyeY=cy+(float)(Math.cos(yaw)*Math.cos(pitch))*distance,eyeZ=-(float)Math.sin(pitch)*distance;
-        Matrix.setLookAtM(view,0,eyeX,eyeY,eyeZ,cx,cy,-400,0,0,-1);
+        float cx=(float)scene.car.centerX,cy=(float)scene.car.centerY,distance=pose[2],targetX=cx,targetY=cy;
+        float aspect=Math.max(1,width)/(float)Math.max(1,height);
+        if(trailer!=null&&trailer.active&&trailer.valid) {
+            // Include the axle path in the initial orbit framing; keep the car's physical origin intact.
+            double minX=cx-scene.car.width/2,maxX=cx+scene.car.width/2,minY=scene.car.front(),maxY=scene.car.rear();
+            for(com.drivehub.kamera.rivela.PdcBars.Bar bar:com.drivehub.kamera.tow.TrailerPath.bars(trailer,scene.car))
+                for(int i=0;i<bar.xy.length;i+=2){minX=Math.min(minX,bar.xy[i]);maxX=Math.max(maxX,bar.xy[i]);minY=Math.min(minY,bar.xy[i+1]);maxY=Math.max(maxY,bar.xy[i+1]);}
+            targetX=(float)((minX+maxX)/2);targetY=(float)((minY+maxY)/2);
+            double radius=Math.sqrt(Math.pow(maxX-minX,2)+Math.pow(maxY-minY,2)+1504*1504)/2+500;
+            double halfFov=Math.atan(Math.tan(Math.toRadians(22.5))*Math.min(1,aspect));
+            distance*=Math.max(11000,radius/Math.sin(halfFov))/11000;
+        }
+        Matrix.perspectiveM(projection,0,45,aspect,150,Math.max(60000,distance*3));
+        float eyeX=targetX+(float)(Math.sin(yaw)*Math.cos(pitch))*distance,
+                eyeY=targetY+(float)(Math.cos(yaw)*Math.cos(pitch))*distance,eyeZ=-(float)Math.sin(pitch)*distance;
+        Matrix.setLookAtM(view,0,eyeX,eyeY,eyeZ,targetX,targetY,-400,0,0,-1);
         Matrix.multiplyMM(mvp,0,projection,0,view,0);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glDepthFunc(GLES20.GL_LEQUAL);GLES20.glDepthMask(true);GLES20.glDisable(GLES20.GL_CULL_FACE);GLES20.glDisable(GLES20.GL_BLEND);
         // The contributed grid winds toward the bowl exterior (floor normal +Z/down).
@@ -136,6 +148,10 @@ final class RivelaBowlPass {
         if(guideFrame.visible()) {
             if(guides==null)guides=new WheelGuidePass();
             guides.draw(mvp,scene,guideFrame,false);
+        }
+        if(trailer!=null&&trailer.active&&trailer.valid) {
+            if(trailerPass==null)trailerPass=new TrailerGuidePass();
+            trailerPass.draw(mvp,scene,trailer,false);
         }
         disableAttributes();GLES20.glUseProgram(modelProgram);
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(modelProgram,"uMvp"),1,false,mvp,0);
@@ -172,6 +188,6 @@ final class RivelaBowlPass {
     void close() {
         if(bowlProgram!=0)GLES20.glDeleteProgram(bowlProgram);if(modelProgram!=0)GLES20.glDeleteProgram(modelProgram);
         GLES20.glDeleteBuffers(buffers.length,buffers,0);if(atlas!=0)GLES20.glDeleteTextures(1,new int[]{atlas},0);
-        if(pdc!=null)pdc.close();if(guides!=null)guides.close();
+        if(pdc!=null)pdc.close();if(guides!=null)guides.close();if(trailerPass!=null)trailerPass.close();
     }
 }

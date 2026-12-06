@@ -11,6 +11,7 @@ import com.drivehub.kamera.tow.TowModeReader;
 final class TowModeSettings {
     private TowModeSettings() {}
     static void bind(Dialog dialog, SharedPreferences prefs) {
+        TrailerGeometryControl.bind(dialog.findViewById(R.id.sectionParking),prefs);
         SegmentedControl group=dialog.findViewById(R.id.segParkingTowMode);
         TextView status=dialog.findViewById(R.id.tvParkingTowModeStatus);
         int[] ids={R.id.segParkingTowOn,R.id.segParkingTowOff,R.id.segParkingTowAuto};
