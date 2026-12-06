@@ -169,11 +169,10 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     private com.drivehub.kamera.parking.PdcOverlayView pdcOverlay;
     private com.drivehub.kamera.tow.TrailerOverlayView trailerOverlay;
     private final android.os.Handler towUiHandler=new android.os.Handler(android.os.Looper.getMainLooper());
-    private boolean towPermissionAsked;
     private final Runnable towUiTick=new Runnable(){public void run(){
         if(!previewResumed)return;
         onTowModeState(com.drivehub.kamera.tow.TowModeReader.latestState());
-        requestTowSpeedPermission();towUiHandler.postDelayed(this,250);
+        towUiHandler.postDelayed(this,250);
     }};
     private com.drivehub.kamera.tow.TowModeGeometry towCrop;
     private com.drivehub.kamera.tow.TowMode.State oemTowMode=com.drivehub.kamera.tow.TowMode.State.UNKNOWN;
@@ -694,15 +693,6 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         PreviewRequest request = new PreviewRequest(currentVideoIndex, surface, handoffGeneration);
         previewRequest = request;
         PREVIEW_IO.execute(() -> openPreview(request));
-    }
-
-    private void requestTowSpeedPermission() {
-        if(towPermissionAsked||!com.drivehub.kamera.tow.TowMode.active(UiPrefs.getParkingTowMode(UiPrefs.getPrefs(this)),oemTowMode))return;
-        String permission=com.drivehub.kamera.tow.TrailerRuntime.SPEED_PERMISSION;
-        if(checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED)return;
-        // Stock emulators do not define android.car permissions.
-        try{getPackageManager().getPermissionInfo(permission,0);}catch(android.content.pm.PackageManager.NameNotFoundException missing){return;}
-        towPermissionAsked=true;requestPermissions(new String[]{permission},161);
     }
 
     private void onTowModeState(com.drivehub.kamera.tow.TowMode.State state) {
