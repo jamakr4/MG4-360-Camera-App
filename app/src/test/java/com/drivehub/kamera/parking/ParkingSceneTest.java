@@ -1,6 +1,7 @@
 package com.drivehub.kamera.parking;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.drivehub.kamera.steering.VehicleGeometry;
@@ -55,5 +56,17 @@ public class ParkingSceneTest {
         scene.sense(point(0, 2600));
         scene.sense(point(10, 2610));
         assertEquals(1, scene.remembered().size());
+    }
+
+    @Test public void theContactSaysWhetherTheNoseOrTheRearMeetsTheObstacle() {
+        double[] rearHit = ParkingScene.contact(0, point(0, REAR + 800), 3000);
+        assertEquals(0, rearHit[3], 0);
+        // A post beside the front corner on the outside of the swing: reversing with the wheel
+        // turned right swings the nose left into it.
+        double frontY = -GuidePlanner.CAR.lengthMm / 2 + 200;
+        double[] noseHit = ParkingScene.contact(1 / 5000.0, point(-HALF_W - 50, frontY), 3000);
+        assertEquals(1, noseHit[3], 0);
+        assertEquals(-HALF_W - 50, noseHit[1], 0);
+        assertNull(ParkingScene.contact(0, point(-HALF_W - 50, frontY), 3000));
     }
 }

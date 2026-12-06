@@ -724,6 +724,10 @@ public final class GuidedParkingView extends FrameLayout {
      */
     private void drawReverseAids(Canvas canvas, float[] s, boolean memory) {
         List<double[]> obstacles = scene.remembered();
+        // With the guide on, what the cameras found standing counts too.
+        Result found = result;
+        if (active && found != null)
+            obstacles.addAll(found.raised);
         if (memory) {
             fill.setColor(0xFFB0B8C2);
             for (double[] p : obstacles)
@@ -738,8 +742,9 @@ public final class GuidedParkingView extends FrameLayout {
         int n = 24;
         double[] l = ReverseCompanionOverlay.CompanionView.reverseSweep(k, -half, rear, axle, travel, n);
         double[] rt = ReverseCompanionOverlay.CompanionView.reverseSweep(k, half, rear, axle, travel, n);
-        double contact = ParkingScene.contactMm(k, obstacles, travel);
-        boolean hit = !Double.isNaN(contact);
+        double[] touch = ParkingScene.contact(k, obstacles, travel);
+        boolean hit = touch != null, nose = hit && touch[3] == 1;
+        double contact = hit ? touch[0] : Double.NaN;
         int colour = hit ? 0xFFFF3B30 : 0xFF34C759;
         Path corridor = new Path();
         corridor.moveTo(px(l[0], s), py(l[1], s));
@@ -763,14 +768,25 @@ public final class GuidedParkingView extends FrameLayout {
             canvas.drawLine(px(l[2 * i], s), py(l[2 * i + 1], s), px(rt[2 * i], s), py(rt[2 * i + 1], s), line);
         }
         if (k != 0) {
-            // The nose swings to the side opposite the turn: its outer front corner's trace.
-            double[] nose = ReverseCompanionOverlay.CompanionView.reverseSweep(k, k > 0 ? -half : half, BODY.front(), axle, travel, n);
-            line.setColor(0xFFFF9F0A);
-            line.setStrokeWidth(2.5f * d);
+            // The nose swings to the side opposite the turn: its outer front corner's trace, red
+            // when that is what meets the obstacle first.
+            double[] swing = ReverseCompanionOverlay.CompanionView.reverseSweep(k, k > 0 ? -half : half, BODY.front(), axle, travel, n);
+            line.setColor(nose ? 0xFFFF3B30 : 0xFFFF9F0A);
+            line.setStrokeWidth((nose ? 4 : 2.5f) * d);
             for (int i = 1; i <= n; i++)
-                canvas.drawLine(px(nose[2 * i - 2], s), py(nose[2 * i - 1], s), px(nose[2 * i], s), py(nose[2 * i + 1], s), line);
+                canvas.drawLine(px(swing[2 * i - 2], s), py(swing[2 * i - 1], s), px(swing[2 * i], s), py(swing[2 * i + 1], s), line);
         }
-        if (hit) {
+        if (nose) {
+            // The obstacle the front meets, ringed, and the distance the car can still reverse.
+            line.setColor(0xFFFF3B30);
+            line.setStrokeWidth(3 * d);
+            canvas.drawCircle(px(touch[1], s), py(touch[2], s), 9 * d, line);
+            text.setTextSize(18 * d);
+            text.setColor(0xFFFF3B30);
+            canvas.drawText(getContext().getString(R.string.guide_nose_contact,
+                    String.format(Locale.getDefault(), "%.1f", contact / 1000)), px(touch[1], s), py(touch[2], s) - 14 * d, text);
+            text.setColor(Color.WHITE);
+        } else if (hit) {
             double[] a = ReverseCompanionOverlay.CompanionView.reverseSweep(k, -half, rear, axle, contact, 1);
             double[] b = ReverseCompanionOverlay.CompanionView.reverseSweep(k, half, rear, axle, contact, 1);
             line.setColor(0xFFFF3B30);

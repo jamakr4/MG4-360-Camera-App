@@ -426,6 +426,7 @@
     <string name="guide_u_turn">U-turn</string>
     <string name="guide_rotate_left">Turn target left</string>
     <string name="guide_rotate_right">Turn target right</string>
+    <string name="guide_nose_contact">Front: %1$s m</string>
     <string name="guide_place_hint">Tap where the rear goes,</string>
     <string name="guide_place_hint_draw">or draw the space front to back</string>
     <string name="guide_left">Full lock left</string>
