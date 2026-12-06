@@ -29,7 +29,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -103,7 +103,7 @@
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="12dp" android:gravity="center_vertical"
-            android:minHeight="48dp" android:orientation="horizontal">
+            android:minHeight="72dp" android:orientation="horizontal">
             <TextView style="@style/DrivehubSettingsCardRowLabel"
                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:labelFor="@id/switchParkingBirdseyeBlackBox" android:text="@string/birdseye_black_box_title" />
@@ -129,7 +129,7 @@
             android:paddingStart="0dp" android:text="@string/guidelines_title" />
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center_vertical" android:minHeight="48dp" android:orientation="horizontal">
+            android:gravity="center_vertical" android:minHeight="72dp" android:orientation="horizontal">
             <TextView style="@style/DrivehubSettingsCardRowLabel"
                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:labelFor="@id/switchGuidelineSpeedLimit" android:text="@string/guidelines_speed_threshold" />
@@ -170,7 +170,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal"
             android:screenReaderFocusable="true">
 
@@ -205,7 +205,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -235,7 +235,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -269,7 +269,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -299,7 +299,7 @@
         android:orientation="vertical" android:paddingStart="18dp" android:paddingEnd="18dp"
         android:paddingTop="8dp" android:paddingBottom="8dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+            android:minHeight="72dp" android:gravity="center_vertical" android:orientation="horizontal">
             <TextView style="@style/DrivehubSettingsCardRowLabel" android:layout_width="0dp"
                 android:layout_height="wrap_content" android:layout_weight="1"
                 android:text="@string/settings_parking_side_correction" />
@@ -339,7 +339,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -377,7 +377,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -406,7 +406,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -432,7 +432,7 @@
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="12dp" android:gravity="center_vertical"
-            android:minHeight="48dp" android:orientation="horizontal">
+            android:minHeight="72dp" android:orientation="horizontal">
             <TextView style="@style/DrivehubSettingsCardRowLabel"
                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:labelFor="@id/switchParkingReverseForeground" android:text="@string/parking_reverse_foreground" />

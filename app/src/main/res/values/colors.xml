@@ -2,14 +2,14 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="settings_surface">#1A1A1A</color>
-    <color name="settings_card_surface">#222222</color>
+    <color name="settings_surface">#0D0D0D</color>
+    <color name="settings_card_surface">#1E1E1E</color>
     <color name="settings_accent">#E7E7E7</color>
-    <color name="settings_tab_inactive">#777777</color>
+    <color name="settings_tab_inactive">#B8B8B8</color>
     <color name="settings_text_primary">#FFFFFFFF</color>
-    <color name="settings_text_secondary">#C0C0C0</color>
-    <color name="settings_text_highlight">#B3E7E7E7</color>
-    <color name="settings_text_muted">#A0A0A0</color>
+    <color name="settings_text_secondary">#D9D9D9</color>
+    <color name="settings_text_highlight">#F0F0F0</color>
+    <color name="settings_text_muted">#B8B8B8</color>
     <color name="settings_beta">#FF5A5A</color>
     <color name="settings_update_ok_bg">#1F5E9F3A</color>
     <color name="settings_update_ok_text">#BDE99C</color>
@@ -19,11 +19,11 @@
     <color name="settings_update_error_text">#D1D1D1</color>
     <color name="settings_status_ok_icon">#6FCF5B</color>
     <color name="settings_status_error_icon">#FF6B5A</color>
-    <color name="settings_divider">#2D2D2D</color>
-    <color name="settings_button_surface">#26E7E7E7</color>
-    <color name="settings_button_surface_pressed">#3DE7E7E7</color>
-    <color name="settings_button_stroke">#52E7E7E7</color>
-    <color name="settings_control_border">#33FFFFFF</color>
+    <color name="settings_divider">#3D3D3D</color>
+    <color name="settings_button_surface">#3DE7E7E7</color>
+    <color name="settings_button_surface_pressed">#5CE7E7E7</color>
+    <color name="settings_button_stroke">#8CE7E7E7</color>
+    <color name="settings_control_border">#66FFFFFF</color>
     <color name="settings_slider_track_bg">#383838</color>
     <color name="settings_slider_thumb_stroke">#909090</color>
     <color name="settings_toggle_thumb_fill">#D5D5D5</color>

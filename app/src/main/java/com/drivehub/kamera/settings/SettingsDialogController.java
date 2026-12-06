@@ -30,7 +30,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageButton;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -158,8 +157,25 @@ public final class SettingsDialogController {
         RecordingService.PersistedStatus s = RecordingService.readPersistedStatus(prefs);
         onRecordingStatusChanged(s.status, s.activeCameras, s.totalCameras, s.lastError);
 
+        makeSwitchRowsTappable(dialog.getWindow().getDecorView());
         AppSystemBars.showDialog(dialog);
         applyDialogWindowSize(dialog);
+    }
+
+    /** #164: the whole row toggles its switch, not only the switch itself. */
+    static void makeSwitchRowsTappable(View view) {
+        if (view instanceof Switch) {
+            Switch toggle = (Switch) view;
+            if (toggle.getParent() instanceof android.widget.LinearLayout) {
+                android.widget.LinearLayout row = (android.widget.LinearLayout) toggle.getParent();
+                if (row.getOrientation() == android.widget.LinearLayout.HORIZONTAL && !row.hasOnClickListeners())
+                    row.setOnClickListener(v -> { if (toggle.isEnabled()) toggle.toggle(); });
+            }
+        } else if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                makeSwitchRowsTappable(group.getChildAt(i));
+        }
     }
 
     private void wireAmbientBrightness(SharedPreferences prefs) {
@@ -190,12 +206,8 @@ public final class SettingsDialogController {
     private void applyDialogWindowSize(Dialog d) {
         Window w = d.getWindow();
         if (w == null) return;
-        float density = activity.getResources().getDisplayMetrics().density;
-        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
-        int horizontalMargin = (int) (48 * density);
-        int preferredWidth = (int) (880 * density);
-        int dialogWidth = Math.min(preferredWidth, screenWidth - horizontalMargin);
-        w.setLayout(dialogWidth, (int) (560 * density));
+        // Full app area: at arm's length nothing should be shrunk to fit a card (#164).
+        w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
     }
 
     // ---------------------------------------------------------------- bind + wire
@@ -660,7 +672,6 @@ public final class SettingsDialogController {
                         views.swDevPerformanceOverlay,
                         views.swAllowBetaUpdates
                 },
-                views.dialogClose,
                 new SeekBar[]{
                         views.seekDashcamStatusIconX,
                         views.seekDashcamStatusIconY,
@@ -991,7 +1002,7 @@ public final class SettingsDialogController {
         Button btnDevResetDefaults;
         SeekBar seekCorner;
         EditText etCorner;
-        ImageButton dialogClose;
+        Button dialogClose;
         TextView tabUpdate;
         TextView tabSettings;
         TextView tabParking;

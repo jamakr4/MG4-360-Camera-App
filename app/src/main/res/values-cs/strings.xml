@@ -172,6 +172,7 @@
     <string name="settings_section_changelog">Seznam změn</string>
     <string name="settings_allow_beta_updates">Povolit beta verze</string>
     <string name="settings_dialog_close">Zavřít</string>
+    <string name="settings_back_to_camera">Zpět na kameru</string>
     <string name="settings_dev_unlocked">Vývojářské nástroje odemčeny</string>
     <string name="settings_dev_storage_override">Vlastní cesta úložiště</string>
     <string name="settings_dev_status_runtime">Provozní stav</string>
