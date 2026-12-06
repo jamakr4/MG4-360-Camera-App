@@ -85,6 +85,13 @@ public final class GuidedParkingView extends FrameLayout {
     private Handler work;
     private RaisedObstacleFinder raised;
     private GroundGrid raisedGrid;
+    /** Camera odometry (worker): the car's motion between ground grids, so the target stays put. */
+    private VisualOdometry vo;
+    /** The pose of the last grid, corrected by the cameras when they could tell (worker). */
+    private double[] voPose;
+    private long voMs, voHits, voMisses;
+    /** The scene pose when the driver placed the target: moving off it locks the target. */
+    private volatile double[] targetSetPose;
     private List<double[]> raisedStart = new ArrayList<>();
     private double[][] kerbStart;
     private long nextVisionMs, nextLogMs, requestedMs;
@@ -362,8 +369,17 @@ public final class GuidedParkingView extends FrameLayout {
     private void setTarget(double[] planPose) {
         lastSnapped = null;
         target = startPoints(planPose);
+        targetSetPose = scene.pose();
         locked = false;
     }
+
+    /** Moved off where the target was placed: the speed reads 0 when creeping, the cameras do not. */
+    private boolean movedSinceTarget() {
+        double[] a = targetSetPose, b = scene.pose();
+        return a != null && (Math.hypot(b[0] - a[0], b[1] - a[1]) > LOCK_MOVE_MM || Math.abs(b[2] - a[2]) > Math.toRadians(2));
+    }
+
+    static final double LOCK_MOVE_MM = 100;
 
     private double[][] startPoints(double[] planPose) {
         double[] a = GuidePlanner.toCar(planPose[0], planPose[1]);
@@ -412,6 +428,10 @@ public final class GuidedParkingView extends FrameLayout {
             nextLogMs = now + LOG_MS;
             kerbStart = null;
             raisedStart = new ArrayList<>();
+            voPose = null;
+            voHits = voMisses = 0;
+            if (vo != null)
+                vo.reset();
             buildGrid();
         });
         work.post(this::cycle);
@@ -457,7 +477,7 @@ public final class GuidedParkingView extends FrameLayout {
         double[] driver = targetPose();
         // Moving with a target: it locks on the ground where the magnet put it.
         double[][] snapped = lastSnapped;
-        if (!locked && driver != null && speed >= 1 && snapped != null) {
+        if (!locked && driver != null && (speed >= 1 || movedSinceTarget()) && snapped != null) {
             target = snapped;
             locked = true;
             driver = targetPose();
@@ -523,10 +543,11 @@ public final class GuidedParkingView extends FrameLayout {
         if (now >= nextLogMs) {
             DevRuntimeLog.add("Guide", String.format(Locale.US,
                     "cpu %.1f%% of a core (worker %.1f ms/cycle), vision every %d ms, stereo %s, cycles %d/%d, "
-                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f",
+                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d",
                     budget.share() * 100, cycleNs / 1e6 / Math.max(1, cycles), budget.periodMs(),
                     budget.stereoAllowed() ? "on" : "off", visionCycles, cycles, planMs, kerbStart != null ? "yes" : "no",
-                    raisedNow.size(), r.memory.size(), GuideBudget.loadAverage(), pose[0], pose[1]));
+                    raisedNow.size(), r.memory.size(), GuideBudget.loadAverage(), pose[0], pose[1], voHits,
+                    voHits + voMisses));
             nextLogMs = now + LOG_MS;
             cycleNs = 0;
             cycles = 0;
@@ -546,11 +567,14 @@ public final class GuidedParkingView extends FrameLayout {
         if (raisedGrid != g) {
             raisedGrid = g;
             raised = new RaisedObstacleFinder(g);
+            vo = new VisualOdometry(g);
+            voPose = null;
         }
         Capture c = ready;
         if (c != null) {
             ready = null;
             long cpu0 = Debug.threadCpuTimeNanos();
+            c = track(c, now);
             if (driver != null && !locked)
                 findKerb(g, c, driver);
             if (budget.stereoAllowed()) {
@@ -569,6 +593,29 @@ public final class GuidedParkingView extends FrameLayout {
             wantFrame = true;
             nextVisionMs = now + budget.periodMs();
         }
+    }
+
+    /**
+     * Camera odometry on a new grid: when the images tell how far the car moved since the last
+     * grid, the scene is corrected to it and the grid carries the corrected pose; otherwise the
+     * odometry's pose stands.
+     */
+    private Capture track(Capture c, long now) {
+        double[] last = voPose;
+        double[] prior = last == null ? new double[] { 0, 0, 0 } : VisualOdometry.between(last, c.pose);
+        double[] m = vo.measure(c.luma, prior, last == null ? 0 : now - voMs);
+        voMs = now;
+        if (m == null || last == null) {
+            if (last != null)
+                voMisses++;
+            voPose = c.pose;
+            return c;
+        }
+        double[] measured = VisualOdometry.compose(last, m);
+        scene.correct(c.pose, measured);
+        voPose = measured;
+        voHits++;
+        return new Capture(c.luma, measured, c.sampleNs);
     }
 
     /** Looks for the kerb or line next to the target, along the edge the manoeuvre expects. */
