@@ -119,8 +119,11 @@ public final class GuidedParkingView extends FrameLayout {
     private static final class Result {
         double[][] corners;
         boolean fits, onKerb, clear, arrived, hasTarget;
-        List<double[]> axle = new ArrayList<>(), dirs = new ArrayList<>(), left = new ArrayList<>(),
-                right = new ArrayList<>();
+        List<double[]> axle = new ArrayList<>(), dirs = new ArrayList<>();
+        /** Each wheel's path, as REAR_LEFT, REAR_RIGHT, FRONT_LEFT, FRONT_RIGHT in {@link #WHEELS}. */
+        List<List<double[]>> wheels = new ArrayList<>();
+        /** The four tyres where the car ends, each a quadrilateral, same order. */
+        double[][][] parked;
         GuidePlanner.Instruction instruction;
         int moves;
         double[][] kerb;
@@ -531,13 +534,21 @@ public final class GuidedParkingView extends FrameLayout {
             r.arrived = plan.arrived;
             r.instruction = plan.instruction();
             r.moves = plan.path == null ? 0 : plan.path.cusps() + 1;
-            double half = GuidePlanner.CAR.widthMm / 2;
+            for (int w = 0; w < WHEELS.length; w++)
+                r.wheels.add(new ArrayList<>());
             for (double[] p : plan.poses) {
                 r.axle.add(GuidePlanner.toCar(p[0], p[1]));
                 r.dirs.add(new double[] { p[3] });
-                double s = Math.sin(p[2]), c = Math.cos(p[2]);
-                r.left.add(GuidePlanner.toCar(p[0] - half * s, p[1] + half * c));
-                r.right.add(GuidePlanner.toCar(p[0] + half * s, p[1] - half * c));
+                for (int w = 0; w < WHEELS.length; w++)
+                    r.wheels.get(w).add(wheelPoint(p, WHEELS[w][0], WHEELS[w][1]));
+            }
+            r.parked = new double[WHEELS.length][][];
+            for (int w = 0; w < WHEELS.length; w++) {
+                double a = WHEELS[w][0], b = WHEELS[w][1];
+                r.parked[w] = new double[][] { wheelPoint(goal, a - TYRE_HALF_LENGTH_MM, b - TYRE_HALF_WIDTH_MM),
+                        wheelPoint(goal, a + TYRE_HALF_LENGTH_MM, b - TYRE_HALF_WIDTH_MM),
+                        wheelPoint(goal, a + TYRE_HALF_LENGTH_MM, b + TYRE_HALF_WIDTH_MM),
+                        wheelPoint(goal, a - TYRE_HALF_LENGTH_MM, b + TYRE_HALF_WIDTH_MM) };
             }
         }
         result = r;
@@ -797,12 +808,13 @@ public final class GuidedParkingView extends FrameLayout {
         drawHeld(canvas, r, s);
         if (r.axle.size() < 2)
             return;
-        // The snake: the body's two edges and the rear axle, solid in R, dashed in D.
+        // The snake: each tyre's path, solid in R, dashed in D; rear tyres bold, front ones thin.
         int snake = r.clear ? 0xFF00E676 : 0xFFFF5252;
-        for (List<double[]> trace : new List[] { r.left, r.right, r.axle }) {
-            boolean axle = trace == r.axle;
-            line.setColor(axle ? snake : snake & 0xB0FFFFFF);
-            line.setStrokeWidth((axle ? 5 : 2.5f) * d);
+        for (int w = 0; w < r.wheels.size(); w++) {
+            boolean rearWheel = w < 2;
+            List<double[]> trace = r.wheels.get(w);
+            line.setColor(rearWheel ? snake : snake & 0xB0FFFFFF);
+            line.setStrokeWidth((rearWheel ? 4.5f : 2.5f) * d);
             for (int i = 1; i < trace.size(); i++) {
                 line.setPathEffect(r.dirs.get(i)[0] > 0 ? dashes : null);
                 double[] a = trace.get(i - 1), b = trace.get(i);
@@ -810,6 +822,38 @@ public final class GuidedParkingView extends FrameLayout {
             }
         }
         line.setPathEffect(null);
+        // Where each tyre ends: what the snake is aiming at, inside the box.
+        if (r.parked != null) {
+            fill.setColor(0xF0FFFFFF);
+            for (double[][] tyre : r.parked) {
+                Path t = new Path();
+                for (int i = 0; i < tyre.length; i++) {
+                    if (i == 0)
+                        t.moveTo(px(tyre[i][0], s), py(tyre[i][1], s));
+                    else
+                        t.lineTo(px(tyre[i][0], s), py(tyre[i][1], s));
+                }
+                t.close();
+                canvas.drawPath(t, fill);
+            }
+        }
+    }
+
+    /**
+     * Wheel centres in the plan frame of a rear-axle pose: {forward of the rear axle, left}. The
+     * snake follows the tyres, so its rear traces end on the rear wheels near the rear edge the
+     * driver placed and its front traces on the front wheels near the far end of the box.
+     */
+    static final double[][] WHEELS = {
+            { 0, GuidePlanner.CAR.rearTrackMm / 2 }, { 0, -GuidePlanner.CAR.rearTrackMm / 2 },
+            { GuidePlanner.CAR.wheelbaseMm, GuidePlanner.CAR.frontTrackMm / 2 },
+            { GuidePlanner.CAR.wheelbaseMm, -GuidePlanner.CAR.frontTrackMm / 2 } };
+    static final double TYRE_HALF_LENGTH_MM = 340, TYRE_HALF_WIDTH_MM = 115;
+
+    /** A point {forward, left} of a plan-frame rear-axle pose {x, y, heading}, in the car frame. */
+    static double[] wheelPoint(double[] pose, double forward, double left) {
+        double c = Math.cos(pose[2]), s = Math.sin(pose[2]);
+        return GuidePlanner.toCar(pose[0] + forward * c - left * s, pose[1] + forward * s + left * c);
     }
 
     /** The magnet at work: each held edge in solid yellow, its gap written just inside the box. */
