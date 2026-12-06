@@ -83,12 +83,12 @@
         <Button
             android:id="@+id/btnClose"
             android:layout_width="match_parent"
-            android:layout_height="72dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="12dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
             android:background="@drawable/bg_settings_back"
             android:drawableStart="@drawable/ic_arrow_back_material"
-            android:drawablePadding="14dp"
+            android:drawablePadding="10dp"
             android:drawableTint="@color/settings_surface"
             android:focusable="false"
             android:gravity="center_vertical"
@@ -98,7 +98,7 @@
             android:text="@string/settings_back_to_camera"
             android:textAllCaps="false"
             android:textColor="@color/settings_surface"
-            android:textSize="24sp" />
+            android:textSize="20sp" />
 
         <TextView
             android:id="@+id/tvDialogUpdateTag"
