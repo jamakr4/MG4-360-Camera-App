@@ -415,4 +415,23 @@
     <string name="settings_dev_manoeuvre_replay">Manöver-Wiedergabe</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Manöver wiedergeben</string>
     <string name="settings_dev_manoeuvre_replay_hint">Spielt Download/evsuite-replay.csv, sonst die neueste Aufzeichnung, sonst ein mitgeliefertes Beispiel in Schleife anstelle der PDC-Quellen ab. Nur in P bei stehendem Auto: nie in R, N, D oder während der Fahrt. Erscheint im Rückfahr-Begleiter.</string>
+    <string name="guide_toggle_description">Einparkhilfe</string>
+    <string name="guide_parallel">Längs</string>
+    <string name="guide_perpendicular">Quer</string>
+    <string name="guide_angled">Schräg</string>
+    <string name="guide_u_turn">Wenden</string>
+    <string name="guide_rotate_left">Ziel nach links drehen</string>
+    <string name="guide_rotate_right">Ziel nach rechts drehen</string>
+    <string name="guide_place_hint">Tippen Sie, wohin das Heck soll,</string>
+    <string name="guide_place_hint_draw">oder zeichnen Sie die Lücke von vorn nach hinten</string>
+    <string name="guide_left">Voll links einschlagen</string>
+    <string name="guide_right">Voll rechts einschlagen</string>
+    <string name="guide_straight">Räder gerade</string>
+    <string name="guide_arrived">Räder gerade: Ziel erreicht</string>
+    <string name="guide_blocked">Kein freier Weg: Ziel verschieben</string>
+    <string name="guide_too_small">Lücke zu klein</string>
+    <string name="guide_wheel_ok">Lenkung OK</string>
+    <string name="guide_wheel_more_left">mehr links</string>
+    <string name="guide_wheel_more_right">mehr rechts</string>
+    <string name="guide_moves">%1$d Züge</string>
 </resources>
