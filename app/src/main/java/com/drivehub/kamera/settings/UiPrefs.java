@@ -503,6 +503,17 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
     }
 
+    /**
+     * Dev: the guided-parking target on the 2D view. Off by default: the target is held on the
+     * ground by odometry, and below 1 km/h the car reports no motion (SWI68 publishes no wheel
+     * speeds), so it rides along with the car instead of staying on the ground.
+     */
+    public static final String KEY_DEV_GUIDED_PARKING = "devGuidedParking";
+
+    public static boolean isDevGuidedParkingEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_GUIDED_PARKING, false);
+    }
+
     /** Dev: the companion's top view on the driver's cluster screen instead of the centre screen. */
     public static final String KEY_DEV_REVERSE_COMPANION_CLUSTER = "devReverseCompanionCluster";
 

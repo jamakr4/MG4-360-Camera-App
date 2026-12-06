@@ -413,6 +413,7 @@
     <string name="settings_dev_reverse_companion_enabled">Zobrazit dráhu couvání nad zadním pohledem OEM</string>
     <string name="settings_dev_reverse_companion_hint">V R s povolenou kamerou OEM zobrazí vlevo nahoře nad původním zadním pohledem pohled shora: dráhu, kterou auto při couvání projede podle natočení volantu, a oblouky PDC v jejich vzdálenosti. Dotyky procházejí na obrazovku OEM.</string>
     <string name="settings_dev_reverse_companion_cluster">Pohled shora na displeji řidiče (za volantem); tlačítka parkování zůstávají na středovém displeji</string>
+    <string name="settings_dev_guided_parking">Navádění k cíli ve 2D pohledu (experimentální: pod 1 km/h se cíl posouvá s autem)</string>
     <string name="settings_dev_manoeuvre_replay">Přehrávání manévru</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Přehrát manévr</string>
     <string name="settings_dev_manoeuvre_replay_hint">Ve smyčce přehrává Download/evsuite-replay.csv, jinak nejnovější záznam, jinak přiložený vzorek, místo zdrojů PDC. Jen v P se stojícím autem: nikdy v R, N, D ani za jízdy. Zobrazuje se v doprovodu při couvání.</string>

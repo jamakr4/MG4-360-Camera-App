@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Process;
 import android.os.SystemClock;
+import com.drivehub.kamera.settings.UiPrefs;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.widget.FrameLayout;
@@ -202,15 +203,36 @@ public final class GuidedParkingView extends FrameLayout {
 
     public void setSteering(SteeringSnapshot value) {
         wheel = value;
+        if (reverse())
+            postInvalidate();
     }
 
-    /** Main thread, from the PDC reader. */
+    /**
+     * Main thread, from the PDC reader. In R the scene also runs without the guide: it feeds the
+     * reversing aids (the remembered PDC arcs); the guide's worker moves it while the guide is on.
+     */
     public void setPdcSnapshot(PdcSnapshot s) {
-        if (!active)
+        boolean r = reverse();
+        if (!active) {
+            long now = SystemClock.elapsedRealtime();
+            if (r && !wasReverse)
+                scene.reset();
+            if (r)
+                scene.move(now, VehicleSpeedReader.readSpeedKmhOrNaN(), steeringDegrees(now), true);
+        }
+        wasReverse = r;
+        if (!active && !r)
             return;
         scene.sense(ParkingScene.pdcPoints(s.spatialLevels(), s.closestCm, false));
         scene.sense(ParkingScene.pdcPoints(s.frontSpatialLevels(), s.frontClosestCm, true));
+        if (r)
+            invalidate();
     }
+
+    private boolean wasReverse;
+    private final com.drivehub.kamera.steering.SteeringModel steeringModel = new com.drivehub.kamera.steering.SteeringModel();
+    private static final com.drivehub.kamera.rivela.CarFrame BODY = new com.drivehub.kamera.rivela.CarFrame(0, 0,
+            GuidePlanner.CAR.lengthMm, GuidePlanner.CAR.widthMm);
 
     /** The calibration the 2D view is drawn with; the ground lookup is built from it off the UI thread. */
     public void setCalibration(BirdseyeCalibration value) {
@@ -224,7 +246,9 @@ public final class GuidedParkingView extends FrameLayout {
     /** The 2D view is shown (not 3D): the guide can be used. */
     public void setAvailable(boolean available) {
         setVisibility(available ? VISIBLE : GONE);
-        if (!available)
+        boolean guide = available && UiPrefs.isDevGuidedParkingEnabled(UiPrefs.getPrefs(getContext()));
+        toggle.setVisibility(guide ? VISIBLE : GONE);
+        if (!guide)
             setActive(false);
     }
 
@@ -595,7 +619,12 @@ public final class GuidedParkingView extends FrameLayout {
 
     @Override protected void onDraw(Canvas canvas) {
         float[] s = span.get();
-        if (!active || s == null)
+        if (s == null)
+            return;
+        // In R, with or without the guide: where the wheels take the car, as the reverse companion.
+        if (reverse())
+            drawReverseAids(canvas, s, !active);
+        if (!active)
             return;
         Result r = result;
         if (r != null) {
@@ -622,6 +651,74 @@ public final class GuidedParkingView extends FrameLayout {
             canvas.drawCircle(px(moveCar[0], s), py(moveCar[1], s), 6 * d, line);
         }
         drawInstruction(canvas, r);
+    }
+
+    /**
+     * The corridor the rear corners sweep in reverse at the current wheel angle (green, red once it
+     * meets a remembered obstacle, with a stop bar and the distance left), a mark every metre, and
+     * the outer front corner's swing. memory: also draw the remembered PDC points (the guide draws
+     * its own when it is on).
+     */
+    private void drawReverseAids(Canvas canvas, float[] s, boolean memory) {
+        List<double[]> obstacles = scene.remembered();
+        if (memory) {
+            fill.setColor(0xFFB0B8C2);
+            for (double[] p : obstacles)
+                canvas.drawCircle(px(p[0], s), py(p[1], s), 3 * d, fill);
+        }
+        com.drivehub.kamera.steering.SteeringModel.Solution pose =
+                steeringModel.solve(steeringDegrees(SystemClock.elapsedRealtime()));
+        if (!pose.valid)
+            return;
+        double k = pose.curvaturePerMm, travel = ReverseCompanionOverlay.CompanionView.PATH_MM;
+        double rear = BODY.rear(), half = GuidePlanner.CAR.widthMm / 2, axle = GuidePlanner.CAR.rearAxleY(0);
+        int n = 24;
+        double[] l = ReverseCompanionOverlay.CompanionView.reverseSweep(k, -half, rear, axle, travel, n);
+        double[] rt = ReverseCompanionOverlay.CompanionView.reverseSweep(k, half, rear, axle, travel, n);
+        double contact = ParkingScene.contactMm(k, obstacles, travel);
+        boolean hit = !Double.isNaN(contact);
+        int colour = hit ? 0xFFFF3B30 : 0xFF34C759;
+        Path corridor = new Path();
+        corridor.moveTo(px(l[0], s), py(l[1], s));
+        for (int i = 1; i <= n; i++)
+            corridor.lineTo(px(l[2 * i], s), py(l[2 * i + 1], s));
+        for (int i = n; i >= 0; i--)
+            corridor.lineTo(px(rt[2 * i], s), py(rt[2 * i + 1], s));
+        corridor.close();
+        fill.setColor(colour & 0x33FFFFFF);
+        canvas.drawPath(corridor, fill);
+        line.setPathEffect(null);
+        line.setColor(colour);
+        line.setStrokeWidth(3 * d);
+        for (double[] side : new double[][] { l, rt })
+            for (int i = 1; i <= n; i++)
+                canvas.drawLine(px(side[2 * i - 2], s), py(side[2 * i - 1], s), px(side[2 * i], s), py(side[2 * i + 1], s), line);
+        line.setColor(0x99FFFFFF);
+        line.setStrokeWidth(1.5f * d);
+        for (int m = 1; m * 1000 <= travel; m++) {
+            int i = (int) Math.round(n * m * 1000 / travel);
+            canvas.drawLine(px(l[2 * i], s), py(l[2 * i + 1], s), px(rt[2 * i], s), py(rt[2 * i + 1], s), line);
+        }
+        if (k != 0) {
+            // The nose swings to the side opposite the turn: its outer front corner's trace.
+            double[] nose = ReverseCompanionOverlay.CompanionView.reverseSweep(k, k > 0 ? -half : half, BODY.front(), axle, travel, n);
+            line.setColor(0xFFFF9F0A);
+            line.setStrokeWidth(2.5f * d);
+            for (int i = 1; i <= n; i++)
+                canvas.drawLine(px(nose[2 * i - 2], s), py(nose[2 * i - 1], s), px(nose[2 * i], s), py(nose[2 * i + 1], s), line);
+        }
+        if (hit) {
+            double[] a = ReverseCompanionOverlay.CompanionView.reverseSweep(k, -half, rear, axle, contact, 1);
+            double[] b = ReverseCompanionOverlay.CompanionView.reverseSweep(k, half, rear, axle, contact, 1);
+            line.setColor(0xFFFF3B30);
+            line.setStrokeWidth(5 * d);
+            canvas.drawLine(px(a[2], s), py(a[3], s), px(b[2], s), py(b[3], s), line);
+            text.setTextSize(18 * d);
+            text.setColor(0xFFFF3B30);
+            canvas.drawText(String.format(Locale.ROOT, "%.1f m", contact / 1000), px((a[2] + b[2]) / 2, s),
+                    py((a[3] + b[3]) / 2, s) + 22 * d, text);
+            text.setColor(Color.WHITE);
+        }
     }
 
     private void drawTarget(Canvas canvas, Result r, float[] s) {
