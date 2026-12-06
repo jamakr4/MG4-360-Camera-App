@@ -171,6 +171,7 @@
     <string name="settings_section_changelog">Changelog</string>
     <string name="settings_allow_beta_updates">Allow beta releases</string>
     <string name="settings_dialog_close">Close</string>
+    <string name="settings_back_to_camera">Back to camera</string>
     <string name="settings_dev_unlocked">Dev tools unlocked</string>
     <string name="settings_dev_storage_override">Storage override</string>
     <string name="settings_dev_status_runtime">Runtime status</string>
