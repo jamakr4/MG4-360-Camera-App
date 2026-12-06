@@ -14,8 +14,10 @@ final class GuideTarget {
     enum Manoeuvre { PARALLEL, PERPENDICULAR, ANGLED, U_TURN }
 
     static final double ANGLED_DEG = 60;
-    /** Kerb to the body side in a parallel space, and kerb to the rear bumper in a bay. */
-    static final double KERB_SIDE_GAP_MM = 250, KERB_REAR_GAP_MM = 300;
+    /** Kerb to the body side in a parallel space (owner: 12 cm, no step needed), and kerb to the rear bumper in a bay. */
+    static final double KERB_SIDE_GAP_MM = 120, KERB_REAR_GAP_MM = 300;
+    /** An edge this close to the kerb or an obstacle reads as held there by the magnet. */
+    static final double HOLD_MM = 400;
     /** The magnet's reach: further, or more turned, than this, the driver's choice stands. */
     static final double SNAP_MM = 1500, SNAP_DEG = 25;
     static final double OBSTACLE_GAP_MM = 200;
@@ -170,6 +172,55 @@ final class GuideTarget {
             p[1] += (moveX + Math.signum(moveX) * 10) * s + (moveY + Math.signum(moveY) * 10) * c;
         }
         return false;
+    }
+
+    /**
+     * The edges the magnet holds against something, for the driver to see: {edge, gap mm} with
+     * edge 0 rear, 1 right, 2 front, 3 left (corner pairs of {@link #corners}). Kerb first.
+     */
+    static java.util.List<double[]> heldEdges(double[] pose, Line kerb, List<double[]> planObstacles) {
+        java.util.List<double[]> out = new java.util.ArrayList<>();
+        double[][] c = corners(pose);
+        double[] mid = centre(pose);
+        int kerbEdge = -1;
+        if (kerb != null) {
+            double best = HOLD_MM;
+            for (int e = 0; e < 4; e++) {
+                double[] a = c[e], b = c[(e + 1) % 4];
+                double da = Math.abs(-kerb.dy * (a[0] - kerb.x) + kerb.dx * (a[1] - kerb.y)),
+                        db = Math.abs(-kerb.dy * (b[0] - kerb.x) + kerb.dx * (b[1] - kerb.y));
+                if (Math.abs(da - db) < 100 && Math.max(da, db) <= best) {
+                    best = Math.max(da, db);
+                    kerbEdge = e;
+                }
+            }
+            if (kerbEdge >= 0) {
+                double[] a = c[kerbEdge], b = c[(kerbEdge + 1) % 4];
+                out.add(new double[] { kerbEdge, (Math.abs(-kerb.dy * (a[0] - kerb.x) + kerb.dx * (a[1] - kerb.y))
+                        + Math.abs(-kerb.dy * (b[0] - kerb.x) + kerb.dx * (b[1] - kerb.y))) / 2 });
+            }
+        }
+        for (int e = 0; e < 4; e++) {
+            if (e == kerbEdge)
+                continue;
+            double[] a = c[e], b = c[(e + 1) % 4];
+            double len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+            // Outward: away from the body centre.
+            double nx = -uy, ny = ux;
+            if (nx * (a[0] - mid[0]) + ny * (a[1] - mid[1]) < 0) {
+                nx = -nx;
+                ny = -ny;
+            }
+            double gap = Double.POSITIVE_INFINITY;
+            for (double[] q : planObstacles) {
+                double t = (q[0] - a[0]) * ux + (q[1] - a[1]) * uy, o = (q[0] - a[0]) * nx + (q[1] - a[1]) * ny;
+                if (t >= 0 && t <= len && o >= 0 && o <= HOLD_MM)
+                    gap = Math.min(gap, o);
+            }
+            if (gap <= HOLD_MM)
+                out.add(new double[] { e, gap });
+        }
+        return out;
     }
 
     static double[] centre(double[] p) {

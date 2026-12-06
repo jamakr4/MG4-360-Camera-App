@@ -116,6 +116,8 @@ public final class GuidedParkingView extends FrameLayout {
         GuidePlanner.Instruction instruction;
         int moves;
         double[][] kerb;
+        /** Edges held by the magnet: {edge, gap mm}, edge as in GuideTarget.heldEdges. */
+        List<double[]> held = new ArrayList<>();
         List<double[]> memory = new ArrayList<>(), raised = new ArrayList<>();
     }
 
@@ -471,6 +473,7 @@ public final class GuidedParkingView extends FrameLayout {
             GuidePlanner.Plan plan = GuidePlanner.plan(goal[0], goal[1], goal[2], obstacles);
             planMs = (System.nanoTime() - t) / 1e6;
             r.hasTarget = true;
+            r.held = GuideTarget.heldEdges(goal, kerb, planObstacles);
             r.corners = new double[4][];
             double[][] corners = GuideTarget.corners(goal);
             for (int i = 0; i < 4; i++)
@@ -642,6 +645,7 @@ public final class GuidedParkingView extends FrameLayout {
         line.setPathEffect(null);
         line.setStrokeWidth(7 * d);
         canvas.drawLine(px(r.corners[0][0], s), py(r.corners[0][1], s), px(r.corners[1][0], s), py(r.corners[1][1], s), line);
+        drawHeld(canvas, r, s);
         if (r.axle.size() < 2)
             return;
         // The snake: the body's two edges and the rear axle, solid in R, dashed in D.
@@ -657,6 +661,33 @@ public final class GuidedParkingView extends FrameLayout {
             }
         }
         line.setPathEffect(null);
+    }
+
+    /** The magnet at work: each held edge in solid yellow, its gap written just inside the box. */
+    private void drawHeld(Canvas canvas, Result r, float[] s) {
+        float cx = 0, cy = 0;
+        for (double[] c : r.corners) {
+            cx += px(c[0], s) / 4;
+            cy += py(c[1], s) / 4;
+        }
+        for (double[] h : r.held) {
+            int e = (int) h[0];
+            double[] a = r.corners[e], b = r.corners[(e + 1) % 4];
+            float ax = px(a[0], s), ay = py(a[1], s), bx = px(b[0], s), by = py(b[1], s);
+            line.setColor(0xFFFFD54F);
+            line.setStrokeWidth(6 * d);
+            canvas.drawLine(ax, ay, bx, by, line);
+            // Label: from the edge midpoint, 16 dp towards the box centre.
+            float mx = (ax + bx) / 2, my = (ay + by) / 2, dx = cx - mx, dy = cy - my, n = (float) Math.hypot(dx, dy);
+            float lx = mx + dx / n * 16 * d, ly = my + dy / n * 16 * d;
+            String label = Math.round(h[1] / 10) + " cm";
+            text.setTextSize(12 * d);
+            float w = text.measureText(label) / 2 + 5 * d;
+            fill.setColor(0xE0FFD54F);
+            canvas.drawRoundRect(lx - w, ly - 9 * d, lx + w, ly + 9 * d, 9 * d, 9 * d, fill);
+            text.setColor(0xFF10151C);
+            canvas.drawText(label, lx, ly + 4 * d, text);
+        }
     }
 
     private void drawInstruction(Canvas canvas, Result r) {

@@ -95,6 +95,21 @@ public class GuidedParkingTest {
         assertEquals(-3500 + GuideTarget.KERB_SIDE_GAP_MM + W / 2, centre[1], 1);
     }
 
+    @Test public void theHeldEdgesAreTheKerbSideAndTheRearAgainstTheCarBehind() {
+        GuideTarget.Line kerb = new GuideTarget.Line(0, -3500, 1, 0);
+        double[] tapped = GuideTarget.fromRear(-6000, -2300, 0);
+        List<double[]> behind = new ArrayList<>();
+        for (double y = -3300; y <= -1500; y += 100)
+            behind.add(new double[] { -6000 - 100, y });
+        GuideTarget.Snapped s = GuideTarget.snap(GuideTarget.Manoeuvre.PARALLEL, tapped, kerb, behind);
+        List<double[]> held = GuideTarget.heldEdges(s.pose, kerb, behind);
+        assertEquals(2, held.size());
+        assertEquals(1, held.get(0)[0], 0); // right side on the kerb
+        assertEquals(GuideTarget.KERB_SIDE_GAP_MM, held.get(0)[1], 1);
+        assertEquals(0, held.get(1)[0], 0); // rear against the car behind
+        assertEquals(GuideTarget.OBSTACLE_GAP_MM, held.get(1)[1], 15);
+    }
+
     @Test public void aBayTargetBacksUpToTheKerb() {
         GuideTarget.Line kerb = new GuideTarget.Line(0, -6000, 1, 0);
         double[] tapped = GuideTarget.fromTap(GuideTarget.Manoeuvre.PERPENDICULAR, -1000, -4800);
