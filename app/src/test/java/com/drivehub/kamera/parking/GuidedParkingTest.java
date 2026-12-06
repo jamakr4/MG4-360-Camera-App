@@ -151,6 +151,21 @@ public class GuidedParkingTest {
         assertNull(KerbFinder.find(grid, luma, 2500, 0, 1500, 90, 15));
     }
 
+    @Test public void theSnakeEndsOnTheTyresInsideTheBox() {
+        double[] goal = { -6000, -2500, Math.toRadians(20) };
+        double[][] box = GuideTarget.corners(goal);
+        // Rear edge (corners 0-1) and front edge (2-3), car frame.
+        double[] rearL = GuidePlanner.toCar(box[0][0], box[0][1]), frontL = GuidePlanner.toCar(box[3][0], box[3][1]);
+        double[] rearWheel = GuidedParkingView.wheelPoint(goal, GuidedParkingView.WHEELS[0][0], GuidedParkingView.WHEELS[0][1]);
+        double[] frontWheel = GuidedParkingView.wheelPoint(goal, GuidedParkingView.WHEELS[2][0], GuidedParkingView.WHEELS[2][1]);
+        double length = Math.hypot(frontL[0] - rearL[0], frontL[1] - rearL[1]);
+        double ux = (frontL[0] - rearL[0]) / length, uy = (frontL[1] - rearL[1]) / length;
+        double rearFromEdge = (rearWheel[0] - rearL[0]) * ux + (rearWheel[1] - rearL[1]) * uy;
+        double frontFromEdge = length - ((frontWheel[0] - rearL[0]) * ux + (frontWheel[1] - rearL[1]) * uy);
+        assertEquals(GuidePlanner.CAR.rearOverhangMm, rearFromEdge, 1);
+        assertEquals(GuidePlanner.CAR.frontOverhangMm, frontFromEdge, 1);
+    }
+
     @Test public void flatGroundRaisesNothingWhileTheCarReverses() {
         GroundGrid grid = flatGrid();
         RaisedObstacleFinder finder = new RaisedObstacleFinder(grid);
