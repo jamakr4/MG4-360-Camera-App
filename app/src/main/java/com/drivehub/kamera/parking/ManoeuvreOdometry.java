@@ -30,6 +30,16 @@ public final class ManoeuvreOdometry {
         source = "none";
     }
 
+    /**
+     * Moves the dead-reckoned position to one measured another way (the cameras), leaving the
+     * distance travelled and the time base alone: the next samples carry on from there.
+     */
+    public synchronized void setPosition(double xM, double yM, double headingDeg) {
+        this.xM = xM;
+        this.yM = yM;
+        headingRad = Math.toRadians(headingDeg);
+    }
+
     /** leftKmh/rightKmh: rear wheels; NaN skips the sample but keeps the time base. */
     public synchronized void update(long nowMs, int gear, float leftKmh, float rightKmh) {
         update(nowMs, gear, leftKmh, rightKmh, Float.NaN, Float.NaN);

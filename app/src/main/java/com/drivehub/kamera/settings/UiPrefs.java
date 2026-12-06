@@ -504,9 +504,9 @@ public final class UiPrefs {
     }
 
     /**
-     * Dev: the guided-parking target on the 2D view. Off by default: the target is held on the
-     * ground by odometry, and below 1 km/h the car reports no motion (SWI68 publishes no wheel
-     * speeds), so it rides along with the car instead of staying on the ground.
+     * Dev: the guided-parking target on the 2D view. Off by default until proven on the car:
+     * below 1 km/h the car reports no motion (SWI68 publishes no wheel speeds), and only the
+     * camera odometry (VisualOdometry) holds the target on the ground there.
      */
     public static final String KEY_DEV_GUIDED_PARKING = "devGuidedParking";
 

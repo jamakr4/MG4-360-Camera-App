@@ -124,6 +124,34 @@ public final class BirdseyeView extends FrameLayout {
         applyGuides();
         if(mode)prepareThreeD();
     }
+    /** The parking guide wants room around the car: a higher view while it is on. */
+    private void guideActive(boolean on) {
+        renderer.setHigh(on);
+        if(on&&!renderer.hasHighMesh())buildHighMesh();
+        gl.requestRender();
+    }
+
+    private final java.util.concurrent.atomic.AtomicBoolean highBuilding=new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Built once per calibration, off the UI thread, from the same bowl as the wide view. */
+    private void buildHighMesh() {
+        RivelaScene s=scene;
+        if(s==null||renderer.wideError!=null||!highBuilding.compareAndSet(false,true))return;
+        int token=generation;
+        Thread t=new Thread(()->{
+            try {
+                BirdseyeMesh high=new BirdseyeMesh(s,BirdseyeMesh.HIGH_SCALE);
+                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high);gl.requestRender();}});
+            } catch (RuntimeException failure) {
+                com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","high view unavailable: "+failure.getMessage());
+            } finally {
+                highBuilding.set(false);
+            }
+        },"BirdseyeHighMesh");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
     private void applyGuides() {
         boolean enabled=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_GUIDES,true);
         guidesEnabled=enabled;
@@ -315,6 +343,7 @@ public final class BirdseyeView extends FrameLayout {
         guide = new com.drivehub.kamera.parking.GuidedParkingView(context, renderer::groundSpan);
         addView(guide, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         renderer.frameTap = guide::frame;
+        guide.onActiveChanged = this::guideActive;
         modeToggle = new Button(context);
         modeToggle.setId(R.id.surroundModeToggle);
         modeToggle.setAllCaps(false);
@@ -452,7 +481,9 @@ public final class BirdseyeView extends FrameLayout {
                     main.post(() -> {
                         if (generation != token) return;
                         scene=projection.scene;renderer.setScene(projection.scene);guide.setCalibration(c);
+                        renderer.setHighMesh(null);
                         renderer.setMesh(projection.mesh);renderer.setWideMesh(projection.wideMesh,projection.wideError); source.ready = true; lastMask = -1;
+                        if(renderer.highRequested)buildHighMesh();
                         gl.setContinuousRendering(true);
                         gl.requestRender();
                         if(renderer.threeDRequested)prepareThreeD();

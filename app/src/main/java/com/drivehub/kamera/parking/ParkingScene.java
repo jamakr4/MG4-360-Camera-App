@@ -72,6 +72,23 @@ final class ParkingScene {
         return new double[] { o[0], o[1], Math.atan2(e[1] - o[1], e[0] - o[0]) };
     }
 
+    /**
+     * The cameras say the car stood at measured when odometry put it at captured: the error is
+     * taken as made since then, so the pose now moves by the same rigid correction. Everything
+     * kept in the start frame (the target, the memory) then stays on the ground.
+     */
+    synchronized void correct(double[] captured, double[] measured) {
+        double[] now = VisualOdometry.compose(measured, VisualOdometry.between(captured, pose()));
+        setPose(now);
+    }
+
+    /** Sets the pose {x, y, heading} in the start frame (inverse of pose()). */
+    synchronized void setPose(double[] pose) {
+        double h = -pose[2];
+        double xM = (pose[0] + AXLE_Y * Math.sin(h)) / 1000, yM = (AXLE_Y - AXLE_Y * Math.cos(h) - pose[1]) / 1000;
+        odometry.setPosition(xM, yM, Math.toDegrees(h));
+    }
+
     synchronized double[] startToCar(double[] p) {
         return toCar(p);
     }
