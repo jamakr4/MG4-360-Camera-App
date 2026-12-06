@@ -128,6 +128,15 @@ public final class SettingsDialogController {
         dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_settings);
+        // AppSystemBars lays the dialog out under the system bars, like MainActivity: without
+        // this padding the SAIC top strip covered the first rows of the full-screen settings.
+        View settingsRoot = ((android.view.ViewGroup) dialog.findViewById(android.R.id.content)).getChildAt(0);
+        ViewCompat.setOnApplyWindowInsetsListener(settingsRoot, (v, insets) -> {
+            androidx.core.graphics.Insets bars = AppSystemBars.contentInsets(insets,
+                    UiPrefs.isStatusBarVisible(UiPrefs.getPrefs(activity)));
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
