@@ -38,6 +38,22 @@ public class VisualOdometryTest {
         assertEquals(1.5, Math.toDegrees(m[2]), 0.5);
     }
 
+    @Test public void aTurningCreepDoesNotDriftItsHeading() {
+        // 16 grids half a second apart, 11 cm and almost a degree each: a 1.8 m reverse at full speed 0.
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        double[] step = { 8, 111, Math.toRadians(-0.96) }, truth = ZERO.clone(), seen = ZERO.clone();
+        vo.measure(ground(truth), ZERO, 0);
+        for (int i = 0; i < 16; i++) {
+            truth = VisualOdometry.compose(truth, step);
+            double[] m = vo.measure(ground(truth), ZERO, 500);
+            assertNotNull("grid " + i, m);
+            seen = VisualOdometry.compose(seen, m);
+        }
+        assertEquals(Math.toDegrees(truth[2]), Math.toDegrees(seen[2]), 1);
+        assertEquals(truth[0], seen[0], 100);
+        assertEquals(truth[1], seen[1], 100);
+    }
+
     @Test public void groundWithoutTextureIsRefused() {
         VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
         short[] plain = GroundGrid.empty();
