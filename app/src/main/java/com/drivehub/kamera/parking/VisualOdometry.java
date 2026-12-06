@@ -128,6 +128,25 @@ final class VisualOdometry {
                     }
                 }
         }
+        // A fraction of a heading step, then the shift again at that heading, twice: a turn of
+        // 0.96 degrees per grid taken as 0.75 drifted 3 degrees over a 1.8 m reverse (render check).
+        double step = Math.toRadians(HEADING_STEP_DEG);
+        for (int pass = 0; pass < 2; pass++) {
+            h += step * vertex(cost(luma, before, h - step, tx, ty), best, cost(luma, before, h + step, tx, ty));
+            best = cost(luma, before, h, tx, ty);
+            int ox = 0, oy = 0;
+            for (int ey = -1; ey <= 1; ey++)
+                for (int ex = -1; ex <= 1; ex++) {
+                    double c = cost(luma, before, h, tx + ex * GroundGrid.CELL_MM, ty + ey * GroundGrid.CELL_MM);
+                    if (c < best) {
+                        best = c;
+                        ox = ex;
+                        oy = ey;
+                    }
+                }
+            tx += ox * GroundGrid.CELL_MM;
+            ty += oy * GroundGrid.CELL_MM;
+        }
         // A fraction of a cell on each axis, from the costs on either side.
         tx += GroundGrid.CELL_MM * vertex(cost(luma, before, h, tx - GroundGrid.CELL_MM, ty), best,
                 cost(luma, before, h, tx + GroundGrid.CELL_MM, ty));
