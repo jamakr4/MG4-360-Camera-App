@@ -348,6 +348,7 @@
     <string name="guide_u_turn">Demi-tour</string>
     <string name="guide_rotate_left">Tourner la cible à gauche</string>
     <string name="guide_rotate_right">Tourner la cible à droite</string>
+    <string name="guide_nose_contact">Avant : %1$s m</string>
     <string name="guide_place_hint">Touchez où va l\'arrière,</string>
     <string name="guide_place_hint_draw">ou tracez la place de l\'avant vers l\'arrière</string>
     <string name="guide_left">Braquez à fond à gauche</string>

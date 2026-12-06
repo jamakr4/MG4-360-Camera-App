@@ -136,10 +136,20 @@ final class ParkingScene {
      * body is tested, so the front corner swinging out is caught as well as the rear bumper.
      */
     static double contactMm(double curvaturePerMm, List<double[]> points, double maxMm) {
+        double[] c = contact(curvaturePerMm, points, maxMm);
+        return c == null ? Double.NaN : c[0];
+    }
+
+    /**
+     * The first contact in reverse along the arc, as {travel mm, obstacle x, obstacle y, 1 if the
+     * body meets it in its front half (the nose swinging out) else 0}, the obstacle in the car
+     * frame now; null when the body stays clear for maxMm.
+     */
+    static double[] contact(double curvaturePerMm, List<double[]> points, double maxMm) {
         double halfW = CAR.widthMm / 2, front = -CAR.lengthMm / 2, rear = CAR.lengthMm / 2;
         for (double[] p : points)
             if (inside(p[0], p[1], halfW, front, rear))
-                return 0;
+                return new double[] { 0, p[0], p[1], p[1] < 0 ? 1 : 0 };
         for (double t = STEP_MM; t <= maxMm; t += STEP_MM)
             for (double[] p : points) {
                 double x, y;
@@ -153,9 +163,9 @@ final class ParkingScene {
                     y = AXLE_Y + dx * Math.sin(a) + dy * Math.cos(a);
                 }
                 if (inside(x, y, halfW, front, rear))
-                    return t;
+                    return new double[] { t, p[0], p[1], y < 0 ? 1 : 0 };
             }
-        return Double.NaN;
+        return null;
     }
 
     private static boolean inside(double x, double y, double halfW, double front, double rear) {

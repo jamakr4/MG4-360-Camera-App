@@ -423,6 +423,7 @@
     <string name="guide_u_turn">Wenden</string>
     <string name="guide_rotate_left">Ziel nach links drehen</string>
     <string name="guide_rotate_right">Ziel nach rechts drehen</string>
+    <string name="guide_nose_contact">Front: %1$s m</string>
     <string name="guide_place_hint">Tippen Sie, wohin das Heck soll,</string>
     <string name="guide_place_hint_draw">oder zeichnen Sie die Lücke von vorn nach hinten</string>
     <string name="guide_left">Voll links einschlagen</string>

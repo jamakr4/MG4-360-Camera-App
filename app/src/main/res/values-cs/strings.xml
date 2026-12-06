@@ -424,6 +424,7 @@
     <string name="guide_u_turn">Otočení</string>
     <string name="guide_rotate_left">Otočit cíl doleva</string>
     <string name="guide_rotate_right">Otočit cíl doprava</string>
+    <string name="guide_nose_contact">Předek: %1$s m</string>
     <string name="guide_place_hint">Klepněte, kam má jít záď,</string>
     <string name="guide_place_hint_draw">nebo nakreslete místo zepředu dozadu</string>
     <string name="guide_left">Plný rejd doleva</string>
