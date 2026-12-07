@@ -68,6 +68,25 @@ public class VisualOdometryTest {
         assertNull(vo.measure(ground(new double[] { 0, 900, 0 }), ZERO, 250));
     }
 
+    @Test public void aStillPictureIsRefusedWhileTheSpeedSaysTheCarMoves() {
+        // 2026-12-07: a pattern fixed to the car fits at zero shift and cancelled the speed's motion.
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        vo.measure(ground(ZERO), ZERO, 0);
+        // 2 km/h for a quarter second: 139 mm, inside the search window; the images say it stood still.
+        assertNull(vo.measure(ground(ZERO), new double[] { 0, 139, 0 }, 250));
+    }
+
+    @Test public void theSpeedBandIsItsFloorToOneKmhMore() {
+        double[] at2 = { 0, 278, 0 };
+        assertTrue(VisualOdometry.agreesWithSpeed(0, 300, at2, 500));
+        assertTrue(VisualOdometry.agreesWithSpeed(0, 400, at2, 500));
+        assertTrue(!VisualOdometry.agreesWithSpeed(0, 0, at2, 500));
+        assertTrue(!VisualOdometry.agreesWithSpeed(0, 500, at2, 500));
+        // Speed 0: anything below 1 km/h, standing still included.
+        assertTrue(VisualOdometry.agreesWithSpeed(0, 0, ZERO, 500));
+        assertTrue(VisualOdometry.agreesWithSpeed(0, 130, ZERO, 500));
+    }
+
     @Test public void theSceneTakesTheCamerasCorrection() {
         ParkingScene scene = new ParkingScene();
         double[] captured = scene.pose();
