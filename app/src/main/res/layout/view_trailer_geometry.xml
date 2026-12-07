@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:importantForAutofill="noExcludeDescendants">
+    <TextView android:id="@+id/trailerGeometryExpand" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:gravity="center_vertical" android:text="@string/trailer_geometry_expand"
+        android:textColor="#FFFFFF" android:textSize="16sp" android:background="?android:attr/selectableItemBackground" />
+    <LinearLayout android:id="@+id/trailerGeometryFields" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:visibility="gone" android:paddingBottom="12dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@id/trailerHitchMm" android:text="@string/trailer_hitch_label" android:textColor="#FFFFFF" />
+        <EditText android:id="@+id/trailerHitchMm" android:layout_width="match_parent" android:layout_height="48dp"
+            android:inputType="number" android:maxLength="4" android:singleLine="true" android:textColor="#FFFFFF"
+            android:contentDescription="@string/trailer_hitch_label" android:selectAllOnFocus="true" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/trailer_hitch_hint" android:textColor="#CCCCCC" android:textSize="13sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@id/trailerDrawbarMm" android:text="@string/trailer_drawbar_label" android:textColor="#FFFFFF" android:layout_marginTop="12dp" />
+        <EditText android:id="@+id/trailerDrawbarMm" android:layout_width="match_parent" android:layout_height="48dp"
+            android:inputType="number" android:maxLength="5" android:singleLine="true" android:textColor="#FFFFFF"
+            android:contentDescription="@string/trailer_drawbar_label" android:selectAllOnFocus="true" />
+        <Button android:id="@+id/trailerGeometrySave" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/trailer_geometry_save" />
+    </LinearLayout>
+</LinearLayout>

@@ -3,6 +3,7 @@
 #include "side_camera_preview.h"
 #include "birdseye_mailbox.h"
 #include "camera_snapshot_mailbox.h"
+#include "main_rear_crop.h"
 
 #include <android/hardware_buffer.h>
 #include <android/log.h>
@@ -1160,6 +1161,7 @@ namespace camera_stream_manager
         side_camera_advanced::Registry gSideAdvanced;
         std::atomic<bool> gSideCameraHighlightMissingAreas{false};
         ipk_rearview::Registry gIpkRearview;
+        main_rear_crop::Registry gMainRearCrop;
 
         class ParallelPreviewConsumer final : public FrameConsumer,
                                               public std::enable_shared_from_this<ParallelPreviewConsumer>
@@ -1167,8 +1169,8 @@ namespace camera_stream_manager
             struct Frame { cv::Mat pixels; int64_t capturedUs = 0; };
         public:
             explicit ParallelPreviewConsumer(ANativeWindow *window, bool mirror, int side = -1,
-                    const side_camera_preview::Crops& crops = {},bool ipkRearview=false)
-                : window_(window), mirror_(mirror), side_(side), crops_(crops), ipkRearview_(ipkRearview), frames_(0) {}
+                    const side_camera_preview::Crops& crops = {},bool ipkRearview=false,bool mainRear=false)
+                : window_(window), mirror_(mirror), side_(side), crops_(crops), ipkRearview_(ipkRearview), mainRear_(mainRear), frames_(0) {}
             ~ParallelPreviewConsumer() override { ANativeWindow_release(window_); }
 
             void start() {
@@ -1240,6 +1242,7 @@ namespace camera_stream_manager
                             auto map=gIpkRearview.current();
                             display=ipk_rearview::renderPacked(frame.pixels,map.get(),ipkRgba,composed);
                         }
+                        if (mainRear_) display=main_rear_crop::render(display,gMainRearCrop.current(),composed);
                         if (display.cols != width || display.rows != height) {
                             width = display.cols;
                             height = display.rows;
@@ -1288,6 +1291,7 @@ namespace camera_stream_manager
             const int side_;
             const side_camera_preview::Crops crops_;
             const bool ipkRearview_;
+            const bool mainRear_;
             LatestPreviewFrame<Frame> frames_;
             std::atomic<bool> stopping_{false}, finished_{false};
             std::atomic<int64_t> lastPostUs_{0};
@@ -4162,6 +4166,10 @@ namespace camera_stream_manager
         catch(const std::exception& error){logw("IPK rearview map unavailable: %s",error.what());return false;}
     }
 
+    bool setMainRearPreviewCrop(float left,float top,float width,float height) {
+        return gMainRearCrop.set({left,top,width,height});
+    }
+
     bool attachPreviewSink(JNIEnv *env, int videoIndex, int sinkId, jobject surface,bool ipkRearview) {
         if (gCameraAccess.blocked()) return false;
         if(ipkRearview&&videoIndex!=CAMERA_INDEX_REAR)return false;
@@ -4169,7 +4177,7 @@ namespace camera_stream_manager
         ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
         if (window == nullptr) return false;
         auto consumer = std::make_shared<ParallelPreviewConsumer>(window, videoIndex == CAMERA_INDEX_REAR,
-                -1,side_camera_preview::Crops{},ipkRearview);
+                -1,side_camera_preview::Crops{},ipkRearview,main_rear_crop::applies(videoIndex,sinkId,ipkRearview));
         auto session = getOrCreateSession(videoIndex);
         try {
             consumer->start();

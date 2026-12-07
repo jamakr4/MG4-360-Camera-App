@@ -67,6 +67,9 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     private RivelaBowlPass bowlPass;
     private PdcGroundPass pdcPass;
     private WheelGuidePass guidePass;
+    private TrailerGuidePass trailerPass;
+    private volatile java.util.function.Supplier<com.drivehub.kamera.tow.TrailerEstimate.Frame> trailerSource=com.drivehub.kamera.tow.TrailerRuntime::snapshot;
+    public void setTrailerSource(java.util.function.Supplier<com.drivehub.kamera.tow.TrailerEstimate.Frame> source){trailerSource=source;}
     private BirdseyeCarPass carPass;
     private BirdseyeCarGeometry carArtworkGeometry;
     private boolean pdcUnavailable;
@@ -165,7 +168,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
         guideFrame.reset();guideProgress=outgoingGuideProgress=0;
         lastGuideAvailability=-1;
         program = 0; uploadedMesh = null; error = null; hasCarArtwork = false; uploadedCarColor = null;
-        bowlPass=null;pdcPass=null;guidePass=null;carPass=null;carArtworkGeometry=null;
+        bowlPass=null;pdcPass=null;guidePass=null;trailerPass=null;carPass=null;carArtworkGeometry=null;
         pdcUnavailable=false;guidesUnavailable=false;threeDActive=false;
         int[] depth=new int[1];GLES20.glGetIntegerv(GLES20.GL_DEPTH_BITS,depth,0);depthAvailable=depth[0]>=16;
         Arrays.fill(capturedUs, 0); freshMask = 0; displayMask = 0; previousFrameNs=0; longestFrameIntervalNs=0;
@@ -213,7 +216,9 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
             if (generation != appliedGeneration) {
                 Arrays.fill(capturedUs, 0); appliedGeneration = generation;
             }
-            boolean useWide=wideRequested&&wideMesh!=null;
+            com.drivehub.kamera.tow.TrailerEstimate.Frame trailer=trailerSource.get();
+            boolean trailerWide=trailer.active&&trailer.fresh(SystemClock.elapsedRealtime());
+            boolean useWide=(wideRequested||trailerWide)&&wideMesh!=null;
             BirdseyeMesh mesh = useWide?wideMesh:requestedMesh;
             GLES20.glUseProgram(program);
             GLES20.glUniform2f(GLES20.glGetUniformLocation(program,"uGroundHalf"),mesh.groundWidth/2,-mesh.groundHeight/2);
@@ -253,6 +258,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                 visibleMask = BirdseyeFrameHealth.displayMask(capturedUs, nowUs);
                 guideMask = BirdseyeFrameHealth.guidanceMask(capturedUs, nowUs);
             }
+            if(!allowed||(guideMask&8)==0||!trailer.fresh(SystemClock.elapsedRealtime()))trailer=null;
             boolean drewThreeD=false;
             RivelaScene currentScene=scene;VehicleModel currentModel=model;
             WheelSteering.Angles angles=steering.angles();
@@ -279,7 +285,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                     stage=ThreeDFailure.Kind.GPU_SETUP;
                     if(bowlPass==null)bowlPass=new RivelaBowlPass();
                     stage=ThreeDFailure.Kind.GPU_DRAW;
-                    bowlPass.draw(width,height,currentScene,currentModel,color,textures,visibleMask,mask,orbit,angles,pdcGeometry,SystemClock.elapsedRealtime(),guideFrame,rearArtifactFix3d);
+                    bowlPass.draw(width,height,currentScene,currentModel,color,textures,visibleMask,mask,orbit,angles,pdcGeometry,SystemClock.elapsedRealtime(),guideFrame,rearArtifactFix3d,trailer);
                     drewThreeD=true;
                 } catch(RuntimeException|OutOfMemoryError failure) {
                     failThreeD(ThreeDFailure.at(stage,failure));
@@ -308,7 +314,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                 android.opengl.Matrix.orthoM(topMvp,0,cx-mesh.groundWidth/2,cx+mesh.groundWidth/2,
                         cy+mesh.groundHeight/2,cy-mesh.groundHeight/2,-100,100);
             }
-            if(currentScene!=null&&pdcGeometry!=null&&(mask&8)!=0&&!pdcUnavailable) {
+            if(currentScene!=null&&pdcGeometry!=null&&pdcGeometry.isEnabled()&&(mask&8)!=0&&!pdcUnavailable) {
                 try {
                 if(pdcPass==null)pdcPass=new PdcGroundPass();
                 pdcPass.draw(topMvp,currentScene,pdcGeometry.bars(currentScene.car,SystemClock.elapsedRealtime()));
@@ -330,6 +336,17 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                     RivelaBowlPass.disableAttributes();GLES20.glDisable(GLES20.GL_BLEND);GLES20.glDepthMask(true);
                     for(int drain=0;drain<16&&GLES20.glGetError()!=GLES20.GL_NO_ERROR;drain++){}
                     Log.w("Birdseye","Steering overlay unavailable; keeping camera view",optionalOverlayFailure);
+                }
+            }
+            if(currentScene!=null&&trailer!=null&&trailer.active&&trailer.valid) {
+                try {
+                    if(trailerPass==null)trailerPass=new TrailerGuidePass();
+                    trailerPass.draw(topMvp,currentScene,trailer,!hasCarArtwork);
+                }catch(RuntimeException failure){
+                    if(trailerPass!=null){trailerPass.close();trailerPass=null;}
+                    RivelaBowlPass.disableAttributes();
+                    for(int drain=0;drain<16&&GLES20.glGetError()!=GLES20.GL_NO_ERROR;drain++){}
+                    Log.w("Birdseye","Trailer overlay unavailable",failure);
                 }
             }
             // Compose the car once, above every ground overlay and with its original alpha silhouette.

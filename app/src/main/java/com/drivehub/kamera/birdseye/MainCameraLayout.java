@@ -6,6 +6,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageButton;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import com.drivehub.kamera.R;
 
@@ -29,6 +30,17 @@ public final class MainCameraLayout extends ViewGroup {
         if (dashcam == null || test == null) return;
         // Match the side panel's 640px canvas, 64px buttons and 26px text, independent of density.
         float scale = Math.min(width / 930f, height / 640f);
+        ImageButton tow=center.findViewById(R.id.btnTowZoom);
+        if(tow!=null) {
+            float density=getResources().getDisplayMetrics().density;
+            int size=Math.max(Math.round(64*scale),Math.round(48*density));
+            int icon=Math.min(size,Math.max(Math.round(32*scale),Math.round(24*density)));
+            int padding=(size-icon)/2;
+            tow.setPadding(padding,padding,padding,padding);
+            ConstraintLayout.LayoutParams lp=(ConstraintLayout.LayoutParams)tow.getLayoutParams();
+            lp.width=lp.height=size;
+            lp.setMarginEnd(Math.round(16*scale));lp.bottomMargin=Math.round(16*scale);
+        }
         for (Button button : new Button[]{dashcam, test}) {
             button.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26 * scale);
             int padding = Math.round(22 * scale);

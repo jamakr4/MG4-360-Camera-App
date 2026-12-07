@@ -406,4 +406,22 @@
     <string name="settings_credits_rivela_body">Andrew N / andneg7 — Rivela 360\nGeometrie zadních parkovacích senzorů, projekce na vozovku, plynulé animace PDC, model kamery s rybím okem a základ geometrie a shaderů 3D projekční plochy. Převzato z původního PR #102, příspěvek pod licencí GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">Načítám 3D zobrazení…</string>
     <string name="birdseye_calibration_rechecking">Znovu ověřuji kalibraci vozu…</string>
+    <string name="trailer_geometry_expand">▾ Geometrie přívěsu</string>
+    <string name="trailer_geometry_collapse">▴ Geometrie přívěsu</string>
+    <string name="trailer_hitch_label">Nárazník ke středu koule (mm)</string>
+    <string name="trailer_hitch_hint">Změřte pouze přesah od nárazníku ke středu koule (výchozí 90 mm). Pevný zadní převis MG4 741 mm se přičte automaticky: výchozí a = 831 mm. Po změně rozměrů soupravu vyrovnejte a resetujte.</string>
+    <string name="trailer_drawbar_label">Uchycení koule k nápravě přívěsu (mm)</string>
+    <string name="trailer_geometry_save">Použít rozměry</string>
+    <string name="trailer_hitch_range">Zadejte 0–1000 mm</string>
+    <string name="trailer_drawbar_range">Zadejte 500–12000 mm</string>
+    <string name="trailer_reset">Resetovat úhel přívěsu</string>
+    <string name="trailer_align_reset">Vyrovnejte soupravu, zastavte a resetujte úhel</string>
+    <string name="trailer_input_missing">Přívěs: čekání na aktuální údaje o pohybu a řízení</string>
+    <string name="trailer_warning">Úhel roste i při plném opačném rejdu (odhad)</string>
+    <string name="trailer_tracking">Dráha přívěsu · odhad úhlu %1$.1f°</string>
+    <string name="trailer_debug">Navádění přívěsu</string>
+    <string name="trailer_debug_step">Ujet 0,5 m</string>
+    <string name="trailer_debug_status">Odhad úhlu: %1$.1f° · %2$s</string>
+    <string name="trailer_debug_rear">Zadní kamera</string>
+    <string name="trailer_debug_gap">Simulovat chybějící pohyb</string>
 </resources>

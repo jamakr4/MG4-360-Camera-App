@@ -330,4 +330,22 @@
     <string name="settings_credits_rivela_body" tools:ignore="TypographyDashes">Andrew N / andneg7 — Rivela 360\nGéométrie des capteurs de stationnement arrière, projection au sol, animation fluide des indications PDC, modèle de caméra fisheye et bases du maillage et des shaders de la surface incurvée 3D. Intégré à partir de la PR #102 d’origine, contribution sous licence GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">Chargement de la vue 3D…</string>
     <string name="birdseye_calibration_rechecking">Nouvelle lecture du calibrage du véhicule…</string>
+    <string name="trailer_geometry_expand">▾ Géométrie de la remorque</string>
+    <string name="trailer_geometry_collapse">▴ Géométrie de la remorque</string>
+    <string name="trailer_hitch_label">Pare-chocs au centre de la boule (mm)</string>
+    <string name="trailer_hitch_hint">Mesurez seulement le dépassement entre le pare-chocs et le centre de la boule (90 mm par défaut). Le porte-à-faux MG4 fixe de 741 mm est ajouté automatiquement : a = 831 mm par défaut. Après modification, alignez le véhicule et la remorque puis réinitialisez.</string>
+    <string name="trailer_drawbar_label">Logement de la boule à l’essieu de la remorque (mm)</string>
+    <string name="trailer_geometry_save">Appliquer les dimensions</string>
+    <string name="trailer_hitch_range">Saisissez 0–1000 mm</string>
+    <string name="trailer_drawbar_range">Saisissez 500–12000 mm</string>
+    <string name="trailer_reset">Réinitialiser l’angle</string>
+    <string name="trailer_align_reset">Alignez le véhicule et la remorque, arrêtez-vous et réinitialisez</string>
+    <string name="trailer_input_missing">Remorque : attente de données de mouvement et de direction récentes</string>
+    <string name="trailer_warning">Angle croissant malgré le contre-braquage maximal (estimation)</string>
+    <string name="trailer_tracking">Trajectoire remorque · angle estimé %1$.1f°</string>
+    <string name="trailer_debug">Guidage de remorque</string>
+    <string name="trailer_debug_step">Avancer de 0,5 m</string>
+    <string name="trailer_debug_status">Angle estimé : %1$.1f° · %2$s</string>
+    <string name="trailer_debug_rear">Caméra arrière</string>
+    <string name="trailer_debug_gap">Simuler une perte de mouvement</string>
 </resources>

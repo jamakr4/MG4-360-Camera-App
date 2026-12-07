@@ -42,6 +42,16 @@ public final class BirdseyeSynthetic implements BirdseyeRenderer.Frames {
         }
         return b.array();
     }
+    /** A rear-looking camera for the single-camera debug preview. The surround fixture stays top-down. */
+    public static BirdseyeCalibration rearPreviewCalibration() {
+        byte[] bytes=calibrationBytes();ByteBuffer b=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        double tilt=Math.toRadians(125),sin=Math.sin(tilt),cos=Math.cos(tilt);
+        int start=1+3*16;
+        b.position((start+10)*8);b.putDouble(tilt).putDouble(0).putDouble(0);
+        // Same rear-camera centre (0,2100,900); t = -R*C for the changed pose.
+        b.putDouble(0).putDouble(-cos*2100+sin*900).putDouble(-sin*2100-cos*900);
+        return BirdseyeCalibration.parse(bytes);
+    }
     private static int pixel(BirdseyeCalibration calibration,int c, double u, double v) {
         double[] p = calibration.groundPoint(c,u,v);
         return p == null ? 0x192029 : groundColor(p[0],p[1]);

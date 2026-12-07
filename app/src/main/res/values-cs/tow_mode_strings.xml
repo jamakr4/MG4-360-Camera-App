@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tow_mode_normal_view">Zobrazit běžný zadní pohled</string>
+    <string name="tow_mode_zoom_view">Zobrazit přiblížení tažného zařízení</string>
+    <string name="tow_mode_on">Zap</string>
+    <string name="tow_mode_off">Vyp</string>
+    <string name="tow_mode_auto">Auto</string>
+    <string name="tow_mode_hint">Zvětší oblast tažného zařízení v hlavním obrazu zadní kamery. Zadní kameru vyberete přejetím dolů po hlavním obrazu. Auto se řídí režimem tažení MG. Mění pouze obraz kamery.</string>
+    <string name="tow_mode_vehicle_on">Režim tažení MG zapnutý</string>
+    <string name="tow_mode_vehicle_off">Režim tažení MG vypnutý</string>
+    <string name="tow_mode_vehicle_unknown">Stav MG není dostupný · běžné zobrazení</string>
+</resources>

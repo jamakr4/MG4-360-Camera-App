@@ -405,4 +405,22 @@
     <string name="settings_credits_rivela_body">Andrew N / andneg7 — Rivela 360\nGeometrie der Heck-Parksensorbalken, Bodenprojektion, flüssige PDC-Animation, Fisheye-Kameramodell sowie Geometrie und Shader-Grundlage der 3D-Schüsselansicht. Aus dem Original-PR #102 integriert, als Beitrag unter GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">3D-Ansicht wird geladen…</string>
     <string name="birdseye_calibration_rechecking">Fahrzeugkalibrierung wird erneut gelesen…</string>
+    <string name="trailer_geometry_expand">▾ Anhängergeometrie</string>
+    <string name="trailer_geometry_collapse">▴ Anhängergeometrie</string>
+    <string name="trailer_hitch_label">Stoßstange bis Kugelmitte (mm)</string>
+    <string name="trailer_hitch_hint">Nur den zusätzlichen Abstand von der Stoßstange bis zur Kugelmitte messen (Standard 90 mm). Der feste MG4-Hecküberhang von 741 mm wird automatisch addiert: a = 831 mm als Standard. Nach Maßänderungen Gespann gerade ausrichten und zurücksetzen.</string>
+    <string name="trailer_drawbar_label">Kugelaufnahme bis Anhängerachse (mm)</string>
+    <string name="trailer_geometry_save">Maße übernehmen</string>
+    <string name="trailer_hitch_range">0–1000 mm eingeben</string>
+    <string name="trailer_drawbar_range">500–12000 mm eingeben</string>
+    <string name="trailer_reset">Anhängerwinkel zurücksetzen</string>
+    <string name="trailer_align_reset">Gespann gerade ausrichten, anhalten und zurücksetzen</string>
+    <string name="trailer_input_missing">Anhänger: Warte auf aktuelle Bewegungs- und Lenkdaten</string>
+    <string name="trailer_warning">Knickwinkel wächst trotz vollem Gegenlenken (Schätzung)</string>
+    <string name="trailer_tracking">Anhängerbahn · geschätzter Winkel %1$.1f°</string>
+    <string name="trailer_debug">Anhängerführung</string>
+    <string name="trailer_debug_step">0,5 m fahren</string>
+    <string name="trailer_debug_status">Geschätzter Winkel: %1$.1f° · %2$s</string>
+    <string name="trailer_debug_rear">Rückkamera</string>
+    <string name="trailer_debug_gap">Verpasste Bewegung simulieren</string>
 </resources>
