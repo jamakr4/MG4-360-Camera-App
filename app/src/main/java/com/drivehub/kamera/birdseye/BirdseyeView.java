@@ -80,6 +80,18 @@ public final class BirdseyeView extends FrameLayout {
     public RivelaScene scene() { return scene; }
     public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); }
     public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; }
+    /** UI thread: share the filtered pose, but gate on the main rear output in its overlay.
+     * A failed surround renderer must not disable guidance over a healthy main camera. */
+    public SteeringGuidance.Frame rearGuidanceFrame(long nowMs) {
+        return rearGuidanceFrame(com.drivehub.kamera.signal.SignalService.guidanceGear(),
+                com.drivehub.kamera.signal.SignalService.vehicleMotion(),nowMs);
+    }
+    SteeringGuidance.Frame rearGuidanceFrame(GearSnapshot gear,
+            com.drivehub.kamera.steering.VehicleMotionSnapshot motion,long nowMs) {
+        boolean visible=com.drivehub.kamera.steering.GuidelinePolicy.visible(
+                guidesEnabled,guideSpeedLimitEnabled,guideSpeedKmh,motion,nowMs);
+        return steeringGuidance.update(steeringSnapshot,gear,resumed&&!blocked&&visible,nowMs);
+    }
     private void updateSteeringFrame() {
         updateSteeringFrame(com.drivehub.kamera.signal.SignalService.guidanceGear(),
                 com.drivehub.kamera.signal.SignalService.vehicleMotion(),SystemClock.elapsedRealtime());

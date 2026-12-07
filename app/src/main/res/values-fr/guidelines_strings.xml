@@ -1,19 +1,19 @@
 <resources>
-    <string name="guidelines_title">Trajectoires 2D/3D</string>
+    <string name="guidelines_title">Trajectoires</string>
     <string name="guidelines_speed_threshold">Seuil de vitesse</string>
     <string name="guidelines_speed_description">Seuil de vitesse des trajectoires (0–130 km/h)</string>
     <string name="guidelines_speed_hint">Masquer les trajectoires au-dessus de cette vitesse. Si la vitesse est indisponible, elles restent masquées. Le bouton des trajectoires permet toujours de les activer ou désactiver.</string>
     <string name="guidelines_style">Style</string>
     <string name="guidelines_style_lines">Lignes</string>
     <string name="guidelines_style_simple">Simple</string>
-    <string name="guidelines_style_hint">Lignes : quatre trajectoires distinctes. Lignes externes : deux longues lignes latérales continues, sans remplissage. Simple : deux bords avec remplissage transparent. Tous utilisent la largeur et le type choisis.</string>
+    <string name="guidelines_style_hint">Styles 2D/3D ; la caméra arrière affiche toujours deux lignes blanches. Lignes : quatre trajectoires distinctes. Lignes externes : deux longues lignes latérales continues, sans remplissage. Simple : deux bords avec remplissage transparent. Tous utilisent la largeur et le type choisis.</string>
     <string name="guidelines_width">Largeur</string>
     <string name="guidelines_width_mirrors">Avec rétroviseurs (%1$d mm)</string>
     <string name="guidelines_width_body">Sans rétroviseurs (%1$d mm)</string>
     <string name="guidelines_width_custom">Personnalisée</string>
     <string name="guidelines_width_custom_description">Largeur totale personnalisée en millimètres</string>
     <string name="guidelines_width_unit">mm</string>
-    <string name="guidelines_width_hint">Largeur totale des trajectoires, centrée sur le véhicule. Personnalisée : 1–3000 mm. Uniquement pour les trajectoires 2D/3D.</string>
+    <string name="guidelines_width_hint">Largeur totale des trajectoires, centrée sur le véhicule. Personnalisée : 1–3000 mm. Pour les trajectoires 2D/3D et de la caméra arrière.</string>
     <string name="guidelines_width_error">Saisir un entier de %1$d à %2$d mm.</string>
     <string name="guidelines_geometry">Type de trajectoire</string>
     <string name="guidelines_geometry_axles">Trajectoires des essieux</string>
