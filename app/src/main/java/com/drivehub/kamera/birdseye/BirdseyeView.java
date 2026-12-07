@@ -213,7 +213,7 @@ public final class BirdseyeView extends FrameLayout {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!resumed) return;
-            if(!com.drivehub.kamera.signal.SignalService.isReverseActive())pdc.set(PdcSnapshot.EMPTY);
+            if(!com.drivehub.kamera.parking.PdcReader.pdcWindow())pdc.set(PdcSnapshot.EMPTY);
             if(renderer.threeDError!=null&&prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false)) {
                 ThreeDFailure failure=renderer.threeDFailure;
                 prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false).apply();
