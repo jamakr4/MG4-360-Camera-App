@@ -33,6 +33,14 @@ final class VisualOdometry {
     static final int AMBIGUOUS_CELLS = 2;
     /** Speed error of the prediction (whole km/h) that the window must cover, mm per second. */
     static final double PRIOR_ERROR_MM_PER_S = 0.6 / 3.6 * 1000;
+    /**
+     * The car reports whole km/h, read as a floor (0.9 km/h reads 0): over dtMs the true travel
+     * lies between the prior's and one km/h more. A fit outside that band, give or take half a
+     * cell, is refused. On the car (2026-12-07, 1 to 5 km/h) the target rode along; the likely
+     * cause is a still pattern fixed to the car (its shadow, lens shading, reversing lights) laying
+     * a grid on the previous one at zero shift, a fit that cancelled the speed's motion.
+     */
+    static final double SPEED_STEP_MM_PER_S = 1000 / 3.6;
 
     private final GroundGrid grid;
     private final int[] cells;
@@ -152,7 +160,13 @@ final class VisualOdometry {
                 cost(luma, before, h, tx + GroundGrid.CELL_MM, ty));
         ty += GroundGrid.CELL_MM * vertex(cost(luma, before, h, tx, ty - GroundGrid.CELL_MM), best,
                 cost(luma, before, h, tx, ty + GroundGrid.CELL_MM));
-        return new double[] { tx, ty, h, best };
+        return agreesWithSpeed(tx, ty, prior, dtMs) ? new double[] { tx, ty, h, best } : null;
+    }
+
+    /** Is a travel of (tx, ty) one the speed allows, given the travel it predicted over dtMs? */
+    static boolean agreesWithSpeed(double tx, double ty, double[] prior, long dtMs) {
+        double seen = Math.hypot(tx, ty), told = Math.hypot(prior[0], prior[1]), slack = GroundGrid.CELL_MM / 2.0;
+        return seen >= told - slack && seen <= told + SPEED_STEP_MM_PER_S * Math.max(0, dtMs) / 1000 + slack;
     }
 
     /** Offset of a parabola's lowest point from the middle sample, in samples (-0.5..0.5). */
