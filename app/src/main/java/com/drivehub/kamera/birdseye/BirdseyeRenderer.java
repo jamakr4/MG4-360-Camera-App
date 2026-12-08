@@ -35,6 +35,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     private volatile BirdseyeMesh requestedMesh;
     private volatile BirdseyeMesh wideMesh;
     public volatile boolean wideRequested,wideActive;
+    private volatile float wideZoom=1;
     public volatile String wideError;
     private BirdseyeMesh uploadedMesh;
     private volatile BirdseyeCarColor requestedCarColor = BirdseyeCarColor.PICCADILLY_BLUE;
@@ -126,6 +127,9 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     public void setMesh(BirdseyeMesh mesh) { requestedMesh = mesh; invalidateFrames(); }
     public void setWideMesh(BirdseyeMesh mesh,String error){wideMesh=mesh;wideError=error;}
     public void setWide(boolean enabled){wideRequested=enabled;}
+    public float wideZoom(){return wideZoom;}
+    /** Wide covers twice the normal extent; 2x crops back to the normal ground area. */
+    public void setWideZoom(float zoom){wideZoom=Float.isFinite(zoom)?Math.max(1,Math.min(2,zoom)):1;}
     int drawnGeneration() { return appliedGeneration; } // GL thread only
     boolean isCurrentGeneration(int generation) { return generation == resetGeneration; }
     public void invalidateFrames() { resetGeneration++; freshMask = 0; displayMask = 0; }
@@ -133,8 +137,8 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     private static final String VERTEX =
             "attribute vec2 aPosition;\n" +
             "attribute vec3 aCam0,aCam1,aCam2,aCam3;\n" +
-            "uniform vec2 uGroundHalf;varying vec3 vCam0,vCam1,vCam2,vCam3; varying vec2 vGround;\n" +
-            "void main(){gl_Position=vec4(aPosition,0.0,1.0);" +
+            "uniform vec2 uGroundHalf;uniform float uZoom;varying vec3 vCam0,vCam1,vCam2,vCam3; varying vec2 vGround;\n" +
+            "void main(){gl_Position=vec4(aPosition*uZoom,0.0,1.0);" +
             "vGround=aPosition*uGroundHalf;" +
             "vCam0=aCam0;vCam1=aCam1;vCam2=aCam2;vCam3=aCam3;}";
     private static final String FRAGMENT =
@@ -290,7 +294,10 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                 }
             }
             if(!drewThreeD) {
+            float zoom=useWide?wideZoom:1;
+            float groundWidth=mesh.groundWidth/zoom,groundHeight=mesh.groundHeight/zoom;
             GLES20.glUseProgram(program);GLES20.glDisable(GLES20.GL_DEPTH_TEST);GLES20.glDisable(GLES20.GL_BLEND);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program,"uZoom"),zoom);
             GLES20.glUniform1f(blackBoxUniform, blackBoxEnabled ? 1 : 0);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE4);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,textures[4]);
             GLES20.glUniform4f(freshUniform, visibleMask&1, (visibleMask>>1)&1, (visibleMask>>2)&1, (visibleMask>>3)&1);
@@ -305,8 +312,8 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
             RivelaBowlPass.disableAttributes();
             if(currentScene!=null) {
                 float cx=(float)currentScene.car.centerX,cy=(float)currentScene.car.centerY;
-                android.opengl.Matrix.orthoM(topMvp,0,cx-mesh.groundWidth/2,cx+mesh.groundWidth/2,
-                        cy+mesh.groundHeight/2,cy-mesh.groundHeight/2,-100,100);
+                android.opengl.Matrix.orthoM(topMvp,0,cx-groundWidth/2,cx+groundWidth/2,
+                        cy+groundHeight/2,cy-groundHeight/2,-100,100);
             }
             if(currentScene!=null&&pdcGeometry!=null&&(mask&12)!=0&&!pdcUnavailable) {
                 try {
@@ -335,7 +342,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                 }
             }
             // Compose the car once, above every ground overlay and with its original alpha silhouette.
-            if(hasCarArtwork)carPass.draw(textures[4],carArtworkGeometry,mesh.groundWidth,mesh.groundHeight);
+            if(hasCarArtwork)carPass.draw(textures[4],carArtworkGeometry,groundWidth,groundHeight);
             }
             checkGl();
             threeDActive=drewThreeD; // Publish completed-frame state, never an in-flight false pulse.
