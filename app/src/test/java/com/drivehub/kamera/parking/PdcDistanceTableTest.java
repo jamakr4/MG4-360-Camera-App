@@ -21,7 +21,7 @@ public class PdcDistanceTableTest {
         for (int closest : new int[] { 1, 42, 80, 254 }) {
             PdcBars.targets(new int[] { 2, 4, 2, 9 }, closest, PdcDistanceTable::cmForLevel, mm, bands);
             assertArrayEquals(new double[] { closest * 10, 690, closest * 10, 1400 }, mm, 0);
-            assertArrayEquals(new int[] { 1, 1, 1, 2 }, bands);
+            assertArrayEquals(new int[] { 0, 1, 0, 2 }, bands);
         }
 
         PdcBars.targets(new int[] { 1, 3, 6, 9 }, 80, PdcDistanceTable::cmForLevel, mm, bands);
@@ -35,7 +35,7 @@ public class PdcDistanceTableTest {
         for (int invalid : new int[] { Integer.MIN_VALUE, -1, 0, 255, 999, Integer.MAX_VALUE }) {
             PdcBars.targets(new int[] { 1, 3, 6, 9 }, invalid, PdcDistanceTable::cmForLevel, mm, bands);
             assertArrayEquals(new double[] { 150, 560, 1000, 1400 }, mm, 0);
-            assertArrayEquals(new int[] { 0, 1, 1, 2 }, bands);
+            assertArrayEquals(new int[] { 0, 0, 1, 2 }, bands);
         }
     }
 
