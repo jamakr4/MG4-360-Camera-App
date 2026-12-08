@@ -21,7 +21,7 @@ import java.util.List;
  * distance in cm of the closest obstacle. Rivela 360 uses that exact distance for the sector(s) at the closest level,
  * and a level-to-cm table for the others. The table is NOT included here (it comes from our analysis of the stock
  * app): pass your own mapping, e.g. measured with a cardboard box at known distances. Colour bands:
- * level 1 red, 2-6 yellow, 7-9 green.
+ * levels 1-3 red (up to ~56 cm on the MG4), 4-6 yellow (~69-100 cm), 7-9 green.
  */
 public final class PdcBars {
     /** radius of the arc centre in front of the rear bumper (mm): bars follow the bumper curve */
@@ -46,7 +46,7 @@ public final class PdcBars {
 
     /** 0 red, 1 yellow, 2 green, -1 nothing */
     public static int band(int level) {
-        return level == 1 ? 0 : (level >= 2 && level <= 6) ? 1 : (level >= 7 && level <= 9) ? 2 : -1;
+        return level >= 1 && level <= 3 ? 0 : (level >= 4 && level <= 6) ? 1 : (level >= 7 && level <= 9) ? 2 : -1;
     }
 
     /**
