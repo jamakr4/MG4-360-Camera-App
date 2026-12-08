@@ -129,20 +129,23 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     public void setMesh(BirdseyeMesh mesh) { requestedMesh = mesh; invalidateFrames(); }
     public void setWideMesh(BirdseyeMesh mesh,String error){wideMesh=mesh;wideError=error;}
     public void setWide(boolean enabled){wideRequested=enabled;}
-    /** The higher 2D view, built on demand; requested while the parking guide is on. */
-    private volatile BirdseyeMesh highMesh;
+    /** The higher 2D view, built on demand; requested while the parking guide is on. In R its variant
+     *  with the car moved up the screen, so the room behind it shows. */
+    private volatile BirdseyeMesh highMesh,highRearMesh;
     public volatile boolean highRequested;
-    public void setHighMesh(BirdseyeMesh mesh){highMesh=mesh;}
+    public void setHighMesh(BirdseyeMesh mesh){setHighMesh(mesh,null);}
+    public void setHighMesh(BirdseyeMesh mesh,BirdseyeMesh rear){highMesh=mesh;highRearMesh=rear;}
     public boolean hasHighMesh(){return highMesh!=null;}
     public void setHigh(boolean enabled){highRequested=enabled;}
     /** The 2D mesh drawn now: high over wide over normal, each only when built. */
     private BirdseyeMesh topMesh(){
-        BirdseyeMesh high=highMesh,wide=wideMesh;
-        return highRequested&&high!=null?high:wideRequested&&wide!=null?wide:requestedMesh;
+        BirdseyeMesh high=highMesh,rear=highRearMesh,wide=wideMesh;
+        if(highRequested&&high!=null)return rear!=null&&com.drivehub.kamera.parking.GuidedParkingView.reverse()?rear:high;
+        return wideRequested&&wide!=null?wide:requestedMesh;
     }
-    /** Ground width and height (mm) the 2D view spans now, centred on the car, or null before a calibration. */
+    /** Ground width, height and centre offset behind the car (mm) the 2D view spans now, or null before a calibration. */
     public float[] groundSpan(){BirdseyeMesh m=topMesh();
-        return m==null?null:new float[]{m.groundWidth,m.groundHeight};}
+        return m==null?null:new float[]{m.groundWidth,m.groundHeight,m.centerOffset};}
     int drawnGeneration() { return appliedGeneration; } // GL thread only
     boolean isCurrentGeneration(int generation) { return generation == resetGeneration; }
     public void invalidateFrames() { resetGeneration++; freshMask = 0; displayMask = 0; }
@@ -150,9 +153,9 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     private static final String VERTEX =
             "attribute vec2 aPosition;\n" +
             "attribute vec3 aCam0,aCam1,aCam2,aCam3;\n" +
-            "uniform vec2 uGroundHalf;varying vec3 vCam0,vCam1,vCam2,vCam3; varying vec2 vGround;\n" +
+            "uniform vec2 uGroundHalf;uniform float uGroundOffset;varying vec3 vCam0,vCam1,vCam2,vCam3; varying vec2 vGround;\n" +
             "void main(){gl_Position=vec4(aPosition,0.0,1.0);" +
-            "vGround=aPosition*uGroundHalf;" +
+            "vGround=aPosition*uGroundHalf+vec2(0.0,uGroundOffset);" +
             "vCam0=aCam0;vCam1=aCam1;vCam2=aCam2;vCam3=aCam3;}";
     private static final String FRAGMENT =
             "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" +
@@ -234,6 +237,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
             boolean useWide=mesh!=requestedMesh;
             GLES20.glUseProgram(program);
             GLES20.glUniform2f(GLES20.glGetUniformLocation(program,"uGroundHalf"),mesh.groundWidth/2,-mesh.groundHeight/2);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program,"uGroundOffset"),mesh.centerOffset);
             BirdseyeCarColor color=requestedCarColor;
             if (color != uploadedCarColor) uploadCarArtwork(color);
             if (mesh != uploadedMesh) {
@@ -323,7 +327,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, mesh.indexCount, GLES20.GL_UNSIGNED_SHORT, 0);
             RivelaBowlPass.disableAttributes();
             if(currentScene!=null) {
-                float cx=(float)currentScene.car.centerX,cy=(float)currentScene.car.centerY;
+                float cx=(float)currentScene.car.centerX,cy=(float)currentScene.car.centerY+mesh.centerOffset;
                 android.opengl.Matrix.orthoM(topMvp,0,cx-mesh.groundWidth/2,cx+mesh.groundWidth/2,
                         cy+mesh.groundHeight/2,cy-mesh.groundHeight/2,-100,100);
             }
@@ -354,7 +358,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
                 }
             }
             // Compose the car once, above every ground overlay and with its original alpha silhouette.
-            if(hasCarArtwork)carPass.draw(textures[4],carArtworkGeometry,mesh.groundWidth,mesh.groundHeight);
+            if(hasCarArtwork)carPass.draw(textures[4],carArtworkGeometry,mesh.groundWidth,mesh.groundHeight,mesh.centerOffset);
             }
             checkGl();
             threeDActive=drewThreeD; // Publish completed-frame state, never an in-flight false pulse.

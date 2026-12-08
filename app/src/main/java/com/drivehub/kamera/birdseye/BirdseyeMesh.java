@@ -20,24 +20,32 @@ public final class BirdseyeMesh {
     public final int indexCount = COLS * ROWS * 6;
     public final int coveredVertices;
     public final float groundWidth,groundHeight;
+    /** How far (mm, + toward the rear) the view centre sits behind the car centre; 0 except in the reversing high view. */
+    public final float centerOffset;
 
     /** Field of view of the wide 2D view, and of the higher one the parking guide uses. */
     public static final float WIDE_SCALE=2,HIGH_SCALE=3;
+    /** Share of the high view's height the reversing variant moves its centre rearward: the car sits at
+     *  one third from the top, leaving two thirds of the screen behind it. ponytail: owner-tuned starting value. */
+    public static final float REAR_SHIFT=1f/6;
     public BirdseyeMesh(BirdseyeCalibration calibration) {
         this(calibration,null,1);
     }
     /** Same Rivela bowl surface as 3D, resampled into a fixed top-view grid at twice the normal field of view. */
     public BirdseyeMesh(RivelaScene wideScene) {this(wideScene.calibration,wideScene,WIDE_SCALE);}
     /** The same bowl at scale times the normal field of view. */
-    public BirdseyeMesh(RivelaScene wideScene,float scale) {this(wideScene.calibration,wideScene,scale);}
-    private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene,float scale) {
-        groundWidth=GROUND_WIDTH*scale;groundHeight=GROUND_HEIGHT*scale;
+    public BirdseyeMesh(RivelaScene wideScene,float scale) {this(wideScene.calibration,wideScene,scale,0);}
+    /** The same bowl, with the view centre shift times the view height behind the car. */
+    public BirdseyeMesh(RivelaScene wideScene,float scale,float shift) {this(wideScene.calibration,wideScene,scale,shift);}
+    private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene,float scale) {this(calibration,wideScene,scale,0);}
+    private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene,float scale,float shift) {
+        groundWidth=GROUND_WIDTH*scale;groundHeight=GROUND_HEIGHT*scale;centerOffset=groundHeight*shift;
         vertices = ByteBuffer.allocateDirect((COLS+1)*(ROWS+1)*FLOATS*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         indices = ByteBuffer.allocateDirect(indexCount*2).order(ByteOrder.nativeOrder()).asShortBuffer();
         int covered = 0;
         for (int row = 0; row <= ROWS; row++) for (int col = 0; col <= COLS; col++) {
             float nx = 2f*col/COLS-1, ny = 1-2f*row/ROWS;
-            double x = calibration.centerX + nx*groundWidth/2, y = calibration.centerY - ny*groundHeight/2;
+            double x = calibration.centerX + nx*groundWidth/2, y = calibration.centerY + centerOffset - ny*groundHeight/2;
             double z=wideScene==null?0:com.drivehub.kamera.rivela.Bowl.surfaceZ(wideScene.car,x,y,
                     RivelaScene.GUIDANCE_FLAT_MM,com.drivehub.kamera.rivela.Bowl.CURVE_MM);
             double[] preference=wideScene==null?null:com.drivehub.kamera.rivela.Bowl.preference(wideScene.car,x,y,
@@ -68,7 +76,7 @@ public final class BirdseyeMesh {
 
     private BirdseyeMesh(FloatBuffer vertices,int coveredVertices,float groundWidth,float groundHeight) {
         this.vertices=vertices;this.coveredVertices=coveredVertices;
-        this.groundWidth=groundWidth;this.groundHeight=groundHeight;
+        this.groundWidth=groundWidth;this.groundHeight=groundHeight;centerOffset=0;
         indices = ByteBuffer.allocateDirect(indexCount*2).order(ByteOrder.nativeOrder()).asShortBuffer();
         fillIndices(indices);indices.position(0);
     }
