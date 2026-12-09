@@ -65,6 +65,7 @@ public final class GuidedParkingView extends FrameLayout {
 
     // Main thread.
     private boolean active;
+    public boolean isGuiding() { return active; }
     private double[] downCar, moveCar;
     private boolean dragging;
 

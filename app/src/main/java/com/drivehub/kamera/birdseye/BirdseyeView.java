@@ -99,6 +99,7 @@ public final class BirdseyeView extends FrameLayout {
         renderer.setBlackBoxEnabled(UiPrefs.isBirdseyeBlackBoxEnabled(prefs));
         gl.requestRender();
     }
+    boolean isThreeD() { return renderer.threeDRequested; }
     private void applyMode() {
         boolean mode=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false);
         renderer.setThreeD(mode);
@@ -382,7 +383,8 @@ public final class BirdseyeView extends FrameLayout {
                 !prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_GUIDES,true)).apply());
         GestureDetector gestures=new GestureDetector(context,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent e){return true;}
-            @Override public boolean onDoubleTap(MotionEvent e){renderer.orbit.reset();return true;}
+            // Double tap belongs to MainCameraLayout (full screen); a long press resets the 3D view.
+            @Override public void onLongPress(MotionEvent e){renderer.orbit.reset();}
             @Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){renderer.orbit.rotate(-dx,-dy);return true;}
         });
         ScaleGestureDetector scale=new ScaleGestureDetector(context,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
