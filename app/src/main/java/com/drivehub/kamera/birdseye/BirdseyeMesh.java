@@ -23,15 +23,16 @@ public final class BirdseyeMesh {
     /** How far (mm, + toward the rear) the view centre sits behind the car centre; 0 except in the reversing high view. */
     public final float centerOffset;
 
-    /** Field of view of the wide 2D view, and of the higher one the parking guide uses. */
-    public static final float WIDE_SCALE=2,HIGH_SCALE=3;
+    /** Field of view of the wide 2D view, and of the higher one the parking guide uses. Wide matches the
+     *  OEM top view: the car fills about 40 % of the height (owner comparison 2026-12-09). */
+    public static final float WIDE_SCALE=1.5f,HIGH_SCALE=3;
     /** Share of the high view's height the reversing variant moves its centre rearward: the car sits at
      *  one third from the top, leaving two thirds of the screen behind it. ponytail: owner-tuned starting value. */
     public static final float REAR_SHIFT=1f/6;
     public BirdseyeMesh(BirdseyeCalibration calibration) {
         this(calibration,null,1);
     }
-    /** Same Rivela bowl surface as 3D, resampled into a fixed top-view grid at twice the normal field of view. */
+    /** Same Rivela bowl surface as 3D, resampled into a fixed top-view grid at WIDE_SCALE times the normal field of view. */
     public BirdseyeMesh(RivelaScene wideScene) {this(wideScene.calibration,wideScene,WIDE_SCALE);}
     /** The same bowl at scale times the normal field of view. */
     public BirdseyeMesh(RivelaScene wideScene,float scale) {this(wideScene.calibration,wideScene,scale,0);}

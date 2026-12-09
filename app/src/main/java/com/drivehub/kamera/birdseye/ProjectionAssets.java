@@ -27,7 +27,7 @@ public final class ProjectionAssets {
     }
     private static long ms(long startedNs) {return (System.nanoTime()-startedNs)/1_000_000;}
     static String key(BirdseyeCalibration calibration) {
-        return "projection-v2-wide2x:"+calibration.sha256+":"+BirdseyeMesh.COLS+":"+BirdseyeMesh.ROWS
+        return "projection-v2-wide"+BirdseyeMesh.WIDE_SCALE+"x:"+calibration.sha256+":"+BirdseyeMesh.COLS+":"+BirdseyeMesh.ROWS
                 +":"+BirdseyeMesh.GROUND_WIDTH+":"+BirdseyeMesh.GROUND_HEIGHT+":"+BirdseyeMesh.CAR_WIDTH
                 +":"+BirdseyeMesh.CAR_LENGTH+":"+RivelaScene.BOWL_THETA+":"+RivelaScene.BOWL_RINGS
                 +":"+RivelaScene.GUIDANCE_FLAT_MM+":"+com.drivehub.kamera.rivela.Bowl.CURVE_MM
