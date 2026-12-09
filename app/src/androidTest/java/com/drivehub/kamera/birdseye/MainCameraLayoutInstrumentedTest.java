@@ -1,6 +1,8 @@
 package com.drivehub.kamera.birdseye;
 
+import android.view.MotionEvent;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
@@ -51,6 +53,37 @@ public class MainCameraLayoutInstrumentedTest {
             for(int i=0;i<3;i++){scenario.moveToState(Lifecycle.State.CREATED);scenario.moveToState(Lifecycle.State.RESUMED);}
             scenario.recreate();InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(a->assertPanels(a.findViewById(R.id.main)));
+        }
+    }
+    private static void doubleTap(View root,float x,float y) {
+        long t=android.os.SystemClock.uptimeMillis();
+        for(long[] e:new long[][]{{0,MotionEvent.ACTION_DOWN},{50,MotionEvent.ACTION_UP},{150,MotionEvent.ACTION_DOWN},{200,MotionEvent.ACTION_UP}}) {
+            MotionEvent m=MotionEvent.obtain(t,t+e[0],(int)e[1],x,y,0);root.dispatchTouchEvent(m);m.recycle();
+        }
+    }
+    @Test public void doubleTapFillsTheBoxWithOnePanelAndAnotherRestoresAllThree() {
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(a->{
+                MainCameraLayout root=new MainCameraLayout(a,null);
+                FrameLayout side=new FrameLayout(a);side.setId(R.id.sideCameraPanel);root.addView(side);
+                View button=new View(a);button.setClickable(true);side.addView(button,new FrameLayout.LayoutParams(100,100));
+                for(int id:new int[]{R.id.mainCameraPanel,R.id.birdseyeView}){View v=new View(a);v.setId(id);root.addView(v);}
+                Runnable layout=()->{root.measure(View.MeasureSpec.makeMeasureSpec(1920,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(720,View.MeasureSpec.EXACTLY));root.layout(0,0,1920,720);};
+                layout.run();
+                doubleTap(root,1000,300);layout.run();
+                View center=root.findViewById(R.id.mainCameraPanel);
+                // The car's 720-high window: 930x640 reference shape scaled to 1046x720, centred, not stretched.
+                assertEquals(437,center.getLeft());assertEquals(1046,center.getWidth());assertEquals(720,center.getHeight());
+                assertEquals(View.INVISIBLE,side.getVisibility());
+                assertEquals(View.INVISIBLE,root.findViewById(R.id.birdseyeView).getVisibility());
+                doubleTap(root,200,300);layout.run();
+                assertPanels(root);
+                for(int i=0;i<3;i++)assertEquals(View.VISIBLE,root.getChildAt(i).getVisibility());
+                // A double tap on a button inside a panel stays the button's.
+                doubleTap(root,50,50);layout.run();
+                assertPanels(root);assertEquals(View.VISIBLE,center.getVisibility());
+            });
         }
     }
     @Test public void nativeBirdseyeRespectsOemGateAndRejectsInvalidOwnersAndBuffers() {
