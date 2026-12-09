@@ -142,6 +142,8 @@ public final class BirdseyeView extends FrameLayout {
             try {
                 BirdseyeMesh high=new BirdseyeMesh(s,BirdseyeMesh.HIGH_SCALE);
                 main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high);gl.requestRender();}});
+                BirdseyeMesh rear=new BirdseyeMesh(s,BirdseyeMesh.HIGH_SCALE,BirdseyeMesh.REAR_SHIFT);
+                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high,rear);gl.requestRender();}});
             } catch (RuntimeException failure) {
                 com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","high view unavailable: "+failure.getMessage());
             } finally {

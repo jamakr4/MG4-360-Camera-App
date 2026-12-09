@@ -15,6 +15,20 @@ public class BirdseyeWideMeshTest {
         assertEquals(normal.groundWidth*3,high.groundWidth,0);assertEquals(normal.groundHeight*3,high.groundHeight,0);
         assertTrue(high.coveredVertices>0);
     }
+    @Test public void theReversingHighViewMovesItsCentreBehindTheCar() {
+        BirdseyeSynthetic frames=new BirdseyeSynthetic();double flat=RivelaScene.GUIDANCE_FLAT_MM;
+        RivelaScene scene=new RivelaScene(frames.calibration,flat);
+        BirdseyeMesh high=new BirdseyeMesh(scene,BirdseyeMesh.HIGH_SCALE),
+                rear=new BirdseyeMesh(scene,BirdseyeMesh.HIGH_SCALE,BirdseyeMesh.REAR_SHIFT);
+        assertEquals(0,high.centerOffset,0);assertEquals(high.groundHeight/6,rear.centerOffset,1e-3);
+        assertEquals(high.groundHeight,rear.groundHeight,0);assertTrue(rear.coveredVertices>0);
+        // The bottom row (ny=-1) samples the ground offset+half a view behind the car centre.
+        int at=(BirdseyeMesh.ROWS*(BirdseyeMesh.COLS+1)+BirdseyeMesh.COLS/2)*BirdseyeMesh.FLOATS;
+        double x=scene.car.centerX+rear.vertices.get(at)*rear.groundWidth/2;
+        double y=scene.car.centerY+rear.centerOffset+rear.groundHeight/2;
+        double[] p=new double[3];scene.camera(3).projectWorld(x,y,Bowl.surfaceZ(scene.car,x,y,flat,Bowl.CURVE_MM),p);
+        assertEquals(Math.max(-10000,Math.min(10000,p[0])),rear.vertices.get(at+2+3*3),.002);
+    }
     @Test public void wideViewDoublesTheFieldOfViewAndUsesTheBowlCameraCoordinates() {
         double flat=RivelaScene.GUIDANCE_FLAT_MM;
         BirdseyeSynthetic frames=new BirdseyeSynthetic();RivelaScene scene=new RivelaScene(frames.calibration,flat);

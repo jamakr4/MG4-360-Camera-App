@@ -132,7 +132,7 @@ public final class GuidedParkingView extends FrameLayout {
         List<double[]> memory = new ArrayList<>(), raised = new ArrayList<>();
     }
 
-    /** span: the ground width and height (mm) the 2D view shows, centred on the car. */
+    /** span: the ground width and height (mm) the 2D view shows, and how far its centre sits behind the car's. */
     public GuidedParkingView(Context context, Supplier<float[]> span) {
         super(context);
         this.span = span;
@@ -658,7 +658,8 @@ public final class GuidedParkingView extends FrameLayout {
         return w.fresh(now) ? w.rawDegrees : Float.NaN;
     }
 
-    private static boolean reverse() {
+    /** R engaged; the 2D renderer reads it too, so its view and these overlays agree. */
+    public static boolean reverse() {
         com.drivehub.kamera.steering.GearSnapshot g = com.drivehub.kamera.signal.SignalService.guidanceGear();
         return g.gear == 2 || g.gear == 0 && com.drivehub.kamera.signal.SignalService.isReverseActive();
     }
@@ -670,14 +671,14 @@ public final class GuidedParkingView extends FrameLayout {
     }
 
     private float py(double y, float[] s) {
-        return (float) ((0.5 + y / s[1]) * getHeight());
+        return (float) ((0.5 + (y - s[2]) / s[1]) * getHeight());
     }
 
     private double[] toCar(float x, float y) {
         float[] s = span.get();
         if (s == null || getWidth() == 0 || getHeight() == 0)
             return null;
-        return new double[] { (x / getWidth() - 0.5) * s[0], (y / getHeight() - 0.5) * s[1] };
+        return new double[] { (x / getWidth() - 0.5) * s[0], (y / getHeight() - 0.5) * s[1] + s[2] };
     }
 
     @Override protected void onDraw(Canvas canvas) {
