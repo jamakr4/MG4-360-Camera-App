@@ -10,7 +10,6 @@ import android.os.SystemClock;
 import com.drivehub.kamera.birdseye.RivelaScene;
 import com.drivehub.kamera.rivela.GroundProjector;
 import com.drivehub.kamera.rivela.PdcBars;
-import com.drivehub.kamera.settings.UiPrefs;
 import com.drivehub.kamera.steering.RearGuidelines;
 import com.drivehub.kamera.steering.SteeringGuidance;
 import com.drivehub.kamera.steering.WheelGuides;
@@ -21,12 +20,12 @@ import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
-/** Two white, ground-projected side guides over the mirrored main rear camera. */
+/** Body bands and thin mirror guides over the mirrored main rear camera. */
 public final class RearGuidelineView extends View {
-    private final android.content.SharedPreferences prefs;
     private final RearGuidelines geometry=new RearGuidelines();
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Path> paths=new ArrayList<>();
+    private final List<Integer> colors=new ArrayList<>();
     private Supplier<RivelaScene> calibratedScene=()->null;
     private LongFunction<SteeringGuidance.Frame> guidance=now->null;
     private BooleanSupplier rearShown=()->false;
@@ -34,8 +33,7 @@ public final class RearGuidelineView extends View {
     private boolean active;
     private RivelaScene cachedScene;
     private double cachedCurvature=Double.NaN;
-    private int cachedWidth,cachedViewWidth,cachedViewHeight;
-    private WheelGuides.Geometry cachedGeometry;
+    private int cachedViewWidth,cachedViewHeight;
     private final Runnable tick=new Runnable() {
         @Override public void run() {
             if(!active)return;
@@ -45,8 +43,6 @@ public final class RearGuidelineView extends View {
 
     public RearGuidelineView(Context context,AttributeSet attrs) {
         super(context,attrs);
-        prefs=UiPrefs.getPrefs(context);
-        paint.setColor(RearGuidelines.COLOR);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
     public void bind(Supplier<RivelaScene> scene,LongFunction<SteeringGuidance.Frame> guidance,
@@ -56,7 +52,7 @@ public final class RearGuidelineView extends View {
     }
     public void resumeDisplay() {active=true;removeCallbacks(tick);postOnAnimation(tick);}
     public void pauseDisplay() {
-        active=false;removeCallbacks(tick);paths.clear();cachedScene=null;invalidate();
+        active=false;removeCallbacks(tick);paths.clear();colors.clear();cachedScene=null;invalidate();
     }
     @Override protected void onDetachedFromWindow() {pauseDisplay();super.onDetachedFromWindow();}
 
@@ -69,24 +65,24 @@ public final class RearGuidelineView extends View {
         if(scene==null)return;
         SteeringGuidance.Frame frame=guidance.apply(SystemClock.elapsedRealtime());
         if(frame==null||!frame.guidanceAvailable||frame.direction!=WheelGuides.Direction.REVERSE)return;
-        int width=UiPrefs.getParkingGuideWidthMm(prefs);
-        WheelGuides.Geometry type=UiPrefs.getParkingGuideGeometry(prefs);
-        if(scene!=cachedScene||frame.wheels.curvaturePerMm!=cachedCurvature||width!=cachedWidth
-                ||type!=cachedGeometry||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
-            paths.clear();
-            for(PdcBars.Bar line:geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY,width,type)) {
+        if(scene!=cachedScene||frame.wheels.curvaturePerMm!=cachedCurvature
+                ||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
+            paths.clear();colors.clear();
+            for(PdcBars.Bar line:geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY)) {
                 for(float[] polygon:GroundProjector.band(scene.camera(3),line.xy,line.widthMm)) {
                     Path path=new Path();
                     for(int i=0;i<polygon.length;i+=2) {
                         float[] p=PdcOverlayView.imageToView(polygon[i],polygon[i+1],getWidth(),getHeight());
                         if(i==0)path.moveTo(p[0],p[1]);else path.lineTo(p[0],p[1]);
                     }
-                    path.close();paths.add(path);
+                    path.close();paths.add(path);colors.add(line.color);
                 }
             }
-            cachedScene=scene;cachedCurvature=frame.wheels.curvaturePerMm;cachedWidth=width;
-            cachedGeometry=type;cachedViewWidth=getWidth();cachedViewHeight=getHeight();
+            cachedScene=scene;cachedCurvature=frame.wheels.curvaturePerMm;
+            cachedViewWidth=getWidth();cachedViewHeight=getHeight();
         }
-        for(Path path:paths)canvas.drawPath(path,paint);
+        for(int i=0;i<paths.size();i++) {
+            paint.setColor(colors.get(i));canvas.drawPath(paths.get(i),paint);
+        }
     }
 }
