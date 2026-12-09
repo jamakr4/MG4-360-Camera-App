@@ -60,11 +60,15 @@ public final class PdcReader {
     public static String diagnostic() {
         return sourceState + "\n" + latest.diagnostic(SystemClock.elapsedRealtime())
                 + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors only; not calibrated"
+                + "\nRCTA left/right: " + RearCrossTraffic.level(RearCrossTraffic.LEFT, SystemClock.elapsedRealtime())
+                + "/" + RearCrossTraffic.level(RearCrossTraffic.RIGHT, SystemClock.elapsedRealtime())
                 + "\n" + PdcOverlayView.projectionDiagnostic();
     }
 
     private final Source source;
     private final FrontSource front;
+    /** Only the real reader has one; test readers leave the shared RCTA state alone. */
+    private AroundViewFrontSource crossTraffic;
     private final BooleanSupplier reverse, window;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -77,6 +81,7 @@ public final class PdcReader {
     public PdcReader(Context context, Listener listener) {
         this(new SystemPropertyPdcSource(), frontChain(context), SignalService::isReverseActive,
                 PdcReader::pdcWindow, listener);
+        crossTraffic = new AroundViewFrontSource(context);
     }
 
     /** Car property first (SAIC's own call), then the around-view hub, then AVM system properties. */
@@ -115,6 +120,10 @@ public final class PdcReader {
         io.post(source::close);
         if (front != null)
             io.post(front::close);
+        if (crossTraffic != null) {
+            io.post(crossTraffic::close);
+            RearCrossTraffic.set(null, SystemClock.elapsedRealtime());
+        }
     }
 
     public void close() {
@@ -156,6 +165,12 @@ public final class PdcReader {
                 state = source.diagnostic();
             } else
                 source.close();
+            if (crossTraffic != null) {
+                if (inReverse)
+                    RearCrossTraffic.set(crossTraffic.rearCarWarnings(), SystemClock.elapsedRealtime());
+                else
+                    crossTraffic.close();
+            }
             long now = SystemClock.elapsedRealtime();
             if (value == null || !value.fresh(now))
                 value = PdcSnapshot.EMPTY;

@@ -27,6 +27,23 @@ final class AroundViewFrontSource implements PdcReader.FrontSource {
     }
 
     @Override public int[] read() {
+        int[] tail = tail();
+        if (tail == null)
+            return null;
+        int[] values = new int[5];
+        System.arraycopy(tail, AroundViewProbe.TAIL_FRONT, values, 0, 4);
+        values[4] = tail[AroundViewProbe.TAIL_FRONT_CLOSEST];
+        return values;
+    }
+
+    /** Left then right rear cross-traffic warning levels, or null when unavailable. */
+    int[] rearCarWarnings() {
+        int[] tail = tail();
+        return tail == null ? null
+                : new int[] { tail[AroundViewProbe.TAIL_LEFT_REAR_CAR], tail[AroundViewProbe.TAIL_LEFT_REAR_CAR + 1] };
+    }
+
+    private int[] tail() {
         try {
             if (!bound) {
                 bound = app.bindService(AroundViewProbe.intent(), connection, Context.BIND_AUTO_CREATE);
@@ -51,10 +68,7 @@ final class AroundViewFrontSource implements PdcReader.FrontSource {
                 return null;
             }
             state = "connected";
-            int[] values = new int[5];
-            System.arraycopy(tail, AroundViewProbe.TAIL_FRONT, values, 0, 4);
-            values[4] = tail[AroundViewProbe.TAIL_FRONT_CLOSEST];
-            return values;
+            return tail;
         } catch (Exception | LinkageError failure) {
             service = null;
             state = failure.getClass().getSimpleName() + ": " + failure.getMessage();
