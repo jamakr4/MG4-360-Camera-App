@@ -211,7 +211,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
             this, appearanceController, otaController, this::applyWarningVisibility);
     private final SharedPreferences.OnSharedPreferenceChangeListener cameraAccessListener = (prefs, key) -> {
         if (UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED.equals(key) || UiPrefs.KEY_OEM_AVM_ACTIVE.equals(key)
-                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) startPreviewIfReady();
+                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_OEM_MANUAL_VISIT.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) startPreviewIfReady();
     };
 
     public static void setSettingsDialogOpen(boolean open) {

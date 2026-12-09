@@ -40,7 +40,7 @@ public class TileViewActivity extends AppCompatActivity {
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener = (sharedPreferences,
             key) -> {
         if (UiPrefs.KEY_OEM_AVM_ACTIVE.equals(key) || UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED.equals(key)
-                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) runOnUiThread(this::refreshPreviews);
+                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_OEM_MANUAL_VISIT.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) runOnUiThread(this::refreshPreviews);
         if (UiPrefs.KEY_TILE_CORNER_RADIUS.equals(key)) {
             applyCornerRadius();
         }

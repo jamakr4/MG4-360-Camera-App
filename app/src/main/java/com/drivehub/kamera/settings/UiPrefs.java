@@ -158,6 +158,9 @@ public final class UiPrefs {
     public static final String KEY_EXTERNAL_CAMERA_PAUSED = "externalCameraPaused";
     public static final String KEY_OEM_AVM_COEXIST = "oemCoexist";
     public static final String KEY_OEM_TAKEOVER_YIELD = "oemTakeoverYield";
+    /** Exclusive mode, outside R: the driver opened the OEM 360 screen (Settings). Cleared when it
+     *  stops or in R, where exclusive mode takes the cameras back. */
+    public static final String KEY_OEM_MANUAL_VISIT = "oemManualVisit";
     public static final String KEY_OEM_AVM_ACTIVE = "oemAvmActive";
     public static final String KEY_OEM_CAMERA_ACCESS_BLOCKED = "oemCameraAccessBlocked";
     private static final String LEGACY_AVM_PREFS_NAME = "AVM_Settings";
@@ -425,6 +428,16 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_OEM_AVM_COEXIST, true);
     }
 
+    /** The OEM may own the cameras now: coexist is on, or the driver is visiting the OEM screen. */
+    public static boolean isOemAllowed(SharedPreferences prefs) {
+        return isOemAvmCoexistEnabled(prefs) || prefs.getBoolean(KEY_OEM_MANUAL_VISIT, false);
+    }
+
+    public static void setOemManualVisit(SharedPreferences prefs, boolean visiting) {
+        if (prefs.getBoolean(KEY_OEM_MANUAL_VISIT, false) != visiting)
+            prefs.edit().putBoolean(KEY_OEM_MANUAL_VISIT, visiting).commit();
+    }
+
     public static void setOemAvmCoexistEnabled(SharedPreferences prefs, boolean enabled) {
         SharedPreferences.Editor editor = prefs.edit().putBoolean(KEY_OEM_AVM_COEXIST, enabled);
         editor.apply();
@@ -435,13 +448,13 @@ public final class UiPrefs {
     }
 
     public static boolean shouldYieldToOem(SharedPreferences prefs) {
-        return isOemAvmCoexistEnabled(prefs) || prefs.getBoolean(KEY_OEM_TAKEOVER_YIELD, false);
+        return isOemAllowed(prefs) || prefs.getBoolean(KEY_OEM_TAKEOVER_YIELD, false);
     }
 
     public static boolean isOemCameraAccessBlocked(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_EXTERNAL_CAMERA_PAUSED, false)
                 || prefs.getBoolean(KEY_OEM_TAKEOVER_YIELD, false)
-                || isOemAvmCoexistEnabled(prefs) && (isOemAvmActive(prefs)
+                || isOemAllowed(prefs) && (isOemAvmActive(prefs)
                 || prefs.getBoolean(KEY_OEM_CAMERA_ACCESS_BLOCKED, false));
     }
 

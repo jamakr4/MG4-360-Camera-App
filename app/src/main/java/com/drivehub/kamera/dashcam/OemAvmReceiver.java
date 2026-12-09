@@ -35,8 +35,15 @@ public class OemAvmReceiver extends BroadcastReceiver {
         SharedPreferences prefs = UiPrefs.getPrefs(context);
         boolean coexistEnabled = UiPrefs.shouldYieldToOem(prefs);
         if (!coexistEnabled) {
-            if(ACTION_OEM_LAUNCH.equals(action)||ACTION_AVM_START.equals(action))SignalService.onExclusiveOemStart();
-            return;
+            boolean start = ACTION_OEM_LAUNCH.equals(action) || ACTION_AVM_START.equals(action);
+            if (!start) return;
+            if (SignalService.isReverseActive()) {
+                SignalService.onExclusiveOemStart();
+                return;
+            }
+            // Outside R this is the driver opening the OEM 360 screen (Settings): exclusive mode
+            // only owns the reversing cameras, so hand them over for this visit as coexist does.
+            UiPrefs.setOemManualVisit(prefs, true);
         }
         int startMessage = intent.getIntExtra(EXTRA_START_MESSAGE, Integer.MIN_VALUE);
         DevRuntimeLog.add("OemAvmReceiver", "received " + action
