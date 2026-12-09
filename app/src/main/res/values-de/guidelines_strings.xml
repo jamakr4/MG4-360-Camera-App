@@ -18,7 +18,7 @@
     <string name="guidelines_geometry">Linientyp</string>
     <string name="guidelines_geometry_axles">Achsbahnen</string>
     <string name="guidelines_geometry_front_bumper">Frontstoßstange berücksichtigen</string>
-    <string name="guidelines_geometry_hint">Achsbahnen oder Frontstoßstange und Karosserieüberhänge in 2D/3D berücksichtigen, vorwärts und rückwärts. Die gewählte Breite gilt für beide Typen. Die Heckkamera nutzt feste Karosserie- und Spiegellinien.</string>
+    <string name="guidelines_geometry_hint">Achsbahnen oder Frontstoßstange und Karosserieüberhänge berücksichtigen, vorwärts und rückwärts. Gilt für 2D/3D und beide Linienpaare der Heckkamera. Die Heckkamera nutzt immer feste Karosserie- und Spiegelbreiten.</string>
     <string name="guidelines_forward_horizon">Vorwärts: %1$d mm Gesamtbreite · 3 m Weg der Hinterachse.</string>
     <string name="guidelines_reverse_horizon">Rückwärts: %1$d mm Gesamtbreite · OEM-Spurtiefe der Achsbahnen.</string>
     <string name="guidelines_width_mirrors_short">Spiegel</string>

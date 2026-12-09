@@ -18,7 +18,7 @@
     <string name="guidelines_geometry">Line type</string>
     <string name="guidelines_geometry_axles">Axle paths</string>
     <string name="guidelines_geometry_front_bumper">Include front bumper</string>
-    <string name="guidelines_geometry_hint">Choose axle paths or include the front bumper and body overhangs in 2D/3D, in forward and reverse. The selected width applies to both types. The rear camera uses fixed body and mirror guides.</string>
+    <string name="guidelines_geometry_hint">Choose axle paths or include the front bumper and body overhangs, in forward and reverse. Applies to 2D/3D and both rear-camera guide pairs. The rear camera always uses fixed body and mirror widths.</string>
     <string name="guidelines_forward_horizon">Forward: %1$d mm overall width · 3 m rear-axle travel.</string>
     <string name="guidelines_reverse_horizon">Reverse: %1$d mm overall width · OEM axle-guide depth.</string>
     <string name="guidelines_width_mirrors_short">Mirrors</string>

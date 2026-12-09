@@ -18,7 +18,7 @@
     <string name="guidelines_geometry">Typ čar</string>
     <string name="guidelines_geometry_axles">Dráhy náprav</string>
     <string name="guidelines_geometry_front_bumper">Zohlednit přední nárazník</string>
-    <string name="guidelines_geometry_hint">Dráhy náprav, nebo přední nárazník a převisy karoserie ve 2D/3D, vpřed i vzad. Zvolená šířka platí pro oba typy. Zadní kamera používá pevné dráhy karoserie a zrcátek.</string>
+    <string name="guidelines_geometry_hint">Dráhy náprav, nebo přední nárazník a převisy karoserie, vpřed i vzad. Platí pro 2D/3D i oba páry drah zadní kamery. Zadní kamera vždy používá pevnou šířku karoserie a zrcátek.</string>
     <string name="guidelines_forward_horizon">Vpřed: celková šířka %1$d mm · dráha zadní nápravy 3 m.</string>
     <string name="guidelines_reverse_horizon">Vzad: celková šířka %1$d mm · hloubka OEM drah náprav.</string>
     <string name="guidelines_width_mirrors_short">Zrcátka</string>

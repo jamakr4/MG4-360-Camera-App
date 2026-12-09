@@ -18,7 +18,7 @@
     <string name="guidelines_geometry">Type de trajectoire</string>
     <string name="guidelines_geometry_axles">Trajectoires des essieux</string>
     <string name="guidelines_geometry_front_bumper">Inclure le pare-chocs avant</string>
-    <string name="guidelines_geometry_hint">Essieux seuls ou pare-chocs avant et porte-à-faux en 2D/3D, en marche avant et arrière. La largeur choisie s’applique aux deux types. La caméra arrière utilise des trajectoires fixes pour la carrosserie et les rétroviseurs.</string>
+    <string name="guidelines_geometry_hint">Essieux seuls ou pare-chocs avant et porte-à-faux, en marche avant et arrière. Ce choix s’applique aux vues 2D/3D et aux deux paires de trajectoires de la caméra arrière. Les largeurs de carrosserie et des rétroviseurs restent fixes dans la caméra arrière.</string>
     <string name="guidelines_forward_horizon">Marche avant : largeur totale %1$d mm · déplacement de l’essieu arrière de 3 m.</string>
     <string name="guidelines_reverse_horizon">Marche arrière : largeur totale %1$d mm · profondeur OEM des trajectoires des essieux.</string>
     <string name="guidelines_width_mirrors_short">Rétros</string>

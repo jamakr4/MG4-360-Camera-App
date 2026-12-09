@@ -62,22 +62,25 @@ public class RearGuidelineInstrumentedTest {
 
     @Test public void straightAndBothLocksDrawTranslucentBodyBandsAndThinWhiteMirrorLines() {
         ui(()->{try(Fixture f=new Fixture()) {
-            for(float angle:new float[]{0,-516.95f,516.95f}) {
-                f.guidance.reset();f.raw=angle;int[] pixels=f.pixels();int white=0,body=0,edges=0;
-                for(int pixel:pixels)if((pixel>>>24)!=0) {
-                    assertEquals(0xFFFFFF,pixel&0xFFFFFF);
-                    if((pixel>>>24)==255)white++;
-                    else if((pixel>>>24)==102)body++;else edges++;
+            for(String type:new String[]{"front_bumper","axles"}) {
+                f.prefs.edit().putString(f.keys[2],type).commit();
+                for(float angle:new float[]{0,-516.95f,516.95f}) {
+                    f.guidance.reset();f.raw=angle;int[] pixels=f.pixels();int white=0,body=0,edges=0;
+                    for(int pixel:pixels)if((pixel>>>24)!=0) {
+                        assertEquals(0xFFFFFF,pixel&0xFFFFFF);
+                        if((pixel>>>24)==255)white++;
+                        else if((pixel>>>24)==102)body++;else edges++;
+                    }
+                    assertTrue(white>10);assertTrue(body>10);assertTrue(edges>10);
+                    Bitmap image=f.render();
+                    try(java.io.OutputStream out=new java.io.FileOutputStream(
+                            new java.io.File(f.context.getCacheDir(),"rear-guidelines-"+type+"-"+(int)angle+".png"))) {
+                        assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,out));
+                    }catch(java.io.IOException e){throw new AssertionError(e);}finally{image.recycle();}
+                    // Perspective can join antialiased edges at lock in this small projection.
+                    // At straight, all four guides must be separated by visible gaps.
+                    if(angle==0)assertEquals("Two separate guides per side",4,components(pixels,720));
                 }
-                assertTrue(white>10);assertTrue(body>10);assertTrue(edges>10);
-                Bitmap image=f.render();
-                try(java.io.OutputStream out=new java.io.FileOutputStream(
-                        new java.io.File(f.context.getCacheDir(),"rear-guidelines-"+(int)angle+".png"))) {
-                    assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,out));
-                }catch(java.io.IOException e){throw new AssertionError(e);}finally{image.recycle();}
-                // Perspective can join antialiased edges at lock in this small projection.
-                // At straight, all four guides must be separated by visible gaps.
-                if(angle==0)assertEquals("Two separate guides per side",4,components(pixels,720));
             }
         }});
     }
@@ -97,24 +100,34 @@ public class RearGuidelineInstrumentedTest {
             f.view.resumeDisplay();assertTrue(f.count()>0);
         }});
     }
-    @Test public void surroundWidthGeometryAndStyleDoNotChangeRearGuidesWhileResizeRebuildsPaths() {
+    @Test public void widthAndStyleDoNotChangeEitherGeometryWhileResizeRebuildsPaths() {
         ui(()->{try(Fixture f=new Fixture()) {
-            int[] original=f.pixels();
-            for(String style:new String[]{"lines","simple","outer_lines"}) {
-                f.prefs.edit().putString(f.keys[3],style).commit();assertArrayEquals(original,f.pixels());
+            for(String type:new String[]{"front_bumper","axles"}) {
+                f.prefs.edit().putString(f.keys[0],"mirrors").putString(f.keys[2],type).commit();
+                f.guidance.reset();f.raw=516.95f;
+                int[] original=f.pixels();
+                for(String style:new String[]{"lines","simple","outer_lines"}) {
+                    f.prefs.edit().putString(f.keys[3],style).commit();assertArrayEquals(original,f.pixels());
+                }
+                f.prefs.edit().putString(f.keys[0],"body").commit();assertArrayEquals(original,f.pixels());
+                f.prefs.edit().putString(f.keys[0],"custom").putInt(f.keys[1],2500).commit();
+                assertArrayEquals(original,f.pixels());
+                f.view.layout(0,0,930,640);assertTrue(f.count()>0);
+                f.view.layout(0,0,720,480);assertArrayEquals(original,f.pixels());
             }
-            f.prefs.edit().putString(f.keys[0],"body").commit();assertArrayEquals(original,f.pixels());
-            f.prefs.edit().putString(f.keys[0],"custom").putInt(f.keys[1],2500).commit();
-            assertArrayEquals(original,f.pixels());
-            f.prefs.edit().putString(f.keys[2],"axles").commit();assertArrayEquals(original,f.pixels());
-            f.guidance.reset();f.raw=516.95f;int[] turned=f.pixels();
-            assertFalse(java.util.Arrays.equals(original,turned));
-            f.prefs.edit().putString(f.keys[0],"mirrors").putString(f.keys[2],"front_bumper").commit();
-            assertArrayEquals(turned,f.pixels());
-            f.guidance.reset();f.raw=0;
-            f.view.layout(0,0,930,640);assertTrue(f.count()>0);
-            f.prefs.edit().putString(f.keys[0],"mirrors").putString(f.keys[2],"front_bumper").commit();
-            f.view.layout(0,0,720,480);assertArrayEquals(original,f.pixels());
+        }});
+    }
+    @Test public void geometrySettingRebuildsGuidesWithoutChangingSteeringOrViewSize() {
+        ui(()->{try(Fixture f=new Fixture()) {
+            for(float angle:new float[]{0,-516.95f,516.95f}) {
+                f.prefs.edit().putString(f.keys[2],"front_bumper").commit();
+                f.guidance.reset();f.raw=angle;int[] bumper=f.pixels();
+                f.prefs.edit().putString(f.keys[2],"axles").commit();
+                assertTrue(f.count()>0);
+                assertFalse(java.util.Arrays.equals(bumper,f.pixels()));
+                f.prefs.edit().putString(f.keys[2],"front_bumper").commit();
+                assertArrayEquals(bumper,f.pixels());
+            }
         }});
     }
     private static int components(int[] pixels,int width) {

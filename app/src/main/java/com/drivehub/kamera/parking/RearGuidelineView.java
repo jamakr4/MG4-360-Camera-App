@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import com.drivehub.kamera.birdseye.RivelaScene;
 import com.drivehub.kamera.rivela.GroundProjector;
 import com.drivehub.kamera.rivela.PdcBars;
+import com.drivehub.kamera.settings.UiPrefs;
 import com.drivehub.kamera.steering.RearGuidelines;
 import com.drivehub.kamera.steering.SteeringGuidance;
 import com.drivehub.kamera.steering.WheelGuides;
@@ -22,6 +23,7 @@ import java.util.function.Supplier;
 
 /** Body bands and thin mirror guides over the mirrored main rear camera. */
 public final class RearGuidelineView extends View {
+    private final android.content.SharedPreferences prefs;
     private final RearGuidelines geometry=new RearGuidelines();
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Path> paths=new ArrayList<>();
@@ -33,6 +35,7 @@ public final class RearGuidelineView extends View {
     private boolean active;
     private RivelaScene cachedScene;
     private double cachedCurvature=Double.NaN;
+    private WheelGuides.Geometry cachedGeometry;
     private int cachedViewWidth,cachedViewHeight;
     private final Runnable tick=new Runnable() {
         @Override public void run() {
@@ -43,6 +46,7 @@ public final class RearGuidelineView extends View {
 
     public RearGuidelineView(Context context,AttributeSet attrs) {
         super(context,attrs);
+        prefs=UiPrefs.getPrefs(context);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
     public void bind(Supplier<RivelaScene> scene,LongFunction<SteeringGuidance.Frame> guidance,
@@ -65,10 +69,11 @@ public final class RearGuidelineView extends View {
         if(scene==null)return;
         SteeringGuidance.Frame frame=guidance.apply(SystemClock.elapsedRealtime());
         if(frame==null||!frame.guidanceAvailable||frame.direction!=WheelGuides.Direction.REVERSE)return;
+        WheelGuides.Geometry type=UiPrefs.getParkingGuideGeometry(prefs);
         if(scene!=cachedScene||frame.wheels.curvaturePerMm!=cachedCurvature
-                ||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
+                ||type!=cachedGeometry||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
             paths.clear();colors.clear();
-            for(PdcBars.Bar line:geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY)) {
+            for(PdcBars.Bar line:geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY,type)) {
                 for(float[] polygon:GroundProjector.band(scene.camera(3),line.xy,line.widthMm)) {
                     Path path=new Path();
                     for(int i=0;i<polygon.length;i+=2) {
@@ -79,6 +84,7 @@ public final class RearGuidelineView extends View {
                 }
             }
             cachedScene=scene;cachedCurvature=frame.wheels.curvaturePerMm;
+            cachedGeometry=type;
             cachedViewWidth=getWidth();cachedViewHeight=getHeight();
         }
         for(int i=0;i<paths.size();i++) {
