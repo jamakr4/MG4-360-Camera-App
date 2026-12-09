@@ -16,6 +16,28 @@
         android:paddingEnd="16dp"
         android:paddingBottom="16dp">
 
+        <!-- Keep the camera return action above the scrollable settings tabs. -->
+        <Button
+            android:id="@+id/btnClose"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_settings_back"
+            android:backgroundTint="@null"
+            android:drawableStart="@drawable/ic_arrow_back_material"
+            android:drawablePadding="10dp"
+            android:drawableTint="@color/settings_surface"
+            android:focusable="false"
+            android:gravity="center_vertical"
+            android:minWidth="0dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="24dp"
+            android:text="@string/settings_back_to_camera"
+            android:textAllCaps="false"
+            android:textColor="@color/settings_surface"
+            android:textSize="20sp"
+            app:backgroundTint="@null" />
 
         <ScrollView
             android:layout_width="match_parent"
@@ -78,29 +100,6 @@
 
             </LinearLayout>
         </ScrollView>
-
-        <!-- At the foot of the rail, filled light: at the top it sat out of sight on the car. -->
-        <Button
-            android:id="@+id/btnClose"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/bg_settings_back"
-            android:backgroundTint="@null"
-            android:drawableStart="@drawable/ic_arrow_back_material"
-            android:drawablePadding="10dp"
-            android:drawableTint="@color/settings_surface"
-            android:focusable="false"
-            android:gravity="center_vertical"
-            android:minWidth="0dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="24dp"
-            android:text="@string/settings_back_to_camera"
-            android:textAllCaps="false"
-            android:textColor="@color/settings_surface"
-            android:textSize="20sp"
-            app:backgroundTint="@null" />
 
         <TextView
             android:id="@+id/tvDialogUpdateTag"
