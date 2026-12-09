@@ -33,7 +33,7 @@ public class BirdseyeWideMeshTest {
         double flat=RivelaScene.GUIDANCE_FLAT_MM;
         BirdseyeSynthetic frames=new BirdseyeSynthetic();RivelaScene scene=new RivelaScene(frames.calibration,flat);
         BirdseyeMesh normal=new BirdseyeMesh(frames.calibration),wide=new BirdseyeMesh(scene);
-        assertEquals(normal.groundWidth*2,wide.groundWidth,0);assertEquals(normal.groundHeight*2,wide.groundHeight,0);
+        assertEquals(normal.groundWidth*BirdseyeMesh.WIDE_SCALE,wide.groundWidth,0);assertEquals(normal.groundHeight*BirdseyeMesh.WIDE_SCALE,wide.groundHeight,0);
         assertEquals(normal.indexCount,wide.indexCount);assertTrue(wide.coveredVertices>0);
         for(int row=0;row<=BirdseyeMesh.ROWS;row+=7)for(int col=0;col<=BirdseyeMesh.COLS;col+=7) {
             int at=(row*(BirdseyeMesh.COLS+1)+col)*BirdseyeMesh.FLOATS;
