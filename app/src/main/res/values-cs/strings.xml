@@ -349,10 +349,6 @@
     <string name="settings_credits_tommasov">Tommaso Vietina — MG4_Dashcam: nativní záznam čtyř kamer, odstranění prokládání a časování, opravy úložišť FAT, předávání kamer OEM, stavový indikátor a přístup k originálním záznamům. Upraveno ze stabilní verze 1.4.3.\nhttps://github.com/Tommasov/MG4_Dashcam</string>
     <string name="dashcam_status_icon_hint">Stavová tečka: zelená = nahrávání, modrá = spouštění nebo pozastavení pro 360° kameru, oranžová = chyba, šedá = vypnuto. Nezávisí na originálních záznamech.</string>
     <string name="dashcam_oem_captures_hint">Zobrazit a exportovat záznamy již uložené originální aplikací kamer MG. Nespouští nahrávání originální kamerou.</string>
-    <string name="settings_signal_preview_quality">Kvalita náhledu</string>
-    <string name="settings_signal_preview_standard">Rychlá</string>
-    <string name="settings_signal_preview_enhanced">Vylepšená</string>
-    <string name="settings_signal_preview_enhanced_hint">Vylepšený režim používá oba půlsnímky kamery pro ostřejší obraz a může vyžadovat vyšší výpočetní výkon.</string>
     <string name="settings_signal_compact">Kompaktní zobrazení</string>
     <string name="settings_signal_compact_hint">Každý okraj lze upravit samostatně a zúžit tak zobrazení kamery.</string>
     <string name="settings_signal_compact_left">Oříznout levý okraj (posunout vlevo)</string>

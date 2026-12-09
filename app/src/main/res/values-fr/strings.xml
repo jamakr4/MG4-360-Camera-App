@@ -296,10 +296,6 @@
     <string name="settings_credits_tommasov">Tommaso Vietina — MG4_Dashcam : enregistrement natif des quatre caméras, désentrelacement et cadence, correctifs pour le stockage FAT, transfert des caméras à l’application d’origine, indicateur d’état et accès aux enregistrements d’origine. Adapté de la version stable 1.4.3.\nhttps://github.com/Tommasov/MG4_Dashcam</string>
     <string name="dashcam_status_icon_hint">Point d’état : vert = enregistrement, bleu = démarrage ou pause pour la vue 360°, orange = erreur, gris = désactivé. Indépendant des enregistrements d’origine.</string>
     <string name="dashcam_oem_captures_hint">Consultez et exportez les enregistrements déjà sauvegardés par l’application caméra MG d’origine. Cette fonction ne démarre pas son enregistreur.</string>
-    <string name="settings_signal_preview_quality">Qualité de l’aperçu</string>
-    <string name="settings_signal_preview_standard">Rapide</string>
-    <string name="settings_signal_preview_enhanced">Améliorée</string>
-    <string name="settings_signal_preview_enhanced_hint">Le mode amélioré utilise les deux trames de la caméra pour une image plus nette et peut nécessiter davantage de puissance de calcul.</string>
     <string name="settings_signal_compact">Vue compacte</string>
     <string name="settings_signal_compact_hint">Ajustez chaque bord indépendamment pour réduire la largeur de la vue caméra.</string>
     <string name="settings_signal_compact_left">Rogner le bord gauche (vers la gauche)</string>
