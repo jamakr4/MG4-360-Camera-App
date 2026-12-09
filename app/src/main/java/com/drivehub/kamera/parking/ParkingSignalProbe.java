@@ -20,13 +20,15 @@ public final class ParkingSignalProbe {
             0x2140b972, 0x2140b973, 0x2140b974, 0x2140b975, // FRT_LEFT / MID_LEFT / MID_RIGHT / RIGHT _OBS_SHOW
             0x2140b97a,                                     // FRT_OBS_CLOSEST_DISTANCE
             0x2140b950, 0x2140b953, 0x2140b954,             // APA_STS, APA_AUTO_PARKING_MODE, APA_AUTO_PARKING_INFO_DSP
+            0x21401581,                                     // APA availability (vehiclesettingservice getApaAvlbly)
             0x11510306,                                     // WHEEL_TICK (AOSP, int64 vector)
             0x2160a1cc, 0x2160a1cd, 0x2160a1ce, 0x2160a1cf, // WHL_GND_VEL_L_DRVN / L_NON_DRVN / R_DRVN / R_NON_DRVN
             0x2140a1d3, 0x2140a1d4, 0x2140a1d5, 0x2140a1d6, // their _V validity flags
     };
     static final String[] NAMES = {
             "FRT_LEFT_OBS_SHOW", "FRT_MID_LEFT_OBS_SHOW", "FRT_MID_RIGHT_OBS_SHOW", "FRT_RIGHT_OBS_SHOW",
-            "FRT_OBS_CLOSEST_DISTANCE", "APA_STS", "APA_AUTO_PARKING_MODE", "APA_AUTO_PARKING_INFO_DSP", "WHEEL_TICK",
+            "FRT_OBS_CLOSEST_DISTANCE", "APA_STS", "APA_AUTO_PARKING_MODE", "APA_AUTO_PARKING_INFO_DSP", "APA_AVLBLY",
+            "WHEEL_TICK",
             "WHL_GND_VEL_L_DRVN", "WHL_GND_VEL_L_NON_DRVN", "WHL_GND_VEL_R_DRVN", "WHL_GND_VEL_R_NON_DRVN",
             "WHL_GND_VEL_L_DRVN_V", "WHL_GND_VEL_L_NON_DRVN_V", "WHL_GND_VEL_R_DRVN_V", "WHL_GND_VEL_R_NON_DRVN_V",
     };
