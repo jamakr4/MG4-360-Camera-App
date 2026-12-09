@@ -30,6 +30,9 @@ public final class MainCameraLayout extends ViewGroup {
         doubleTap.onTouchEvent(event);
         return super.dispatchTouchEvent(event);
     }
+    // Reached only when no panel took the touch (wheel cameras, 2D top view). Keeping it is what
+    // delivers the rest of the gesture here: without the first tap's UP, no double tap is seen.
+    @Override public boolean onTouchEvent(MotionEvent event) { return true; }
     private void toggle(float x, float y) {
         View target = hit(this, x, y);
         if (target == null || ownsTaps(target, x - target.getLeft(), y - target.getTop())) return;
