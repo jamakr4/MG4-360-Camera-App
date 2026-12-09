@@ -69,7 +69,7 @@ public final class OemTakeoverManager implements AutoCloseable {
             try {
                 long now = SystemClock.elapsedRealtime();
                 OemTakeoverController.Snapshot before = controller.snapshot();
-                boolean coexist = UiPrefs.isOemAvmCoexistEnabled(UiPrefs.getPrefs(this.context));
+                boolean coexist = UiPrefs.isOemAllowed(UiPrefs.getPrefs(this.context));
                 boolean busy = !coexist && oemBusy.getAsBoolean();
                 controller.tick(coexist, gear.getAsInt(), busy, now);
                 if (before != controller.snapshot()) changed.run();
@@ -172,7 +172,7 @@ public final class OemTakeoverManager implements AutoCloseable {
         }
         @Override public void receiverState(int state) {
             if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                    && (closed || UiPrefs.isOemAvmCoexistEnabled(UiPrefs.getPrefs(context))))
+                    && (closed || UiPrefs.isOemAllowed(UiPrefs.getPrefs(context))))
                 throw new java.util.concurrent.CancellationException("OEM takeover request changed");
             log("receiver setting=" + state + " DONT_KILL_APP");
             packages.setComponentEnabledSetting(RECEIVER, state, PackageManager.DONT_KILL_APP);
@@ -199,7 +199,7 @@ public final class OemTakeoverManager implements AutoCloseable {
             log("all four camera descriptors released");
         }
         @Override public void acquireCameras() {
-            if (closed || UiPrefs.isOemAvmCoexistEnabled(UiPrefs.getPrefs(context)))
+            if (closed || UiPrefs.isOemAllowed(UiPrefs.getPrefs(context)))
                 throw new java.util.concurrent.CancellationException("OEM takeover request changed");
             lease.setActive(true);
         }
