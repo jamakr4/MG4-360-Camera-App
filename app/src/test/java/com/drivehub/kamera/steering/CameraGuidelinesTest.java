@@ -1,0 +1,107 @@
+package com.drivehub.kamera.steering;
+
+import com.drivehub.kamera.rivela.PdcBars;
+import java.util.List;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class CameraGuidelinesTest {
+    private final SteeringModel model=new SteeringModel();
+    private final CameraGuidelines camera=new CameraGuidelines();
+
+    @Test public void bothDirectionsFollowTheirSelectedVehiclePathsAndStayBeyondTheBumper() {
+        WheelGuides guides=new WheelGuides();
+        int[] widths={(int)(VehicleGeometry.MG4.widthMm-CameraGuidelines.BODY_BAND_WIDTH_MM),
+                (int)VehicleGeometry.MG4.widthWithMirrorsMm};
+        for(WheelGuides.Direction direction:WheelGuides.Direction.values())
+            for(WheelGuides.Geometry type:WheelGuides.Geometry.values())
+                for(float raw:new float[]{-540,-516.95f,-199.3f,-.001f,0,.001f,199.3f,516.95f,540}) {
+                    SteeringModel.Solution pose=model.solve(raw);
+                    List<PdcBars.Bar> actual=camera.lines(pose,125,-300,direction,type);
+                    assertEquals(direction+" / "+type+" / "+raw,4,actual.size());
+                    int sign=direction==WheelGuides.Direction.FORWARD?-1:1;
+                    double nearY=-300+sign*(VehicleGeometry.MG4.lengthMm/2+CameraGuidelines.BUMPER_GAP_MM);
+                    for(int pair=0;pair<2;pair++) {
+                        List<PdcBars.Bar> source=direction==WheelGuides.Direction.FORWARD
+                                ?guides.clearanceLines(pose,125,-300,direction,widths[pair],type)
+                                :guides.outerLines(pose,125,-300,direction,widths[pair],type);
+                        for(int side=0;side<2;side++) {
+                            PdcBars.Bar line=actual.get(pair*2+side);
+                            assertEquals(pair==0?0x66FFFFFF:0xFFFFFFFF,line.color);
+                            assertEquals(pair==0?215:25,line.widthMm,0);
+                            assertEquals(nearY,line.xy[1],1e-8);
+                            for(int i=0;i<line.xy.length;i+=2) {
+                                assertTrue(Double.isFinite(line.xy[i]));
+                                assertTrue(sign*(line.xy[i+1]-nearY)>=-1e-8);
+                                assertOnPath(line.xy[i],line.xy[i+1],source.get(side).xy);
+                                if(i>0)assertTrue(Math.hypot(line.xy[i]-line.xy[i-2],line.xy[i+1]-line.xy[i-1])<=50.0001);
+                            }
+                            double[] original=source.get(side).xy;
+                            int end=line.xy.length-2,sourceEnd=original.length-2;
+                            if(sign*(original[sourceEnd+1]-nearY)>=0) {
+                                assertEquals(original[sourceEnd],line.xy[end],0);
+                                assertEquals(original[sourceEnd+1],line.xy[end+1],0);
+                            }else assertEquals(nearY,line.xy[end+1],1e-8);
+                        }
+                    }
+                }
+    }
+    private static void assertOnPath(double x,double y,double[] path) {
+        for(int i=2;i<path.length;i+=2) {
+            double dx=path[i]-path[i-2],dy=path[i+1]-path[i-1];
+            double lengthSquared=dx*dx+dy*dy;
+            if(lengthSquared==0)continue;
+            double t=Math.max(0,Math.min(1,((x-path[i-2])*dx+(y-path[i-1])*dy)/lengthSquared));
+            if(Math.hypot(x-path[i-2]-t*dx,y-path[i-1]-t*dy)<1e-7)return;
+        }
+        fail("Guide point left the vehicle-motion path: "+x+", "+y);
+    }
+    @Test public void straightBodyEdgesMirrorWidthAndPreviewDepthAreCorrectInBothDirections() {
+        for(WheelGuides.Direction direction:WheelGuides.Direction.values())
+            for(WheelGuides.Geometry type:WheelGuides.Geometry.values()) {
+                List<PdcBars.Bar> straight=camera.lines(model.solve(0),125,-300,direction,type);
+                assertEquals(4,straight.size());
+                int travelSign=direction==WheelGuides.Direction.FORWARD?-1:1;
+                double farY=-300+travelSign*(type==WheelGuides.Geometry.FRONT_BUMPER?5143.5:5243.5);
+                for(int side=0;side<2;side++) {
+                    int sign=side==0?-1:1;
+                    PdcBars.Bar body=straight.get(side),mirror=straight.get(side+2);
+                    for(int i=0;i<body.xy.length;i+=2)
+                        assertEquals(sign*1836/2.0,body.xy[i]-125+sign*body.widthMm/2,0);
+                    for(int i=0;i<mirror.xy.length;i+=2)
+                        assertEquals(sign*2060/2.0,mirror.xy[i]-125,0);
+                    assertEquals(farY,body.xy[body.xy.length-1],1e-8);
+                    assertEquals(farY,mirror.xy[mirror.xy.length-1],1e-8);
+                    assertTrue(Math.abs(body.xy[0]-125)+body.widthMm/2
+                            <Math.abs(mirror.xy[0]-125)-mirror.widthMm/2);
+                }
+            }
+    }
+    @Test public void geometrySelectionChangesBothPairsAtBothLocksAndInBothDirections() {
+        for(WheelGuides.Direction direction:WheelGuides.Direction.values())
+            for(float angle:new float[]{-516.95f,516.95f}) {
+                SteeringModel.Solution pose=model.solve(angle);
+                List<PdcBars.Bar> axles=camera.lines(pose,0,0,direction,WheelGuides.Geometry.AXLES);
+                List<PdcBars.Bar> bumper=camera.lines(pose,0,0,direction,WheelGuides.Geometry.FRONT_BUMPER);
+                for(int i=0;i<4;i++)
+                    assertFalse(java.util.Arrays.equals(axles.get(i).xy,bumper.get(i).xy));
+            }
+    }
+    @Test public void oppositeLocksMirrorBothPairsAndInvalidPosesHaveNoGuides() {
+        for(WheelGuides.Direction direction:WheelGuides.Direction.values())
+            for(WheelGuides.Geometry type:WheelGuides.Geometry.values()) {
+                for(float angle:new float[]{.001f,199.3f,516.95f,540}) {
+                    List<PdcBars.Bar> left=camera.lines(model.solve(angle),0,0,direction,type);
+                    List<PdcBars.Bar> right=camera.lines(model.solve(-angle),0,0,direction,type);
+                    for(int pair=0;pair<2;pair++)for(int side=0;side<2;side++) {
+                        double[] a=left.get(pair*2+side).xy,b=right.get(pair*2+1-side).xy;
+                        assertEquals(a.length,b.length);
+                        for(int i=0;i<a.length;i+=2){assertEquals(-a[i],b[i],1e-8);assertEquals(a[i+1],b[i+1],1e-8);}
+                    }
+                }
+                assertTrue(camera.lines(SteeringModel.INVALID,0,0,direction,type).isEmpty());
+                assertTrue(camera.lines(model.solve(0),Double.NaN,0,direction,type).isEmpty());
+                assertTrue(camera.lines(model.solve(0),0,Double.POSITIVE_INFINITY,direction,type).isEmpty());
+            }
+    }
+}

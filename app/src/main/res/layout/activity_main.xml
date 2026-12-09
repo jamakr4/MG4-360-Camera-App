@@ -32,8 +32,8 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
-        <com.drivehub.kamera.parking.RearGuidelineView
-            android:id="@+id/rearGuidelines"
+        <com.drivehub.kamera.parking.CameraGuidelineView
+            android:id="@+id/cameraGuidelines"
             android:layout_width="0dp" android:layout_height="0dp"
             app:layout_constraintStart_toStartOf="@id/surfaceView" app:layout_constraintEnd_toEndOf="@id/surfaceView"
             app:layout_constraintTop_toTopOf="@id/surfaceView" app:layout_constraintBottom_toBottomOf="@id/surfaceView" />
