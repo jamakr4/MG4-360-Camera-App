@@ -32,6 +32,8 @@ final class AroundViewProbe {
             "powerStatus" };
     /** Index in TAIL of the first front sector and of the front closest distance. */
     static final int TAIL_FRONT = 4, TAIL_FRONT_CLOSEST = 12;
+    /** Index in TAIL of leftRearCarWarning; rightRearCarWarning follows. */
+    static final int TAIL_LEFT_REAR_CAR = 14;
 
     private AroundViewProbe() {
     }
