@@ -137,6 +137,7 @@
     <string name="settings_section_changelog">Notes de version</string>
     <string name="settings_allow_beta_updates">Autoriser les versions bêta</string>
     <string name="settings_dialog_close">Fermer</string>
+    <string name="settings_back_to_camera">Retour caméra</string>
     <string name="settings_status_active">Actif</string>
     <string name="settings_status_inactive">Inactif</string>
     <string name="settings_status_enabled">Activé</string>
@@ -329,4 +330,7 @@
     <string name="settings_credits_rivela_body" tools:ignore="TypographyDashes">Andrew N / andneg7 — Rivela 360\nGéométrie des capteurs de stationnement arrière, projection au sol, animation fluide des indications PDC, modèle de caméra fisheye et bases du maillage et des shaders de la surface incurvée 3D. Intégré à partir de la PR #102 d’origine, contribution sous licence GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">Chargement de la vue 3D…</string>
     <string name="birdseye_calibration_rechecking">Nouvelle lecture du calibrage du véhicule…</string>
+    <string name="settings_dev_reverse_companion">Compagnon de marche arrière</string>
+    <string name="settings_dev_reverse_companion_enabled">Afficher les PDC au-dessus de la vue arrière OEM</string>
+    <string name="settings_dev_reverse_companion_hint">En R avec la caméra OEM autorisée, affiche en haut à gauche, par-dessus la vue arrière d\'origine, les radars avant et arrière lus par cette app, sans prendre les caméras. Les appuis passent à l\'écran OEM. Pour tester les nouvelles fonctions de stationnement à côté de la vue d\'origine.</string>
 </resources>

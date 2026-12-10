@@ -171,6 +171,7 @@
     <string name="settings_section_changelog">Changelog</string>
     <string name="settings_allow_beta_updates">Beta-Releases zulassen</string>
     <string name="settings_dialog_close">Schließen</string>
+    <string name="settings_back_to_camera">Zurück zur Kamera</string>
     <string name="settings_dev_unlocked">Dev-Tools entsperrt</string>
     <string name="settings_dev_storage_override">Speicher-Override</string>
     <string name="settings_dev_status_runtime">Runtime-Status</string>
@@ -404,4 +405,7 @@
     <string name="settings_credits_rivela_body">Andrew N / andneg7 — Rivela 360\nGeometrie der Heck-Parksensorbalken, Bodenprojektion, flüssige PDC-Animation, Fisheye-Kameramodell sowie Geometrie und Shader-Grundlage der 3D-Schüsselansicht. Aus dem Original-PR #102 integriert, als Beitrag unter GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">3D-Ansicht wird geladen…</string>
     <string name="birdseye_calibration_rechecking">Fahrzeugkalibrierung wird erneut gelesen…</string>
+    <string name="settings_dev_reverse_companion">Rückfahr-Begleiter</string>
+    <string name="settings_dev_reverse_companion_enabled">PDC über der OEM-Rückansicht anzeigen</string>
+    <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App ihre PDC-Werte vorne und hinten oben links über der Original-Rückansicht an, ohne die Kameras zu übernehmen. Berührungen gehen an den OEM-Bildschirm. Zum Testen neuer Parkfunktionen neben der Originalansicht.</string>
 </resources>

@@ -17,6 +17,7 @@ public final class UiPrefs {
     public static final String KEY_MAIN_SIDE_CAMERA_WHEELS = "main_surround_left_wheels";
     public static final String KEY_PARKING_SURROUND_3D = "parkingSurround3d";
     public static final String KEY_PARKING_SURROUND_WIDE = "parkingSurroundWide";
+    public static final String KEY_PARKING_SURROUND_WIDE_ZOOM = "parkingSurroundWideZoom";
     public static final String KEY_PARKING_SURROUND_GUIDES = "parkingSurroundGuides";
     public static final String KEY_PARKING_GUIDE_SPEED_LIMIT = "parkingGuideSpeedLimit";
     public static final String KEY_PARKING_GUIDE_SPEED_KMH = "parkingGuideSpeedKmh";
@@ -487,6 +488,13 @@ public final class UiPrefs {
     public static int getDevOemAvmMaxSpeedKmh(SharedPreferences prefs) {
         return clampDevOemAvmMaxSpeedKmh(
                 prefs.getInt(KEY_DEV_OEM_AVM_MAX_SPEED_KMH, DEFAULT_DEV_OEM_AVM_MAX_SPEED_KMH));
+    }
+
+    /** Dev: PDC companion drawn above the OEM rear view while Allow OEM holds the cameras. */
+    public static final String KEY_DEV_REVERSE_COMPANION = "devReverseCompanion";
+
+    public static boolean isDevReverseCompanionEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
     }
 
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {

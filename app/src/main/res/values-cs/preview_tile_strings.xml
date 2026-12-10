@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tile_channel">Náhled 360 Cam</string>
+    <string name="preview_tile_notification_text">Náhled boční kamery je sdílen s aplikací palubní desky</string>
+</resources>

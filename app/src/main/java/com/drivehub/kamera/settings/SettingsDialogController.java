@@ -30,7 +30,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageButton;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -129,6 +128,15 @@ public final class SettingsDialogController {
         dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_settings);
+        // AppSystemBars lays the dialog out under the system bars, like MainActivity: without
+        // this padding the SAIC top strip covered the first rows of the full-screen settings.
+        View settingsRoot = ((android.view.ViewGroup) dialog.findViewById(android.R.id.content)).getChildAt(0);
+        ViewCompat.setOnApplyWindowInsetsListener(settingsRoot, (v, insets) -> {
+            androidx.core.graphics.Insets bars = AppSystemBars.contentInsets(insets,
+                    UiPrefs.isStatusBarVisible(UiPrefs.getPrefs(activity)));
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -146,6 +154,7 @@ public final class SettingsDialogController {
         wireAppearance(prefs);
         wireAmbientBrightness(prefs);
         wireDevLogControls();
+        wireReverseCompanion(prefs);
         wireDashcamAdvancedNavigation();
         wireTabs();
         wireDevUnlock();
@@ -158,8 +167,25 @@ public final class SettingsDialogController {
         RecordingService.PersistedStatus s = RecordingService.readPersistedStatus(prefs);
         onRecordingStatusChanged(s.status, s.activeCameras, s.totalCameras, s.lastError);
 
+        makeSwitchRowsTappable(dialog.getWindow().getDecorView());
         AppSystemBars.showDialog(dialog);
         applyDialogWindowSize(dialog);
+    }
+
+    /** #164: the whole row toggles its switch, not only the switch itself. */
+    static void makeSwitchRowsTappable(View view) {
+        if (view instanceof Switch) {
+            Switch toggle = (Switch) view;
+            if (toggle.getParent() instanceof android.widget.LinearLayout) {
+                android.widget.LinearLayout row = (android.widget.LinearLayout) toggle.getParent();
+                if (row.getOrientation() == android.widget.LinearLayout.HORIZONTAL && !row.hasOnClickListeners())
+                    row.setOnClickListener(v -> { if (toggle.isEnabled()) toggle.toggle(); });
+            }
+        } else if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                makeSwitchRowsTappable(group.getChildAt(i));
+        }
     }
 
     private void wireAmbientBrightness(SharedPreferences prefs) {
@@ -190,12 +216,8 @@ public final class SettingsDialogController {
     private void applyDialogWindowSize(Dialog d) {
         Window w = d.getWindow();
         if (w == null) return;
-        float density = activity.getResources().getDisplayMetrics().density;
-        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
-        int horizontalMargin = (int) (48 * density);
-        int preferredWidth = (int) (880 * density);
-        int dialogWidth = Math.min(preferredWidth, screenWidth - horizontalMargin);
-        w.setLayout(dialogWidth, (int) (560 * density));
+        // Full app area: at arm's length nothing should be shrunk to fit a card (#164).
+        w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
     }
 
     // ---------------------------------------------------------------- bind + wire
@@ -659,7 +681,6 @@ public final class SettingsDialogController {
                         views.swDevPerformanceOverlay,
                         views.swAllowBetaUpdates
                 },
-                views.dialogClose,
                 new SeekBar[]{
                         views.seekDashcamStatusIconX,
                         views.seekDashcamStatusIconY,
@@ -688,6 +709,15 @@ public final class SettingsDialogController {
                 views.tabDev,
                 views.tabDevStatus
         );
+    }
+
+    private void wireReverseCompanion(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevReverseCompanion);
+        if (toggle == null) return;
+        toggle.setChecked(UiPrefs.isDevReverseCompanionEnabled(prefs));
+        // SignalService listens to this key and shows the companion on the next R with Allow OEM.
+        toggle.setOnCheckedChangeListener((button, enabled) ->
+                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
     }
 
     private void wireDevLogControls() {
@@ -992,7 +1022,7 @@ public final class SettingsDialogController {
         Button btnDevResetDefaults;
         SeekBar seekCorner;
         EditText etCorner;
-        ImageButton dialogClose;
+        Button dialogClose;
         TextView tabUpdate;
         TextView tabSettings;
         TextView tabParking;
