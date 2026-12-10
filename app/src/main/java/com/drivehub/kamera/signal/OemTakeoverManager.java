@@ -94,6 +94,13 @@ public final class OemTakeoverManager implements AutoCloseable {
         }, 0, 100, TimeUnit.MILLISECONDS);
     }
 
+    /** Starts the OEM 360 screen without its CarBroadcastReceiver, which exclusive mode disables. */
+    public static void launchOem(Context context, int startMessage) {
+        context.startActivity(new Intent().setComponent(new ComponentName(OEM_PACKAGE, OEM_PACKAGE + ".AVMActivity"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(OEM_PACKAGE + ".startAVMActivityMsg", startMessage));
+    }
+
     public OemTakeoverController.Snapshot snapshot() {
         OemTakeoverController current = controller;
         return current == null ? (initializationFailed ? new OemTakeoverController.Snapshot(
@@ -211,12 +218,7 @@ public final class OemTakeoverManager implements AutoCloseable {
         @Override public void closeOem() {
             context.sendBroadcast(OemAvmControl.closeCameraIntent()); log("requested pre-existing OEM window close");
         }
-        @Override public void openOem() {
-            Intent open = new Intent().setComponent(new ComponentName(OEM_PACKAGE, OEM_PACKAGE + ".AVMActivity"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(OEM_PACKAGE + ".startAVMActivityMsg", 1);
-            context.startActivity(open); log("one-shot OEM fallback launch");
-        }
+        @Override public void openOem() { launchOem(context, 1); log("one-shot OEM fallback launch"); }
         @Override public void log(String message) { OemTakeoverManager.this.log(message); }
     }
 

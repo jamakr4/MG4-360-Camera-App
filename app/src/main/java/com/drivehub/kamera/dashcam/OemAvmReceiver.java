@@ -3,6 +3,7 @@ package com.drivehub.kamera.dashcam;
 import com.drivehub.kamera.dev.DevRuntimeLog;
 import com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader;
 import com.drivehub.kamera.settings.UiPrefs;
+import com.drivehub.kamera.signal.OemTakeoverManager;
 import com.drivehub.kamera.signal.SignalService;
 
 import android.content.BroadcastReceiver;
@@ -34,6 +35,7 @@ public class OemAvmReceiver extends BroadcastReceiver {
         SignalService.traceCameraEvent("OEM broadcast " + action);
         SharedPreferences prefs = UiPrefs.getPrefs(context);
         boolean coexistEnabled = UiPrefs.shouldYieldToOem(prefs);
+        boolean relaunch = false;
         if (!coexistEnabled) {
             boolean start = ACTION_OEM_LAUNCH.equals(action) || ACTION_AVM_START.equals(action);
             if (!start) return;
@@ -44,6 +46,9 @@ public class OemAvmReceiver extends BroadcastReceiver {
             // Outside R this is the driver opening the OEM 360 screen (Settings): exclusive mode
             // only owns the reversing cameras, so hand them over for this visit as coexist does.
             UiPrefs.setOemManualVisit(prefs, true);
+            // The OEM's own CarBroadcastReceiver is disabled in exclusive mode, so it dropped this
+            // launch request: nothing opens unless the OEM screen is started directly.
+            relaunch = ACTION_OEM_LAUNCH.equals(action);
         }
         int startMessage = intent.getIntExtra(EXTRA_START_MESSAGE, Integer.MIN_VALUE);
         DevRuntimeLog.add("OemAvmReceiver", "received " + action
@@ -65,6 +70,14 @@ public class OemAvmReceiver extends BroadcastReceiver {
             Log.i(TAG, "OEM AVM start/launch received: " + action);
             SignalService.setOemAvmActive(context, true);
             RecordingService.pauseForOemRequest(context, ACTION_AVM_START.equals(action));
+            if (relaunch) {
+                try {
+                    OemTakeoverManager.launchOem(context, startMessage == Integer.MIN_VALUE ? 1 : startMessage);
+                    DevRuntimeLog.add("OemAvmReceiver", "exclusive: OEM receiver disabled, OEM screen started directly");
+                } catch (RuntimeException failure) {
+                    DevRuntimeLog.add("OemAvmReceiver", "exclusive: direct OEM start failed: " + failure);
+                }
+            }
             return;
         }
         if (ACTION_AVM_STOP.equals(action)) {
