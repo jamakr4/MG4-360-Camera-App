@@ -166,7 +166,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     private com.drivehub.kamera.parking.PdcReader pdcReader;
     private com.drivehub.kamera.steering.SteeringReader steeringReader;
     private com.drivehub.kamera.parking.PdcOverlayView pdcOverlay;
-    private com.drivehub.kamera.parking.RearGuidelineView rearGuidelines;
+    private com.drivehub.kamera.parking.CameraGuidelineView cameraGuidelines;
     private TextView tvStatus;
     private View recordingStatusPill;
     private View recordingStatusDot;
@@ -334,10 +334,10 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                 ()->SignalService.isReverseActive()&&currentVideoIndex==CameraIndex.REAR.getVideoIndex(),
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==CameraIndex.REAR.getVideoIndex()
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex, CameraProbe.MAIN_ACTIVITY_SINK):-1);
-        rearGuidelines=findViewById(R.id.rearGuidelines);
-        rearGuidelines.bind(birdseyeView::scene,birdseyeView::rearGuidanceFrame,
-                ()->SignalService.isReverseActive()&&currentVideoIndex==CameraIndex.REAR.getVideoIndex(),
-                ()->previewResumed&&previewRunning&&activePreviewCameraIndex==CameraIndex.REAR.getVideoIndex()
+        cameraGuidelines=findViewById(R.id.cameraGuidelines);
+        cameraGuidelines.bind(birdseyeView::scene,birdseyeView::cameraGuidanceFrame,
+                ()->CameraIndex.fromVideoIndex(currentVideoIndex),
+                ()->previewResumed&&previewRunning&&activePreviewCameraIndex==currentVideoIndex
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1);
         pdcReader=new com.drivehub.kamera.parking.PdcReader(this,birdseyeView::setPdcSnapshot);
         steeringReader=new com.drivehub.kamera.steering.SteeringReader(this,birdseyeView::setSteeringSnapshot);
@@ -446,7 +446,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         }
         sideCameraPanel.resumeDisplay();
         birdseyeView.resumeDisplay();pdcReader.start();pdcOverlay.resumeDisplay();
-        rearGuidelines.resumeDisplay();
+        cameraGuidelines.resumeDisplay();
         steeringReader.start();
         startPreviewIfReady();
     }
@@ -461,7 +461,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         stopPreview();
         sideCameraPanel.pauseDisplay();
         birdseyeView.pauseDisplay();pdcReader.stop();pdcOverlay.pauseDisplay();
-        rearGuidelines.pauseDisplay();
+        cameraGuidelines.pauseDisplay();
         steeringReader.stop();
         super.onPause();
     }
