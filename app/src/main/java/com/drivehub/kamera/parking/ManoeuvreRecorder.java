@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import com.drivehub.kamera.helper.vehiclesensors.SystemPropertiesHelper;
 import com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader;
+import com.drivehub.kamera.signal.SignalService;
 import com.drivehub.kamera.steering.SteeringReader;
 import com.drivehub.kamera.steering.SteeringSnapshot;
 import java.io.BufferedWriter;
@@ -22,7 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Dev: writes every manoeuvre (R, or a known speed of at most 10 km/h) as a 100 ms CSV of
+ * Dev: writes every manoeuvre (R, or a known speed above 0 and at most 10 km/h) as a 100 ms CSV of
  * gear, speed, steering, wheel speeds and both PDC rows, so one car session gives the data
  * the parking features are then developed and tested against offline (ManoeuvreReplay).
  * Read-only. The ten newest files are kept and go out with the OEM diagnostic export.
@@ -30,6 +31,8 @@ import java.util.concurrent.Executors;
 public final class ManoeuvreRecorder {
     private static final String TAG = "ManoeuvreRecorder";
     static final long TICK_MS = 100, END_AFTER_MS = 3000;
+    /** A car standing in P, N or D this long has finished its manoeuvre (car log 2026-12-03: 235 s in N). */
+    static final long IDLE_END_MS = 30_000;
     static final int KEEP_FILES = 10;
     private static final ManoeuvreOdometry ODOMETRY = new ManoeuvreOdometry();
     private static volatile String status = "off";
@@ -43,7 +46,7 @@ public final class ManoeuvreRecorder {
     private volatile PdcSnapshot lastPdc = PdcSnapshot.EMPTY;
     private volatile SteeringSnapshot lastSteering = SteeringSnapshot.EMPTY;
     private boolean running, inManoeuvre;
-    private long lastWindowMs;
+    private long lastWindowMs, lastMovingMs;
     private BufferedWriter writer;
     private File file;
     private int rows;
@@ -74,7 +77,7 @@ public final class ManoeuvreRecorder {
         if (enabled) {
             pdc = new PdcReader(context, value -> lastPdc = value);
             pdc.start();
-            status = "waiting for R or <= 10 km/h";
+            status = "waiting for R or a rolling car <= 10 km/h";
             main.post(tick);
         } else {
             main.removeCallbacks(tick);
@@ -94,15 +97,28 @@ public final class ManoeuvreRecorder {
             // Real signals only: a replay must never be recorded as a manoeuvre.
             if (PdcReader.realWindow() && !ManoeuvreReplay.active()) {
                 lastWindowMs = now;
-                if (!inManoeuvre)
-                    beginManoeuvre();
-            } else if (inManoeuvre && now - lastWindowMs > END_AFTER_MS)
+                if (moving(SignalService.isReverseActive(), VehicleSpeedReader.readSpeedKmhOrNaN())) {
+                    lastMovingMs = now;
+                    if (!inManoeuvre)
+                        beginManoeuvre();
+                }
+            }
+            if (inManoeuvre && ends(now, lastWindowMs, lastMovingMs))
                 endManoeuvre();
             if (inManoeuvre)
                 sample(now);
             main.postDelayed(this, TICK_MS);
         }
     };
+
+    /** A manoeuvre starts in R or when the car rolls; standing in P, N or D at 0 km/h records nothing. */
+    static boolean moving(boolean reverse, float speedKmh) {
+        return reverse || speedKmh > 0;
+    }
+
+    static boolean ends(long now, long lastWindowMs, long lastMovingMs) {
+        return now - lastWindowMs > END_AFTER_MS || now - lastMovingMs > IDLE_END_MS;
+    }
 
     private void beginManoeuvre() {
         inManoeuvre = true;
@@ -156,6 +172,7 @@ public final class ManoeuvreRecorder {
             writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(target), StandardCharsets.UTF_8));
             writer.write(ManoeuvreLog.HEADER);
             writer.newLine();
+            writer.flush();
             file = target;
             rows = 0;
             ODOMETRY.reset();
@@ -173,7 +190,9 @@ public final class ManoeuvreRecorder {
         try {
             writer.write(row.format());
             writer.newLine();
-            if (++rows % 50 == 0)
+            // Every second: the head unit powers off seconds after P, and an unflushed buffer
+            // left a 0-byte manoeuvre on 2026-12-05.
+            if (++rows % 10 == 0)
                 writer.flush();
             status = "recording " + file.getName() + " (" + rows + " rows; " + wheels.diagnostic() + "; "
                     + ODOMETRY.summary() + ")";

@@ -171,6 +171,7 @@
     <string name="settings_section_changelog">Changelog</string>
     <string name="settings_allow_beta_updates">Beta-Releases zulassen</string>
     <string name="settings_dialog_close">Schließen</string>
+    <string name="settings_back_to_camera">Zurück zur Kamera</string>
     <string name="settings_dev_unlocked">Dev-Tools entsperrt</string>
     <string name="settings_dev_storage_override">Speicher-Override</string>
     <string name="settings_dev_status_runtime">Runtime-Status</string>

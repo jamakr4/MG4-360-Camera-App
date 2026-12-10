@@ -133,6 +133,18 @@ public class RivelaGlesInstrumentedTest {
         // Static geometry comparisons intentionally use a zero-duration reveal. Animation is checked with a controlled clock below.
         BirdseyeRenderer r=new BirdseyeRenderer(frames,null,()->0L,0);r.setMesh(new BirdseyeMesh(frames.calibration));r.setScene(scene);r.setModel(model);r.setGuideStyle(WheelGuides.Style.COLORED);return r;
     }
+    @Test public void savedWideZoomDoesNotChangeThreeDRendering() throws Exception {
+        BirdseyeSynthetic frames=new BirdseyeSynthetic();frames.fixedClockUs=1_000_000;
+        ProjectionAssets projection=ProjectionAssets.get(frames.calibration);projection.scene.prepareBowl();
+        BirdseyeRenderer r=renderer(frames,projection.scene);r.setWideMesh(projection.wideMesh,null);
+        r.setWide(true);r.setThreeD(true);
+        try(Egl egl=new Egl()) {
+            r.onSurfaceCreated(null,null);r.onSurfaceChanged(null,W,H);r.onDrawFrame(null);
+            assertTrue(r.threeDActive);ByteBuffer before=pixels();
+            r.setWideZoom(2);r.onDrawFrame(null);
+            assertNull(r.error);assertTrue(r.threeDActive);assertEquals(0,differences(before,pixels(),new int[]{0,0,W,H}));
+        }
+    }
     @Test public void packedGroundBowlModelAndPdcSurviveContextRecreation() throws Exception {
         BirdseyeSynthetic frames=new BirdseyeSynthetic();frames.fixedClockUs=1_000_000;
         RivelaScene scene=new RivelaScene(frames.calibration);scene.prepareBowl();BirdseyeRenderer r=renderer(frames,scene);

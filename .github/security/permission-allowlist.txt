@@ -31,6 +31,10 @@ android.permission.WRITE_SETTINGS
 android.permission.ACCESS_COARSE_LOCATION
 android.permission.ACCESS_FINE_LOCATION
 
+# --- Signature-level API permissions declared for other platform-signed apps ---
+# Exported PreviewTileService: one side-camera preview for a dashboard/card consumer.
+com.drivehub.kamera.permission.PREVIEW_TILE
+
 # --- System-user capabilities (signature|privileged; granted by the platform key) ---
 # Vehicle signals (gear, lamps) read through the car service.
 android.car.permission.CAR_VENDOR_EXTENSION

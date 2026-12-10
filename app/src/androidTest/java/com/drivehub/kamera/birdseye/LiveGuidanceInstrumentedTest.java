@@ -18,6 +18,54 @@ import static org.junit.Assert.*;
 /** MainActivity's actual view binding; no synthetic camera source is installed in production. */
 @RunWith(AndroidJUnit4.class)
 public class LiveGuidanceInstrumentedTest {
+    @Test public void rearOverlaySharesTheFilteredPoseAndControlsWithoutDependingOnSurroundRendering() {
+        SharedPreferences prefs=UiPrefs.getPrefs(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        java.util.Map<String,?> saved=prefs.getAll();
+        String[] keys={UiPrefs.KEY_PARKING_SURROUND_GUIDES,UiPrefs.KEY_PARKING_GUIDE_SPEED_LIMIT,UiPrefs.KEY_PARKING_GUIDE_SPEED_KMH};
+        prefs.edit().putBoolean(keys[0],true).putBoolean(keys[1],true).putInt(keys[2],25).commit();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(a->{
+                assertNotNull(a.findViewById(R.id.rearGuidelines));
+                BirdseyeView view=a.findViewById(R.id.birdseyeView);
+                try {
+                    java.lang.reflect.Field field=BirdseyeView.class.getDeclaredField("renderer");field.setAccessible(true);
+                    BirdseyeRenderer renderer=(BirdseyeRenderer)field.get(view);
+                    long now=SystemClock.elapsedRealtime();
+                    GearSnapshot gear=GearSnapshot.value(2,now);
+                    com.drivehub.kamera.steering.VehicleMotionSnapshot slow=
+                            com.drivehub.kamera.steering.VehicleMotionSnapshot.value(25,2,now);
+                    view.setSteeringSnapshot(SteeringSnapshot.value(-199.3f,0,now,0));
+                    view.updateSteeringFrame(gear,slow,now);
+                    com.drivehub.kamera.steering.SteeringGuidance.Frame rear=view.rearGuidanceFrame(gear,slow,now);
+                    assertTrue(rear.guidanceAvailable);
+                    assertEquals(renderer.steering.angles().curvaturePerMm,rear.wheels.curvaturePerMm,0);
+                    view.setSteeringSnapshot(SteeringSnapshot.value(199.3f,0,now+50,0));
+                    view.updateSteeringFrame(GearSnapshot.value(2,now+50),slow,now+50);
+                    rear=view.rearGuidanceFrame(GearSnapshot.value(2,now+50),slow,now+50);
+                    assertEquals(renderer.steering.angles().curvaturePerMm,rear.wheels.curvaturePerMm,0);
+                    java.lang.reflect.Field failed=BirdseyeView.class.getDeclaredField("renderFailed");failed.setAccessible(true);
+                    failed.setBoolean(view,true);
+                    assertTrue(view.rearGuidanceFrame(gear,slow,now+50).guidanceAvailable);
+                    assertFalse(view.rearGuidanceFrame(gear,
+                            com.drivehub.kamera.steering.VehicleMotionSnapshot.value(25.1f,2,now),now+50).guidanceAvailable);
+                    assertFalse(view.rearGuidanceFrame(gear,com.drivehub.kamera.steering.VehicleMotionSnapshot.EMPTY,now+50).guidanceAvailable);
+                    a.findViewById(R.id.surroundGuidesToggle).performClick();
+                    assertFalse(view.rearGuidanceFrame(gear,slow,now+50).guidanceAvailable);
+                    a.findViewById(R.id.surroundGuidesToggle).performClick();
+                    assertTrue(view.rearGuidanceFrame(gear,slow,now+50).guidanceAvailable);
+                    view.setSteeringSnapshot(SteeringSnapshot.EMPTY);
+                    assertFalse(view.rearGuidanceFrame(gear,slow,now+50).guidanceAvailable);
+                }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+            });
+        }finally {
+            SharedPreferences.Editor edit=prefs.edit();
+            for(String key:keys) {
+                Object value=saved.get(key);if(value instanceof Boolean)edit.putBoolean(key,(Boolean)value);
+                else if(value instanceof Integer)edit.putInt(key,(Integer)value);else edit.remove(key);
+            }
+            edit.commit();
+        }
+    }
     @Test public void speedFilterAndStyleApplyToBothViewsWithoutChangingTheManualChoice() {
         SharedPreferences prefs=UiPrefs.getPrefs(InstrumentationRegistry.getInstrumentation().getTargetContext());
         java.util.Map<String,?> saved=prefs.getAll();

@@ -137,6 +137,7 @@
     <string name="settings_section_changelog">Notes de version</string>
     <string name="settings_allow_beta_updates">Autoriser les versions bêta</string>
     <string name="settings_dialog_close">Fermer</string>
+    <string name="settings_back_to_camera">Retour caméra</string>
     <string name="settings_status_active">Actif</string>
     <string name="settings_status_inactive">Inactif</string>
     <string name="settings_status_enabled">Activé</string>

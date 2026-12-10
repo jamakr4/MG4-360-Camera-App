@@ -329,6 +329,47 @@ public class BirdseyeGlesInstrumentedTest {
             renderer.onDrawFrame(null);assertFalse(renderer.wideActive);assertNull(renderer.error);
         }
     }
+    @Test public void wideZoomScalesGroundArtworkAndGuidesAndLeavesNormalUnchanged() throws Exception {
+        BirdseyeSynthetic frames=new BirdseyeSynthetic();frames.fixedClockUs=1_000_000;
+        ProjectionAssets projection=ProjectionAssets.get(frames.calibration);
+        BirdseyeRenderer r=stillRenderer(frames,color->BirdseyeCarArtwork.load(InstrumentationRegistry.getInstrumentation().getTargetContext().getAssets(),color));
+        r.setMesh(projection.mesh);r.setWideMesh(projection.wideMesh,null);r.setScene(projection.scene);
+        r.setBlueGuideCorridor(true);r.setWheelGuidePreview(true);
+        r.steering.setSolution(new com.drivehub.kamera.steering.SteeringModel().solve(0),true,
+                com.drivehub.kamera.steering.WheelGuides.Direction.REVERSE);
+        long pdcTime=android.os.SystemClock.elapsedRealtime();
+        com.drivehub.kamera.parking.PdcGeometry source=SyntheticRearPdc.geometry();source.set(SyntheticRearPdc.sample(pdcTime));
+        com.drivehub.kamera.parking.PdcGeometry fixedPdc=new com.drivehub.kamera.parking.PdcGeometry(){
+            @Override public synchronized java.util.List<com.drivehub.kamera.rivela.PdcBars.Bar> bars(com.drivehub.kamera.rivela.CarFrame car,long now){return source.bars(car,pdcTime);}
+        };
+        com.drivehub.kamera.rivela.PdcBars.Bar marker=source.bars(projection.scene.car,pdcTime).get(0);
+        double markerX=(marker.xy[0]+marker.xy[2])/2-projection.scene.car.centerX;
+        double markerY=(marker.xy[1]+marker.xy[3])/2-projection.scene.car.centerY;
+        ByteBuffer savedZoom=null;
+        for(int context=0;context<2;context++)try(Pbuffer egl=new Pbuffer()) {
+            r.onSurfaceCreated(null,null);r.onSurfaceChanged(null,W,H);
+            if(context==1){r.onDrawFrame(null);assertNull(r.error);assertEquals(0,differences(savedZoom,read()));continue;}
+            r.onDrawFrame(null);ByteBuffer normal=read();
+            r.setWideZoom(2);r.onDrawFrame(null);assertEquals(0,differences(normal,read()));
+            r.setWide(true);r.setWideZoom(1);r.onDrawFrame(null);ByteBuffer full=read();
+            for(float zoom:new float[]{1.25f,1.5f,2}) {
+                r.setWideZoom(zoom);r.onDrawFrame(null);ByteBuffer cropped=read();
+                assertNull(r.error);assertTrue(r.wideActive);assertTrue(differences(full,cropped)>10000);
+                for(double x:new double[]{-1030,1030})assertEquals(0x73D9FF,groundPixel(cropped,x*zoom/2,3000*zoom/2));
+                int roof=groundPixel(cropped,0,0),original=groundPixel(full,0,0);
+                for(int shift=0;shift<24;shift+=8)assertEquals((original>>shift)&255,(roof>>shift)&255,1);
+                r.setWheelGuidePreview(false);r.setPdcGeometry(fixedPdc);r.onDrawFrame(null);
+                assertEquals(marker.color&0xFFFFFF,groundPixel(read(),markerX*zoom/2,markerY*zoom/2));
+                r.setPdcGeometry(null);r.setWheelGuidePreview(true);
+                r.setWide(false);r.onDrawFrame(null);assertEquals(0,differences(normal,read()));
+                r.setWide(true);
+            }
+            r.setWideZoom(1);r.onDrawFrame(null);assertEquals(0,differences(full,read()));
+            r.setWideZoom(1.5f);r.onDrawFrame(null);savedZoom=read();
+        }
+        for(float invalid:new float[]{Float.NaN,Float.POSITIVE_INFINITY,-3,0}){r.setWideZoom(invalid);assertEquals(1,r.wideZoom(),0);}
+        r.setWideZoom(100);assertEquals(2,r.wideZoom(),0);
+    }
     @Test public void twoDGuidesUseMirrorWidthGroundProjectionAndNeedNoThreeDModelOrDepthBuffer() throws Exception {
         BirdseyeSynthetic frames=new BirdseyeSynthetic();frames.fixedClockUs=1_000_000;
         BirdseyeRenderer renderer=stillRenderer(frames,color->BirdseyeCarArtwork.load(InstrumentationRegistry.getInstrumentation().getTargetContext().getAssets(),color));

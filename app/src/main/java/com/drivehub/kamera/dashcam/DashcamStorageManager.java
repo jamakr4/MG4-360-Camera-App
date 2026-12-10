@@ -94,9 +94,9 @@ public final class DashcamStorageManager {
 
     public static int getStorageTarget(SharedPreferences prefs) {
         if (prefs == null) {
-            return TARGET_INTERNAL_ONLY;
+            return TARGET_AUTO;
         }
-        return clampTarget(prefs.getInt(KEY_STORAGE_TARGET, TARGET_INTERNAL_ONLY));
+        return clampTarget(prefs.getInt(KEY_STORAGE_TARGET, TARGET_AUTO));
     }
 
     public static void setStorageTarget(SharedPreferences prefs, int target) {

@@ -17,6 +17,7 @@ public final class UiPrefs {
     public static final String KEY_MAIN_SIDE_CAMERA_WHEELS = "main_surround_left_wheels";
     public static final String KEY_PARKING_SURROUND_3D = "parkingSurround3d";
     public static final String KEY_PARKING_SURROUND_WIDE = "parkingSurroundWide";
+    public static final String KEY_PARKING_SURROUND_WIDE_ZOOM = "parkingSurroundWideZoom";
     public static final String KEY_PARKING_SURROUND_GUIDES = "parkingSurroundGuides";
     public static final String KEY_PARKING_GUIDE_SPEED_LIMIT = "parkingGuideSpeedLimit";
     public static final String KEY_PARKING_GUIDE_SPEED_KMH = "parkingGuideSpeedKmh";

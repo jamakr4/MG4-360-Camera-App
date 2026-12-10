@@ -12,7 +12,7 @@
     <TextView style="@style/DrivehubSettingsCaption" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:text="@string/settings_dev_snapshot_hint" />
     <Button android:id="@+id/btnDevCameraSnapshots" style="@style/DrivehubDialogButtonSecondary"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp"
         android:layout_marginTop="8dp" android:layout_marginBottom="22dp" android:text="@string/settings_dev_snapshot_button" />
 
     <TextView
@@ -36,7 +36,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -81,7 +81,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -152,7 +152,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -201,7 +201,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -460,7 +460,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -482,7 +482,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -505,7 +505,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -570,7 +570,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -592,7 +592,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -642,7 +642,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -726,7 +726,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:text="@string/settings_browse_folder" />
 
     </LinearLayout>
@@ -756,7 +756,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="0dp"
             android:backgroundTint="@null"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:text="@string/parking_oem_save_diagnostic"
             android:textAllCaps="false"
             app:backgroundTint="@null" />
@@ -768,7 +768,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:backgroundTint="@null"
-            android:minHeight="48dp"
+            android:minHeight="72dp"
             android:text="@string/parking_oem_copy_diagnostic"
             android:textAllCaps="false"
             app:backgroundTint="@null" />
@@ -805,7 +805,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:text="@string/dashcam_oem_captures" />
     </LinearLayout>
 
