@@ -91,6 +91,10 @@ public final class GuidedParkingView extends FrameLayout {
     /** The pose of the last grid, corrected by the cameras when they could tell (worker). */
     private double[] voPose;
     private long voMs, voHits, voMisses;
+    /** How far the last camera odometry hit moved the pose, mm; NaN when none since the last row (worker). */
+    private double lastCorrectionMm = Double.NaN;
+    /** Dev: per-cycle CSV of pose and target, exported with the diagnostic (worker). */
+    private final GuideTrace trace = new GuideTrace();
     /** The scene pose when the driver placed the target: moving off it locks the target. */
     private volatile double[] targetSetPose;
     private List<double[]> raisedStart = new ArrayList<>();
@@ -441,6 +445,8 @@ public final class GuidedParkingView extends FrameLayout {
             voHits = voMisses = 0;
             if (vo != null)
                 vo.reset();
+            lastCorrectionMm = Double.NaN;
+            trace.open(ManoeuvreRecorder.directory(getContext()), now);
             buildGrid();
         });
         work.post(this::cycle);
@@ -451,8 +457,11 @@ public final class GuidedParkingView extends FrameLayout {
         wantFrame = false;
         ready = null;
         HandlerThread t = thread;
+        Handler h = work;
         thread = null;
         work = null;
+        if (h != null)
+            h.post(trace::close);
         if (t != null)
             t.quitSafely();
         target = null;
@@ -493,6 +502,9 @@ public final class GuidedParkingView extends FrameLayout {
         }
         vision(now, driver);
         double[] pose = scene.pose();
+        trace.row(now, reverse(), speed, steeringDegrees(now), locked, pose, targetPose(), voHits, voMisses,
+                lastCorrectionMm, kerbStart != null);
+        lastCorrectionMm = Double.NaN;
         List<double[]> obstacles = scene.remembered();
         List<double[]> raisedNow = new ArrayList<>();
         for (double[] p : raisedStart)
@@ -629,7 +641,10 @@ public final class GuidedParkingView extends FrameLayout {
             return c;
         }
         double[] measured = VisualOdometry.compose(last, m);
+        double[] before = scene.pose();
         scene.correct(c.pose, measured);
+        double[] after = scene.pose();
+        lastCorrectionMm = Math.hypot(after[0] - before[0], after[1] - before[1]);
         voPose = measured;
         voHits++;
         return new Capture(c.luma, measured, c.sampleNs);
