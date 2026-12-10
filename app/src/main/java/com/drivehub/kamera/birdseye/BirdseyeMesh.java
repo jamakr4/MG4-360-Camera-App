@@ -17,7 +17,13 @@ public final class BirdseyeMesh {
     public static final int FLOATS = 14, COLS = 113, ROWS = 160;
     public final FloatBuffer vertices;
     public final ShortBuffer indices;
-    public final int indexCount = COLS * ROWS * 6;
+    /** Grid columns: COLS for the panel's shape, more for a wider (full-screen) view. */
+    public final int cols;
+    public final int indexCount;
+    /** Shape (width / height) of the 2D panel the ground grid normally fills. */
+    public static final float PANEL_ASPECT = 450f/640;
+    /** Highest column count unsigned-short indices can address with ROWS+1 rows. */
+    static final int MAX_COLS = 65535/(ROWS+1)-1;
     public final int coveredVertices;
     public final float groundWidth,groundHeight;
     /** How far (mm, + toward the rear) the view centre sits behind the car centre; 0 except in the reversing high view. */
@@ -38,14 +44,27 @@ public final class BirdseyeMesh {
     public BirdseyeMesh(RivelaScene wideScene,float scale) {this(wideScene.calibration,wideScene,scale,0);}
     /** The same bowl, with the view centre shift times the view height behind the car. */
     public BirdseyeMesh(RivelaScene wideScene,float scale,float shift) {this(wideScene.calibration,wideScene,scale,shift);}
+    /** The normal (bowl null) or wide view at scale times the normal height, widened to fill a view of shape aspect
+     *  (width / height): full screen keeps the panel's metres per pixel vertically and shows more ground beside the car. */
+    public static BirdseyeMesh widened(BirdseyeCalibration calibration,RivelaScene bowl,float scale,float aspect) {
+        return new BirdseyeMesh(calibration,bowl,scale,0,aspect);
+    }
+    static int columns(float aspect) {
+        return Math.max(COLS,Math.min(MAX_COLS,Math.round(COLS*aspect/PANEL_ASPECT)));
+    }
     private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene,float scale) {this(calibration,wideScene,scale,0);}
     private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene,float scale,float shift) {
-        groundWidth=GROUND_WIDTH*scale;groundHeight=GROUND_HEIGHT*scale;centerOffset=groundHeight*shift;
-        vertices = ByteBuffer.allocateDirect((COLS+1)*(ROWS+1)*FLOATS*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        this(calibration,wideScene,scale,shift,PANEL_ASPECT);
+    }
+    private BirdseyeMesh(BirdseyeCalibration calibration,RivelaScene wideScene,float scale,float shift,float aspect) {
+        cols=aspect==PANEL_ASPECT?COLS:columns(aspect);indexCount=cols*ROWS*6;
+        groundHeight=GROUND_HEIGHT*scale;groundWidth=aspect==PANEL_ASPECT?GROUND_WIDTH*scale:groundHeight*aspect;
+        centerOffset=groundHeight*shift;
+        vertices = ByteBuffer.allocateDirect((cols+1)*(ROWS+1)*FLOATS*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         indices = ByteBuffer.allocateDirect(indexCount*2).order(ByteOrder.nativeOrder()).asShortBuffer();
         int covered = 0;
-        for (int row = 0; row <= ROWS; row++) for (int col = 0; col <= COLS; col++) {
-            float nx = 2f*col/COLS-1, ny = 1-2f*row/ROWS;
+        for (int row = 0; row <= ROWS; row++) for (int col = 0; col <= cols; col++) {
+            float nx = 2f*col/cols-1, ny = 1-2f*row/ROWS;
             double x = calibration.centerX + nx*groundWidth/2, y = calibration.centerY + centerOffset - ny*groundHeight/2;
             double z=wideScene==null?0:com.drivehub.kamera.rivela.Bowl.surfaceZ(wideScene.car,x,y,
                     RivelaScene.GUIDANCE_FLAT_MM,com.drivehub.kamera.rivela.Bowl.CURVE_MM);
@@ -69,22 +88,22 @@ public final class BirdseyeMesh {
             if (weight > 1e-8 && (Math.abs(x-calibration.centerX) > CAR_WIDTH/2
                     || Math.abs(y-calibration.centerY) > CAR_LENGTH/2)) covered++;
         }
-        fillIndices(indices);
+        fillIndices(indices,cols);
         coveredVertices = covered;
         if (covered == 0) throw new IllegalArgumentException("Calibration has no ground coverage");
         vertices.position(0); indices.position(0);
     }
 
     private BirdseyeMesh(FloatBuffer vertices,int coveredVertices,float groundWidth,float groundHeight) {
-        this.vertices=vertices;this.coveredVertices=coveredVertices;
+        this.vertices=vertices;this.coveredVertices=coveredVertices;cols=COLS;indexCount=COLS*ROWS*6;
         this.groundWidth=groundWidth;this.groundHeight=groundHeight;centerOffset=0;
         indices = ByteBuffer.allocateDirect(indexCount*2).order(ByteOrder.nativeOrder()).asShortBuffer();
-        fillIndices(indices);indices.position(0);
+        fillIndices(indices,COLS);indices.position(0);
     }
 
-    private static void fillIndices(ShortBuffer indices) {
-        for (int row = 0; row < ROWS; row++) for (int col = 0; col < COLS; col++) {
-            int a = row*(COLS+1)+col, b = a+COLS+1;
+    private static void fillIndices(ShortBuffer indices,int cols) {
+        for (int row = 0; row < ROWS; row++) for (int col = 0; col < cols; col++) {
+            int a = row*(cols+1)+col, b = a+cols+1;
             indices.put((short)a).put((short)b).put((short)(a+1));
             indices.put((short)(a+1)).put((short)b).put((short)(b+1));
         }
@@ -94,6 +113,7 @@ public final class BirdseyeMesh {
 
     /** Disk-cache form: the vertex grid only; indices are deterministic and rebuilt. */
     void write(DataOutputStream out) throws IOException {
+        if(cols!=COLS)throw new IOException("Only panel-shaped meshes are cached");
         out.writeFloat(groundWidth);out.writeFloat(groundHeight);out.writeInt(coveredVertices);
         FloatBuffer source=vertices.duplicate();source.position(0);
         ByteBuffer bytes=ByteBuffer.allocate(VERTEX_FLOATS*4).order(ByteOrder.LITTLE_ENDIAN);

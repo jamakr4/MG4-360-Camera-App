@@ -15,6 +15,32 @@ public class BirdseyeWideMeshTest {
         assertEquals(normal.groundWidth*3,high.groundWidth,0);assertEquals(normal.groundHeight*3,high.groundHeight,0);
         assertTrue(high.coveredVertices>0);
     }
+    @Test public void theFullScreenViewKeepsTheHeightAndWidensTheGroundToTheScreenShape() {
+        BirdseyeSynthetic frames=new BirdseyeSynthetic();
+        RivelaScene scene=new RivelaScene(frames.calibration,RivelaScene.GUIDANCE_FLAT_MM);
+        BirdseyeMesh normal=new BirdseyeMesh(frames.calibration),wide=new BirdseyeMesh(scene);
+        BirdseyeMesh full=BirdseyeMesh.widened(frames.calibration,null,1,1920f/720);
+        BirdseyeMesh fullWide=BirdseyeMesh.widened(frames.calibration,scene,BirdseyeMesh.WIDE_SCALE,1920f/720);
+        assertEquals(normal.groundHeight,full.groundHeight,0);assertEquals(wide.groundHeight,fullWide.groundHeight,0);
+        assertEquals(1920f/720,full.groundWidth/full.groundHeight,1e-4);
+        // Unsigned-short indices cap the columns; the cell stays close to square.
+        assertEquals(BirdseyeMesh.MAX_COLS,full.cols);assertTrue((full.cols+1)*(BirdseyeMesh.ROWS+1)<=65536);
+        assertEquals(full.cols*BirdseyeMesh.ROWS*6,full.indexCount);
+        int last=0;for(int i=0;i<full.indexCount;i++)last=Math.max(last,full.indices.get(i)&0xffff);
+        assertEquals((full.cols+1)*(BirdseyeMesh.ROWS+1)-1,last);
+        // More ground beside the car: some vertices outside the panel's width see a camera.
+        assertTrue(full.coveredVertices>normal.coveredVertices);
+        // Each vertex samples its own ground point, like the panel mesh: check the outermost column of the front row.
+        int at=full.cols*BirdseyeMesh.FLOATS;
+        double x=frames.calibration.centerX+full.vertices.get(at)*full.groundWidth/2,y=frames.calibration.centerY-full.groundHeight/2;
+        assertEquals(1,full.vertices.get(at),0);
+        for(int camera=0;camera<4;camera++) {
+            BirdseyeCalibration.Projection p=frames.calibration.project(camera,x,y);
+            assertEquals(Math.max(-10000,Math.min(10000,p.u)),full.vertices.get(at+2+camera*3),.002);
+            assertEquals(p.weight,full.vertices.get(at+4+camera*3),1e-6);
+        }
+        assertEquals(BirdseyeMesh.COLS,BirdseyeMesh.columns(BirdseyeMesh.PANEL_ASPECT));
+    }
     @Test public void theReversingHighViewMovesItsCentreBehindTheCar() {
         BirdseyeSynthetic frames=new BirdseyeSynthetic();double flat=RivelaScene.GUIDANCE_FLAT_MM;
         RivelaScene scene=new RivelaScene(frames.calibration,flat);

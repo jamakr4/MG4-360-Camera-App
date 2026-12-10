@@ -243,13 +243,13 @@ public final class MainCameraLayout extends ViewGroup {
         return new MainCameraGeometry(width-getPaddingLeft()-getPaddingRight(), height-getPaddingTop()-getPaddingBottom());
     }
     private static final int[] REFERENCE_WIDTH = {540, 930, 450};
-    /** The enlarged panel keeps its 640-high reference shape, centred: camera images and the 2D
-     *  ground mesh would otherwise stretch. The 3D view projects any shape, so it takes it all. */
+    /** The enlarged panel keeps its 640-high reference shape, centred: camera images would otherwise
+     *  stretch. The top view projects any shape (3D, and 2D with a ground grid of the view's shape), so it takes it all. */
     private int[] rect(MainCameraGeometry g, View child) {
         int panel = panel(child);
         if (panel != expanded) return g.panels[panel];
         int w = getMeasuredWidth() - getPaddingLeft() - getPaddingRight(), h = getMeasuredHeight() - getPaddingTop() - getPaddingBottom();
-        if (child instanceof BirdseyeView && ((BirdseyeView) child).isThreeD()) return new int[]{0, 0, w, h};
+        if (child instanceof BirdseyeView) return new int[]{0, 0, w, h};
         double s = Math.min(w / (double) REFERENCE_WIDTH[panel], h / 640.0);
         int pw = (int) Math.round(REFERENCE_WIDTH[panel] * s), ph = (int) Math.round(640 * s);
         return new int[]{(w - pw) / 2, (h - ph) / 2, (w - pw) / 2 + pw, (h - ph) / 2 + ph};

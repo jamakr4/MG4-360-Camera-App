@@ -124,6 +124,7 @@ public final class BirdseyeView extends FrameLayout {
         }
         applyGuides();
         if(mode)prepareThreeD();
+        fitGround();
     }
     /** The parking guide wants room around the car: a higher view while it is on. */
     private void guideActive(boolean on) {
@@ -154,6 +155,45 @@ public final class BirdseyeView extends FrameLayout {
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
     }
+
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);fitGround();}
+
+    private final java.util.concurrent.atomic.AtomicBoolean fullBuilding=new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** A view wider than the panel (full screen) gets its own ground grid of the same height, so it shows more
+     *  ground beside the car rather than a stretched or letterboxed panel. Built off the UI thread, rebuilt when
+     *  the shape or the normal/wide choice changes; the renderer letterboxes the panel's grid meanwhile. */
+    private void fitGround() {
+        RivelaScene s=scene;int w=getWidth(),h=getHeight();
+        if(s==null||w<=0||h<=0||w<=h*BirdseyeMesh.PANEL_ASPECT*1.02f){renderer.setFullMesh(null);return;}
+        boolean wide=renderer.wideRequested&&renderer.wideError==null;
+        float aspect=w/(float)h,height=BirdseyeMesh.GROUND_HEIGHT*(wide?BirdseyeMesh.WIDE_SCALE:1);
+        BirdseyeMesh current=fullMesh;
+        if(current!=null&&current.groundHeight==height&&Math.abs(current.groundWidth/current.groundHeight/aspect-1)<=0.02f){
+            renderer.setFullMesh(current);return;
+        }
+        if(!fullBuilding.compareAndSet(false,true))return;
+        int token=generation;
+        Thread t=new Thread(()->{
+            BirdseyeMesh built=null;
+            try {
+                long start=SystemClock.elapsedRealtime();
+                built=BirdseyeMesh.widened(s.calibration,wide?s:null,wide?BirdseyeMesh.WIDE_SCALE:1,aspect);
+                com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","full-screen ground "+built.cols+"x"+BirdseyeMesh.ROWS
+                        +(wide?" wide":" normal")+" built in "+(SystemClock.elapsedRealtime()-start)+" ms");
+            } catch (RuntimeException failure) {
+                com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","full-screen ground unavailable: "+failure.getMessage());
+            } finally {
+                fullBuilding.set(false);
+            }
+            BirdseyeMesh full=built;
+            // fitGround again: it hands the mesh over, or rebuilds if the shape changed during this build.
+            if(full!=null)main.post(()->{if(generation==token&&scene==s){fullMesh=full;fitGround();gl.requestRender();}});
+        },"BirdseyeFullMesh");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+    private BirdseyeMesh fullMesh;
 
     private void applyGuides() {
         boolean enabled=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_GUIDES,true);
@@ -485,9 +525,10 @@ public final class BirdseyeView extends FrameLayout {
                     main.post(() -> {
                         if (generation != token) return;
                         scene=projection.scene;renderer.setScene(projection.scene);guide.setCalibration(c);
-                        renderer.setHighMesh(null);
+                        renderer.setHighMesh(null);fullMesh=null;renderer.setFullMesh(null);
                         renderer.setMesh(projection.mesh);renderer.setWideMesh(projection.wideMesh,projection.wideError); source.ready = true; lastMask = -1;
                         if(renderer.highRequested)buildHighMesh();
+                        fitGround();
                         gl.setContinuousRendering(true);
                         gl.requestRender();
                         if(renderer.threeDRequested)prepareThreeD();
