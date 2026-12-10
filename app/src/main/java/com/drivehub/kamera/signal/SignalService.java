@@ -121,6 +121,7 @@ public class SignalService extends Service {
     private SharedPreferences.OnSharedPreferenceChangeListener oemCoexistPrefListener;
     private SystemPerformanceOverlay systemPerformanceOverlay;
     private com.drivehub.kamera.parking.ManoeuvreRecorder manoeuvreRecorder;
+    private com.drivehub.kamera.parking.ReverseCompanionOverlay reverseCompanion;
     private int lastLamp = Integer.MIN_VALUE;
     private int currentLamp = 0;
     private volatile int currentGear = 0;
@@ -531,6 +532,7 @@ public class SignalService extends Service {
         systemPerformanceOverlay = new SystemPerformanceOverlay(this);
         manoeuvreRecorder = new com.drivehub.kamera.parking.ManoeuvreRecorder(this);
         syncManoeuvreRecorder();
+        reverseCompanion = new com.drivehub.kamera.parking.ReverseCompanionOverlay(this);
         NotificationChannelHelper.ensureChannel(this, CHANNEL_ID, "MG4 Signal");
         registerDebugBroadcastSniffer();
     }
@@ -675,6 +677,7 @@ public class SignalService extends Service {
         reconcileOemAvmState();
         updateParkingGear(gear);
         updateOverlayDecision();
+        syncReverseCompanion();
     }
 
     private void onGearStateSample(int gear) {
@@ -683,6 +686,15 @@ public class SignalService extends Service {
         reconcileOemAvmState();
         updateParkingGear(gear);
         updateOverlayDecision();
+        syncReverseCompanion();
+    }
+
+    /** Only while the OEM rear view owns the cameras: R with Allow OEM, and the Dev switch on. */
+    private void syncReverseCompanion() {
+        if (reverseCompanion == null) return;
+        SharedPreferences prefs = UiPrefs.getPrefs(this);
+        reverseCompanion.update(currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
+                && UiPrefs.isDevReverseCompanionEnabled(prefs));
     }
 
     private void syncManoeuvreRecorder() {
@@ -703,9 +715,11 @@ public class SignalService extends Service {
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         oemCoexistPrefListener = (sp, key) -> {
             if (UiPrefs.KEY_DEV_MANOEUVRE_RECORDER.equals(key)) mainHandler.post(this::syncManoeuvreRecorder);
+            if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
             if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key)
                     || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) {
                 mainHandler.post(this::applyOemCoexistState);
+                mainHandler.post(this::syncReverseCompanion);
             } else if (ParkingSnapshot.KEY_ENABLED.equals(key) && !ParkingSnapshot.isEnabled(sp)) {
                 parkingSnapshot.cancelAutomatic();
             } else if (UiPrefs.KEY_PARKING_REVERSE_FOREGROUND.equals(key)) {
@@ -1477,6 +1491,10 @@ public class SignalService extends Service {
         if (manoeuvreRecorder != null) {
             manoeuvreRecorder.update(false);
             manoeuvreRecorder = null;
+        }
+        if (reverseCompanion != null) {
+            reverseCompanion.update(false);
+            reverseCompanion = null;
         }
         if (debugBroadcastReceiver != null) {
             try {

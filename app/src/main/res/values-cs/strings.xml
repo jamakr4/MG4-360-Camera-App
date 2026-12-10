@@ -172,6 +172,7 @@
     <string name="settings_section_changelog">Seznam změn</string>
     <string name="settings_allow_beta_updates">Povolit beta verze</string>
     <string name="settings_dialog_close">Zavřít</string>
+    <string name="settings_back_to_camera">Zpět na kameru</string>
     <string name="settings_dev_unlocked">Vývojářské nástroje odemčeny</string>
     <string name="settings_dev_storage_override">Vlastní cesta úložiště</string>
     <string name="settings_dev_status_runtime">Provozní stav</string>
@@ -408,4 +409,7 @@
     <string name="settings_dev_manoeuvre_recorder">Záznam manévrů</string>
     <string name="settings_dev_manoeuvre_recorder_enabled">Zaznamenávat manévry</string>
     <string name="settings_dev_manoeuvre_recorder_hint">V R nebo pod 10 km/h zapisuje každých 100 ms rychlostní stupeň, rychlost, natočení volantu, rychlosti kol a obě řady PDC. Deset nejnovějších manévrů jde s exportem diagnostiky OEM, pro vývoj a přehrávání mimo auto.</string>
+    <string name="settings_dev_reverse_companion">Doprovod při couvání</string>
+    <string name="settings_dev_reverse_companion_enabled">Zobrazit PDC nad zadním pohledem OEM</string>
+    <string name="settings_dev_reverse_companion_hint">V R s povolenou kamerou OEM zobrazí vlevo nahoře nad původním zadním pohledem přední a zadní hodnoty PDC čtené touto aplikací, bez převzetí kamer. Dotyky procházejí na obrazovku OEM. Pro testování nových parkovacích funkcí vedle původního pohledu.</string>
 </resources>

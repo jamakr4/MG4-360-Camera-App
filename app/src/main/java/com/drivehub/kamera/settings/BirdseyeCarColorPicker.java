@@ -38,12 +38,12 @@ public final class BirdseyeCarColorPicker extends LinearLayout {
         row.setOrientation(HORIZONTAL);
         for (BirdseyeCarColor color : BirdseyeCarColor.values()) {
             Swatch swatch = new Swatch(context, color);
-            LayoutParams p = new LayoutParams(dp(48), dp(48));
+            LayoutParams p = new LayoutParams(dp(64), dp(64));
             p.setMarginEnd(dp(6));
             row.addView(swatch, p);
         }
         scroll.addView(row);
-        addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, dp(48)));
+        addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, dp(64)));
         selectedLabel = new TextView(context);
         selectedLabel.setTextAppearance(R.style.DrivehubSettingsCaption);
         selectedLabel.setGravity(Gravity.START);
@@ -98,21 +98,21 @@ public final class BirdseyeCarColorPicker extends LinearLayout {
             float x = getWidth() / 2f, y = getHeight() / 2f;
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(color.swatch);
-            canvas.drawCircle(x, y, dp(14), paint);
+            canvas.drawCircle(x, y, dp(20), paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(1));
             paint.setColor(0xFF9DA7B1);
-            canvas.drawCircle(x, y, dp(14), paint);
+            canvas.drawCircle(x, y, dp(20), paint);
             if (isSelected() || isFocused() || isPressed()) {
                 paint.setStrokeWidth(dp(2));
                 paint.setColor(UiPrefs.getAccentColorInt(prefs));
-                canvas.drawCircle(x, y, dp(19), paint);
+                canvas.drawCircle(x, y, dp(26), paint);
             }
             if (isSelected()) {
                 paint.setColor(UiPrefs.isLightColor(color.swatch) ? Color.BLACK : Color.WHITE);
-                paint.setStrokeWidth(dp(2));
+                paint.setStrokeWidth(dp(3));
                 check.reset();
-                check.moveTo(x-dp(6), y); check.lineTo(x-dp(1), y+dp(5)); check.lineTo(x+dp(7), y-dp(5));
+                check.moveTo(x-dp(9), y); check.lineTo(x-dp(2), y+dp(7)); check.lineTo(x+dp(10), y-dp(7));
                 canvas.drawPath(check, paint);
             }
         }

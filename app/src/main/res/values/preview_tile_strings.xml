@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Low-priority notification shown only while PreviewTileService streams a camera. -->
+    <string name="preview_tile_channel">360 Cam preview</string>
+    <string name="preview_tile_notification_text">Side camera preview shared with a dashboard app</string>
+</resources>

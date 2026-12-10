@@ -26,7 +26,7 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_settings_inline_card"
         android:gravity="center_vertical"
-        android:minHeight="64dp"
+        android:minHeight="72dp"
         android:orientation="horizontal"
         android:paddingStart="18dp"
         android:paddingTop="12dp"
@@ -66,7 +66,7 @@
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_settings_inline_card"
         android:gravity="center_vertical"
-        android:minHeight="64dp"
+        android:minHeight="72dp"
         android:orientation="horizontal"
         android:paddingStart="18dp"
         android:paddingTop="12dp"
@@ -116,7 +116,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -237,7 +237,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -251,7 +251,7 @@
                 android:id="@+id/etDashcamSignature"
                 style="@style/DrivehubSettingsSliderValue"
                 android:layout_width="220dp"
-                android:minHeight="44dp"
+                android:minHeight="72dp"
                 android:gravity="end|center_vertical"
                 android:inputType="textCapWords|textNoSuggestions"
                 android:imeOptions="flagNoExtractUi"
@@ -273,7 +273,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -294,7 +294,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -336,7 +336,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="42dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -356,7 +356,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="42dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -376,7 +376,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="42dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -396,7 +396,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="42dp"
+                android:minHeight="72dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -419,7 +419,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -440,7 +440,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -526,7 +526,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -625,7 +625,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -647,7 +647,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="72dp"
             android:orientation="horizontal">
 
             <TextView
@@ -687,7 +687,7 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_settings_inline_card"
         android:gravity="center_vertical"
-        android:minHeight="64dp"
+        android:minHeight="72dp"
         android:orientation="horizontal"
         android:paddingStart="18dp"
         android:paddingTop="12dp"
