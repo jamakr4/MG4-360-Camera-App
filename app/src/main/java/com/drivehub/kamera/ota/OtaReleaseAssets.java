@@ -10,8 +10,8 @@ import java.util.Locale;
 
 final class OtaReleaseAssets {
 
-    private static final String GITHUB_ASSET_PREFIX = "/malys/mg4-360-camera-app/releases/download/";
-    private static final String GITLAB_PROJECT_PREFIX = "/malys/mg4-360-camera-app/";
+    private static final String GITHUB_ASSET_PREFIX = "/jamakr4/mg4-360-camera-app/releases/download/";
+    private static final String GITLAB_PROJECT_PREFIX = "/jamakr4/mg4-360-camera-app/";
 
     private OtaReleaseAssets() {
     }
