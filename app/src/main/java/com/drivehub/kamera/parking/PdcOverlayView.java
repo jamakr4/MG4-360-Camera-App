@@ -46,13 +46,6 @@ public final class PdcOverlayView extends View {
         this.calibratedScene=calibratedScene;this.pdc=pdc;this.status=status;
         this.rearShown=rearShown;this.mainPreviewFrameAgeMs=mainPreviewFrameAgeMs;
     }
-    private volatile com.drivehub.kamera.steering.SteeringSnapshot steering=com.drivehub.kamera.steering.SteeringSnapshot.EMPTY;
-    private final com.drivehub.kamera.steering.SteeringModel steeringModel=new com.drivehub.kamera.steering.SteeringModel();
-    /** Any thread: the wheel angle the reverse path follows. */
-    public void setSteering(com.drivehub.kamera.steering.SteeringSnapshot value){steering=value;}
-    /** The path's two edges and its metre marks: ground lines this wide, in mm. */
-    static final double PATH_LINE_MM=70,PATH_MARK_MM=40;
-    static final int PATH_COLOUR=0xE6FFD60A,PATH_MARK_COLOUR=0xB3FFFFFF;
     public void resumeDisplay() {active=true;main.removeCallbacks(tick);main.post(tick);}
     public void pauseDisplay() {active=false;main.removeCallbacks(tick);if(status!=null)status.setVisibility(GONE);recordProjection("paused",0,0);invalidate();}
     void updateStatus() {
@@ -79,50 +72,6 @@ public final class PdcOverlayView extends View {
             status.setContentDescription(spoken);
         }
     }
-    /**
-     * Where the rear corners go over the next 3 m in reverse at the current wheel angle, drawn
-     * on the ground in the rear image like the PDC bands, with a mark every metre. Nothing when
-     * the wheel angle is unknown: a straight path would be a guess.
-     */
-    private void drawSteeringPath(Canvas canvas,RivelaScene scene) {
-        com.drivehub.kamera.steering.SteeringSnapshot w=steering;
-        if(!w.fresh(SystemClock.elapsedRealtime()))return;
-        com.drivehub.kamera.steering.SteeringModel.Solution pose=steeringModel.solve(w.rawDegrees);
-        if(!pose.valid)return;
-        double k=pose.curvaturePerMm,travel=ReverseCompanionOverlay.CompanionView.PATH_MM;
-        double cx=scene.car.centerX,half=scene.car.width/2,rear=scene.car.rear();
-        double axle=com.drivehub.kamera.steering.VehicleGeometry.MG4.rearAxleY(scene.car.centerY);
-        int n=24;
-        double[][] sides={sweep(k,cx-half,rear,axle,travel,n,cx),sweep(k,cx+half,rear,axle,travel,n,cx)};
-        com.drivehub.kamera.rivela.FisheyeCamera cam=scene.camera(3);
-        paint.setColor(PATH_COLOUR);
-        for(double[] side:sides)fill(canvas,GroundProjector.band(cam,side,PATH_LINE_MM));
-        paint.setColor(PATH_MARK_COLOUR);
-        for(int m=1;m*1000<=travel;m++) {
-            int i=(int)Math.round(n*m*1000/travel);
-            double[] mark={sides[0][2*i],sides[0][2*i+1],sides[1][2*i],sides[1][2*i+1]};
-            fill(canvas,GroundProjector.band(cam,mark,PATH_MARK_MM));
-        }
-    }
-
-    /** reverseSweep in the scene's frame: the same model, about the scene car's own centre. */
-    private static double[] sweep(double k,double x,double y,double axleY,double travel,int n,double cx) {
-        double[] p=ReverseCompanionOverlay.CompanionView.reverseSweep(k,x-cx,y,axleY,travel,n);
-        for(int i=0;i<p.length;i+=2)p[i]+=cx;
-        return p;
-    }
-
-    private void fill(Canvas canvas,List<float[]> polys) {
-        for(float[] points:polys) {
-            path.reset();
-            for(int k=0;k<points.length;k+=2) {
-                float[] p=imageToView(points[k],points[k+1],getWidth(),getHeight());
-                if(k==0)path.moveTo(p[0],p[1]);else path.lineTo(p[0],p[1]);
-            }
-            path.close();canvas.drawPath(path,paint);
-        }
-    }
-
     static final int[] CROSS_TRAFFIC_COLOUR={0,0xE6FFB300,0xF2FF3B30};
     /**
      * The OEM rear cross-traffic alert, on the edge the traffic comes from. The feed is mirrored,
@@ -156,7 +105,6 @@ public final class PdcOverlayView extends View {
         long age=mainPreviewFrameAgeMs.getAsLong();
         if(age<0||age>500){recordProjection("no fresh main camera frame",0,0);return;}
         RivelaScene scene=calibratedScene.get();if(scene==null){recordProjection("no calibration",0,0);return;}
-        drawSteeringPath(canvas,scene);
         List<Integer> colors=new ArrayList<>();
         List<PdcBars.Bar> bars=pdc.bars(scene.car,SystemClock.elapsedRealtime());
         List<float[]> polys=GroundProjector.bars(scene.camera(3),bars,colors);

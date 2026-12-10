@@ -103,7 +103,8 @@ public final class MainCameraLayout extends ViewGroup {
     }
     /** Buttons and an active parking guide keep their own taps. */
     private static boolean ownsTaps(View view, float x, float y) {
-        if (view.isClickable() || view instanceof GuidedParkingView && ((GuidedParkingView) view).isGuiding()) return true;
+        if (view.isClickable() || view instanceof GuidedParkingView && ((GuidedParkingView) view).isGuiding()
+                || view instanceof BirdseyeView && ((BirdseyeView) view).ownsDoubleTap()) return true;
         if (!(view instanceof ViewGroup)) return false;
         ViewGroup group = (ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) {
@@ -167,7 +168,7 @@ public final class MainCameraLayout extends ViewGroup {
     }
     private boolean zoomable() {
         View child = expandedChild();
-        return child != null && !(child instanceof BirdseyeView && ((BirdseyeView) child).isThreeD()) && !guiding(child);
+        return child != null && !(child instanceof BirdseyeView && (((BirdseyeView) child).isThreeD() || ((BirdseyeView) child).isWide())) && !guiding(child);
     }
     private static boolean guiding(View view) {
         if (view instanceof GuidedParkingView) return ((GuidedParkingView) view).isGuiding();

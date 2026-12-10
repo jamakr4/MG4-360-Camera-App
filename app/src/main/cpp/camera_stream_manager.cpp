@@ -3800,7 +3800,7 @@ namespace camera_stream_manager
 
         static constexpr int COMBINED_CONSUMER_ID_BASE = 1000;
         static constexpr int PREVIEW_CONSUMER_ID_BASE = 2000;
-        static constexpr int LAST_PREVIEW_SINK = 32; // CameraProbe.MAIN_ACTIVITY_SINK
+        static constexpr int LAST_PREVIEW_SINK = 33; // CameraProbe.PREVIEW_TILE_SINK
         static constexpr int COMBINED_CAMERA_MASK_ALL = 0x0F;
         static constexpr std::array<int, 4> COMBINED_VIDEO_INDICES = {
             CAMERA_VIDEO_INDEX_FRONT, CAMERA_VIDEO_INDEX_RIGHT,

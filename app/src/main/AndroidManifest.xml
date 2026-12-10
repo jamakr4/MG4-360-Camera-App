@@ -31,6 +31,12 @@
         android:name="android.car.permission.CAR_VENDOR_EXTENSION"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Platform-only API: exported bound service that renders a side-camera preview into a
+         Surface owned by another app signed with this platform key. -->
+    <permission
+        android:name="com.drivehub.kamera.permission.PREVIEW_TILE"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".camera.CameraHandoffApplication"
         android:allowBackup="false"
@@ -79,6 +85,15 @@
             android:name=".signal.SignalService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Explicit-component, signature-gated API: dashboard/card apps bind it to render a
+             side-camera preview into their own Surface. No intent filter on purpose (the
+             component stays out of implicit resolution; callers use an explicit ComponentName). -->
+        <service
+            android:name=".camera.PreviewTileService"
+            android:exported="true"
+            android:permission="com.drivehub.kamera.permission.PREVIEW_TILE"
+            android:foregroundServiceType="camera" />
 
         <receiver
             android:name=".boot.BootReceiver"

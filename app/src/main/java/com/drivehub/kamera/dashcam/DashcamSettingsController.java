@@ -948,7 +948,7 @@ public final class DashcamSettingsController {
     }
 
     public static boolean isTestRecordEnabled(SharedPreferences prefs) {
-        return prefs.getBoolean(KEY_TEST_RECORD_ENABLED, true);
+        return prefs.getBoolean(KEY_TEST_RECORD_ENABLED, false);
     }
 
     public static int getTestRecordDurationSec(SharedPreferences prefs) {

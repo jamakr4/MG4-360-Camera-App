@@ -75,12 +75,25 @@ public final class BirdseyeView extends FrameLayout {
     private Button modeToggle,wideToggle;
     private ImageButton guidesToggle;
     private boolean guidesEnabled=true,guideSpeedLimitEnabled;
+    private boolean wideZoomDirty;
     private int guideSpeedKmh=com.drivehub.kamera.steering.GuidelinePolicy.DEFAULT_SPEED_KMH;
     private final java.util.concurrent.atomic.AtomicBoolean preparing3d=new java.util.concurrent.atomic.AtomicBoolean();
     public PdcGeometry pdcGeometry() { return pdc; }
     public RivelaScene scene() { return scene; }
     public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); guide.setPdcSnapshot(snapshot); }
     public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; guide.setSteering(snapshot); }
+    /** UI thread: share the filtered pose, but gate on the main rear output in its overlay.
+     * A failed surround renderer must not disable guidance over a healthy main camera. */
+    public SteeringGuidance.Frame rearGuidanceFrame(long nowMs) {
+        return rearGuidanceFrame(com.drivehub.kamera.signal.SignalService.guidanceGear(),
+                com.drivehub.kamera.signal.SignalService.vehicleMotion(),nowMs);
+    }
+    SteeringGuidance.Frame rearGuidanceFrame(GearSnapshot gear,
+            com.drivehub.kamera.steering.VehicleMotionSnapshot motion,long nowMs) {
+        boolean visible=com.drivehub.kamera.steering.GuidelinePolicy.visible(
+                guidesEnabled,guideSpeedLimitEnabled,guideSpeedKmh,motion,nowMs);
+        return steeringGuidance.update(steeringSnapshot,gear,resumed&&!blocked&&visible,nowMs);
+    }
     private void updateSteeringFrame() {
         updateSteeringFrame(com.drivehub.kamera.signal.SignalService.guidanceGear(),
                 com.drivehub.kamera.signal.SignalService.vehicleMotion(),SystemClock.elapsedRealtime());
@@ -100,7 +113,13 @@ public final class BirdseyeView extends FrameLayout {
         gl.requestRender();
     }
     boolean isThreeD() { return renderer.threeDRequested; }
+    /** The wide 2D view owns the pinch (its persisted zoom); MainCameraLayout leaves it alone. */
+    public boolean isWide() { return !renderer.threeDRequested&&renderer.wideRequested; }
+    /** A zoomed wide view takes a double tap to reset its zoom instead of enlarging the panel. */
+    public boolean ownsDoubleTap() { return isWide()&&renderer.wideZoom()!=1; }
     private void applyMode() {
+        saveWideZoom();
+        renderer.setWideZoom(prefs.getFloat(UiPrefs.KEY_PARKING_SURROUND_WIDE_ZOOM,1));
         boolean mode=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false);
         renderer.setThreeD(mode);
         guide.setAvailable(!mode);
@@ -258,6 +277,9 @@ public final class BirdseyeView extends FrameLayout {
     private void onPreferenceChanged(SharedPreferences p, String key) {
         if(UiPrefs.KEY_PARKING_SURROUND_3D.equals(key)||UiPrefs.KEY_PARKING_SURROUND_WIDE.equals(key)
                 ||UiPrefs.KEY_DEV_GUIDED_PARKING.equals(key))applyMode();
+        if(UiPrefs.KEY_PARKING_SURROUND_WIDE_ZOOM.equals(key)) {
+            renderer.setWideZoom(p.getFloat(key,1));gl.requestRender();
+        }
         if(UiPrefs.KEY_PARKING_SURROUND_GUIDES.equals(key)||UiPrefs.KEY_PARKING_GUIDE_SPEED_LIMIT.equals(key)
                 ||UiPrefs.KEY_PARKING_GUIDE_SPEED_KMH.equals(key)||UiPrefs.KEY_PARKING_GUIDE_STYLE.equals(key)
                 ||UiPrefs.KEY_PARKING_GUIDE_WIDTH_MODE.equals(key)||UiPrefs.KEY_PARKING_GUIDE_CUSTOM_WIDTH_MM.equals(key)
@@ -423,20 +445,52 @@ public final class BirdseyeView extends FrameLayout {
         addView(guidesToggle,guidesParams);
         guidesToggle.setOnClickListener(v->prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_GUIDES,
                 !prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_GUIDES,true)).apply());
+        ScaleGestureDetector scale=new ScaleGestureDetector(context,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+            @Override public boolean onScale(ScaleGestureDetector detector){
+                float factor=detector.getScaleFactor();
+                if(renderer.threeDRequested)renderer.orbit.zoom(factor);
+                else if(renderer.wideRequested&&Float.isFinite(factor)&&factor>0){
+                    renderer.setWideZoom(renderer.wideZoom()*factor);wideZoomDirty=true;
+                }
+                gl.requestRender();return true;
+            }
+            @Override public void onScaleEnd(ScaleGestureDetector detector){saveWideZoom();}
+        });
         GestureDetector gestures=new GestureDetector(context,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent e){return true;}
-            // Double tap belongs to MainCameraLayout (full screen); a long press resets the 3D view.
-            @Override public void onLongPress(MotionEvent e){renderer.orbit.reset();}
-            @Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){renderer.orbit.rotate(-dx,-dy);return true;}
-        });
-        ScaleGestureDetector scale=new ScaleGestureDetector(context,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
-            @Override public boolean onScale(ScaleGestureDetector detector){renderer.orbit.zoom(detector.getScaleFactor());return true;}
+            // A double tap resets a zoomed wide view; otherwise MainCameraLayout uses it to enlarge
+            // the panel (see ownsDoubleTap). A long press resets the 3D view.
+            @Override public boolean onDoubleTap(MotionEvent e){
+                if(!renderer.threeDRequested&&renderer.wideRequested&&renderer.wideZoom()!=1){
+                    renderer.setWideZoom(1);wideZoomDirty=true;saveWideZoom();gl.requestRender();
+                }
+                return true;
+            }
+            @Override public void onLongPress(MotionEvent e){if(renderer.threeDRequested){renderer.orbit.reset();gl.requestRender();}}
+            @Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){
+                if(renderer.threeDRequested&&!scale.isInProgress()&&b.getPointerCount()==1)renderer.orbit.rotate(-dx,-dy);return true;
+            }
         });
         gl.setOnTouchListener((v,event)->{
-            if(!renderer.threeDRequested)return false;
-            scale.onTouchEvent(event);if(!scale.isInProgress()&&event.getPointerCount()==1)gestures.onTouchEvent(event);return true;
+            if(!renderer.threeDRequested&&!renderer.wideRequested)return false;
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN)scale.setQuickScaleEnabled(renderer.threeDRequested);
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            scale.onTouchEvent(event);
+            // Deliver the complete stream so a pinch cannot become a double tap or a 3D drag.
+            gestures.onTouchEvent(event);
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                saveWideZoom();v.getParent().requestDisallowInterceptTouchEvent(false);
+            }
+            return true;
         });
         applyMode();
+    }
+
+    private void saveWideZoom() {
+        if(!wideZoomDirty)return;
+        wideZoomDirty=false;
+        prefs.edit().putFloat(UiPrefs.KEY_PARKING_SURROUND_WIDE_ZOOM,renderer.wideZoom()).apply();
     }
 
     private TextView text(Context context, int size) {
@@ -461,6 +515,7 @@ public final class BirdseyeView extends FrameLayout {
 
     public void pauseDisplay() {
         if (!resumed) return;
+        saveWideZoom();
         resumed = false;
         guide.pause();
         CameraHandoffController.demand("birdseye", false);
