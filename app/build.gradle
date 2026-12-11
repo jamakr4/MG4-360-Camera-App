@@ -61,6 +61,34 @@ android {
     }
 }
 
+// car.meshbin is Git-ignored (8 MB, generated from the licensed Blender source). A build that
+// lacks it downloads the copy attached to the v0.9.7 release and checks its sha256, so CI and
+// fresh clones ship the 3D view. An existing local file (e.g. regenerated) is left untouched.
+def carMesh = file('src/main/assets/mg4/model3d/car.meshbin')
+def carMeshUrl = 'https://github.com/jamakr4/MG4-360-Camera-App/releases/download/v0.9.7/car.meshbin'
+def carMeshSha256 = 'd984ba431d71891e419860ecafd4a4a1b087c1257521f2c73dd74fa0169141db'
+
+tasks.register('fetchCarMesh') {
+    description = 'Downloads car.meshbin from the release assets when it is missing.'
+    outputs.file(carMesh)
+    onlyIf { !carMesh.exists() }
+    doLast {
+        if (gradle.startParameter.offline) {
+            logger.warn("car.meshbin missing and Gradle is offline: the 3D view will fall back to 2D.")
+            return
+        }
+        def tmp = new File(carMesh.parentFile, 'car.meshbin.part')
+        new URL(carMeshUrl).withInputStream { input -> tmp.withOutputStream { it << input } }
+        def actual = java.security.MessageDigest.getInstance('SHA-256').digest(tmp.bytes).encodeHex().toString()
+        if (actual != carMeshSha256) {
+            tmp.delete()
+            throw new GradleException("car.meshbin sha256 mismatch: expected ${carMeshSha256}, got ${actual}")
+        }
+        tmp.renameTo(carMesh)
+    }
+}
+tasks.named('preBuild') { dependsOn 'fetchCarMesh' }
+
 dependencies {
     implementation libs.appcompat
     implementation libs.material
