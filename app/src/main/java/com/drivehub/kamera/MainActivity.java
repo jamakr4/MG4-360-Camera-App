@@ -339,6 +339,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                 ()->CameraIndex.fromVideoIndex(currentVideoIndex),
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==currentVideoIndex
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1);
+        sideCameraPanel.bindGuides(birdseyeView::scene,birdseyeView::cameraGuidanceFrame);
         pdcReader=new com.drivehub.kamera.parking.PdcReader(this,birdseyeView::setPdcSnapshot);
         steeringReader=new com.drivehub.kamera.steering.SteeringReader(this,birdseyeView::setSteeringSnapshot);
         SurfaceView surfaceView = findViewById(R.id.surfaceView);
