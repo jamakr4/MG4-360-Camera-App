@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
@@ -122,6 +123,8 @@ public final class GuidedParkingView extends FrameLayout {
 
     /** What the worker found, all in the car frame at the time of the cycle. */
     private static final class Result {
+        /** The scene pose the car-frame points below were computed at. */
+        double[] pose;
         double[][] corners;
         boolean fits, onKerb, clear, arrived, hasTarget;
         List<double[]> axle = new ArrayList<>(), dirs = new ArrayList<>();
@@ -450,10 +453,29 @@ public final class GuidedParkingView extends FrameLayout {
             buildGrid();
         });
         work.post(this::cycle);
+        post(motion);
         DevRuntimeLog.add("Guide", "on");
     }
 
+    /**
+     * Dead reckoning on the main thread: the worker spaces its cycles to spare the head unit
+     * (2 s apart on the car, 2026-12-10), and the odometry drops steps longer than 500 ms, so
+     * moving the scene from there left the pose, and the target with it, glued to the car.
+     */
+    private final Runnable motion = new Runnable() {
+        @Override public void run() {
+            if (!active)
+                return;
+            long now = SystemClock.elapsedRealtime();
+            scene.move(now, VehicleSpeedReader.readSpeedKmhOrNaN(), steeringDegrees(now), reverse());
+            invalidate();
+            postDelayed(this, MOTION_MS);
+        }
+    };
+    private static final long MOTION_MS = 100;
+
     private void stop() {
+        removeCallbacks(motion);
         wantFrame = false;
         ready = null;
         HandlerThread t = thread;
@@ -491,7 +513,6 @@ public final class GuidedParkingView extends FrameLayout {
         long cpu0 = Debug.threadCpuTimeNanos();
         long now = SystemClock.elapsedRealtime();
         float speed = VehicleSpeedReader.readSpeedKmhOrNaN();
-        scene.move(now, speed, steeringDegrees(now), reverse());
         double[] driver = targetPose();
         // Moving with a target: it locks on the ground where the magnet put it.
         double[][] snapped = lastSnapped;
@@ -501,8 +522,10 @@ public final class GuidedParkingView extends FrameLayout {
             driver = targetPose();
         }
         vision(now, driver);
+        // After the camera correction: everything below is in the car frame of this pose.
         double[] pose = scene.pose();
-        trace.row(now, reverse(), speed, steeringDegrees(now), locked, pose, targetPose(), voHits, voMisses,
+        driver = targetPose();
+        trace.row(now, reverse(), speed, steeringDegrees(now), locked, pose, driver, voHits, voMisses,
                 lastCorrectionMm, kerbStart != null);
         lastCorrectionMm = Double.NaN;
         List<double[]> obstacles = scene.remembered();
@@ -511,6 +534,7 @@ public final class GuidedParkingView extends FrameLayout {
             raisedNow.add(scene.startToCar(p));
         obstacles.addAll(raisedNow);
         Result r = new Result();
+        r.pose = pose;
         r.memory = scene.remembered();
         r.raised = raisedNow;
         GuideTarget.Line kerb = null;
@@ -708,6 +732,8 @@ public final class GuidedParkingView extends FrameLayout {
             return;
         Result r = result;
         if (r != null) {
+            canvas.save();
+            followGround(canvas, r, s);
             fill.setColor(0xFFB0B8C2);
             for (double[] p : r.memory)
                 canvas.drawCircle(px(p[0], s), py(p[1], s), 3 * d, fill);
@@ -722,6 +748,7 @@ public final class GuidedParkingView extends FrameLayout {
             }
             if (r.hasTarget)
                 drawTarget(canvas, r, s);
+            canvas.restore();
         }
         if (downCar != null && moveCar != null && !dragging) {
             line.setPathEffect(null);
@@ -731,6 +758,27 @@ public final class GuidedParkingView extends FrameLayout {
             canvas.drawCircle(px(moveCar[0], s), py(moveCar[1], s), 6 * d, line);
         }
         drawInstruction(canvas, r);
+    }
+
+    private final Matrix sinceCycle = new Matrix();
+
+    /**
+     * The worker's points are in the car frame of its last cycle, up to 2 s old: the canvas moves
+     * them by the car's motion since, so what lies on the ground stays there between cycles.
+     */
+    private void followGround(Canvas canvas, Result r, float[] s) {
+        // The last cycle's car frame seen from the car now: p_now = (m0, m1) + rot(m2) p_then.
+        double[] m = VisualOdometry.between(scene.pose(), r.pose);
+        float w = getWidth(), h = getHeight();
+        sinceCycle.setTranslate(-w / 2, -h / 2); // pixels to car mm, as toCar
+        sinceCycle.postScale(s[0] / w, s[1] / h);
+        sinceCycle.postTranslate(0, s[2]);
+        sinceCycle.postRotate((float) Math.toDegrees(m[2]));
+        sinceCycle.postTranslate((float) m[0], (float) m[1]);
+        sinceCycle.postTranslate(0, -s[2]); // back to pixels, as px/py
+        sinceCycle.postScale(w / s[0], h / s[1]);
+        sinceCycle.postTranslate(w / 2, h / 2);
+        canvas.concat(sinceCycle);
     }
 
     /**
