@@ -11,27 +11,35 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Reads one AroundViewBean from the OEM around-view hub, the way SAIC's own
+ * Reads AroundViewBean from the OEM around-view hub, the way SAIC's own
  * com.saicmotor.sdk.aroundview SDK does (bind, IHubService.getService("aroundview"),
  * IAroundViewService.getAroundViewAllSts). Raw transactions, read-only: only
  * transaction 3 (the getter) is ever sent; the set* transactions 4-9 are not.
  */
 final class AroundViewProbe {
-    private static final String PACKAGE = "com.saicmotor.service.aroundview";
-    private static final String SERVICE = "com.saicmotor.service.aroundview.AroundViewService";
+    static final String PACKAGE = "com.saicmotor.service.aroundview";
+    static final String SERVICE = "com.saicmotor.service.aroundview.AroundViewService";
     private static final String HUB = "com.saicmotor.sdk.aroundview.IHubService";
     private static final String AROUND_VIEW = "com.saicmotor.sdk.aroundview.IAroundViewService";
     private static final int HUB_GET_SERVICE = 1, GET_AROUND_VIEW_ALL_STS = 3;
     /** AroundViewBean parcel order after mMarkedSignalName, up to the byte array. */
     private static final String[] HEAD = { "gear", "avmDspv", "avmCalMd", "avmDsp", "avmDspSw", "avmSysSts", "avmRc" };
     /** AroundViewBean parcel order after mTouchInfo. */
-    private static final String[] TAIL = { "bcmAvlbly", "rdaAvlbly", "frontRearSts", "sensorQuantityInfoInitial",
+    static final String[] TAIL = { "bcmAvlbly", "rdaAvlbly", "frontRearSts", "sensorQuantityInfoInitial",
             "frtLeftObsShow", "frtMidLeftObsShow", "frtMidRightObsShow", "frtRightObsShow",
             "rearLeftObsShow", "rearMidLeftObsShow", "rearMidRightObsShow", "rearRightObsShow",
             "frtObsClosestDistance", "rearObsClosestDistance", "leftRearCarWarning", "rightRearCarWarning",
             "powerStatus" };
+    /** Index in TAIL of the first front sector and of the front closest distance. */
+    static final int TAIL_FRONT = 4, TAIL_FRONT_CLOSEST = 12;
+    /** Index in TAIL of leftRearCarWarning; rightRearCarWarning follows. */
+    static final int TAIL_LEFT_REAR_CAR = 14;
 
     private AroundViewProbe() {
+    }
+
+    static Intent intent() {
+        return new Intent(SERVICE).setComponent(new ComponentName(PACKAGE, SERVICE));
     }
 
     static String read(Context app) {
@@ -46,18 +54,18 @@ final class AroundViewProbe {
             @Override public void onServiceDisconnected(ComponentName name) {
             }
         };
-        Intent intent = new Intent(SERVICE).setComponent(new ComponentName(PACKAGE, SERVICE));
         boolean bound = false;
         try {
-            bound = app.bindService(intent, connection, Context.BIND_AUTO_CREATE);
+            bound = app.bindService(intent(), connection, Context.BIND_AUTO_CREATE);
             if (!bound)
                 return "aroundview: bindService refused (service absent or not exported)\n";
             if (!connected.await(3, TimeUnit.SECONDS))
                 return "aroundview: bound, no connection in 3 s\n";
             IBinder service = getService(hub.get());
+            String apa = "apasys: " + apa(hub.get()) + "\n";
             if (service == null)
-                return "aroundview: hub has no \"aroundview\" service\n";
-            return "aroundview: " + getAroundViewAllSts(service) + "\n";
+                return "aroundview: hub has no \"aroundview\" service\n" + apa;
+            return "aroundview: " + describe(service) + "\n" + apa;
         } catch (Exception | LinkageError failure) {
             return "aroundview: " + failure.getClass().getSimpleName() + ": " + failure.getMessage() + "\n";
         } finally {
@@ -70,11 +78,52 @@ final class AroundViewProbe {
         }
     }
 
-    private static IBinder getService(IBinder hub) throws Exception {
+    static IBinder getService(IBinder hub) throws Exception {
+        return getService(hub, "aroundview");
+    }
+
+    /**
+     * The APA service's parking-slot getters (IApaStsService, remoteuiservice firmware): whether this
+     * car measures a slot itself. Getters only; the set* and listener transactions are never sent.
+     */
+    static String apa(IBinder hub) {
+        try {
+            IBinder service = getService(hub, "apasys");
+            if (service == null)
+                return "hub has no \"apasys\" service";
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < APA_GETTERS.length; i++) {
+                Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+                try {
+                    data.writeInterfaceToken(APA);
+                    service.transact(APA_CODES[i], data, reply, 0);
+                    reply.readException();
+                    out.append(i == 0 ? "" : " ").append(APA_GETTERS[i]).append('=').append(reply.readInt());
+                } catch (Exception failure) {
+                    out.append(i == 0 ? "" : " ").append(APA_GETTERS[i]).append('=')
+                            .append(failure.getClass().getSimpleName());
+                } finally {
+                    data.recycle();
+                    reply.recycle();
+                }
+            }
+            return out.toString();
+        } catch (Exception | LinkageError failure) {
+            return failure.getClass().getSimpleName() + ": " + failure.getMessage();
+        }
+    }
+
+    private static final String APA = "com.saicmotor.sdk.aroundview.IApaStsService";
+    static final String[] APA_GETTERS = { "apaSts", "parkingInfoDsp", "progressBar", "spaceLength", "spaceX",
+            "spaceY", "spaceAzimuth", "parkingDirection", "inOrOut" };
+    /** IApaStsService.Stub transaction ids of those getters. */
+    static final int[] APA_CODES = { 8, 10, 7, 12, 13, 14, 17, 16, 15 };
+
+    static IBinder getService(IBinder hub, String name) throws Exception {
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(HUB);
-            data.writeString("aroundview");
+            data.writeString(name);
             hub.transact(HUB_GET_SERVICE, data, reply, 0);
             reply.readException();
             return reply.readStrongBinder();
@@ -84,26 +133,37 @@ final class AroundViewProbe {
         }
     }
 
-    private static String getAroundViewAllSts(IBinder service) throws Exception {
+    /** The TAIL integers of one bean, or null when the service returns no bean. */
+    static int[] tail(IBinder service) throws Exception {
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(AROUND_VIEW);
             service.transact(GET_AROUND_VIEW_ALL_STS, data, reply, 0);
             reply.readException();
             if (reply.readInt() == 0)
-                return "null bean";
-            StringBuilder out = new StringBuilder("signal=").append(reply.readString());
-            for (String name : HEAD)
-                out.append(' ').append(name).append('=').append(reply.readInt());
-            out.append(" exitClickable=").append(reply.readByte());
-            byte[] touch = reply.createByteArray();
-            out.append(" touchInfo=").append(touch == null ? "null" : touch.length + "B");
-            for (String name : TAIL)
-                out.append(' ').append(name).append('=').append(reply.readInt());
-            return out.toString();
+                return null;
+            reply.readString();
+            for (int i = 0; i < HEAD.length; i++)
+                reply.readInt();
+            reply.readByte();
+            reply.createByteArray();
+            int[] tail = new int[TAIL.length];
+            for (int i = 0; i < tail.length; i++)
+                tail[i] = reply.readInt();
+            return tail;
         } finally {
             data.recycle();
             reply.recycle();
         }
+    }
+
+    private static String describe(IBinder service) throws Exception {
+        int[] tail = tail(service);
+        if (tail == null)
+            return "null bean";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < TAIL.length; i++)
+            out.append(i == 0 ? "" : " ").append(TAIL[i]).append('=').append(tail[i]);
+        return out.toString();
     }
 }

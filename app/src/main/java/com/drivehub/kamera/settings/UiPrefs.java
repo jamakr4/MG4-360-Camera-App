@@ -57,6 +57,8 @@ public final class UiPrefs {
     }
     public static final String KEY_PARKING_AUTO_CLOSE_SPEED = "parkingAutoCloseSpeedKmh";
     public static final String KEY_PARKING_AUTO_OPEN_DRIVE = "parkingAutoOpenDrive";
+    /** #156: off by default; the main view follows the nearest PDC obstacle. */
+    public static final String KEY_PARKING_OBSTACLE_CAMERA = "parkingObstacleCamera";
     public static final String KEY_PARKING_AUTO_CLOSE_ON_PARK = "parkingAutoCloseOnPark";
     public static final int DEFAULT_PARKING_AUTO_CLOSE_SPEED_KMH = 25;
 
@@ -70,6 +72,10 @@ public final class UiPrefs {
 
     public static boolean isParkingAutoOpenDriveEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_PARKING_AUTO_OPEN_DRIVE, false);
+    }
+
+    public static boolean isParkingObstacleCameraEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_PARKING_OBSTACLE_CAMERA, false);
     }
 
     public static int getParkingAutoCloseSpeedKmh(SharedPreferences prefs) {
@@ -124,7 +130,6 @@ public final class UiPrefs {
                 DEFAULT_SIGNAL_COMPACT_RIGHT_CROP)));
     }
 
-    public static final String KEY_SIGNAL_ENHANCED_PREVIEW = "signalEnhancedPreview";
     public static final String KEY_OVERLAY_ON_SIGNAL = "overlayOnSignal";
     public static final String KEY_LANE_CHANGES_ONLY = "laneChangesOnly";
     public static final String KEY_LANE_CHANGE_MIN_SPEED_KMH = "laneChangeMinSpeedKmh";
@@ -154,6 +159,9 @@ public final class UiPrefs {
     public static final String KEY_EXTERNAL_CAMERA_PAUSED = "externalCameraPaused";
     public static final String KEY_OEM_AVM_COEXIST = "oemCoexist";
     public static final String KEY_OEM_TAKEOVER_YIELD = "oemTakeoverYield";
+    /** Exclusive mode, outside R: the driver opened the OEM 360 screen (Settings). Cleared when it
+     *  stops or in R, where exclusive mode takes the cameras back. */
+    public static final String KEY_OEM_MANUAL_VISIT = "oemManualVisit";
     public static final String KEY_OEM_AVM_ACTIVE = "oemAvmActive";
     public static final String KEY_OEM_CAMERA_ACCESS_BLOCKED = "oemCameraAccessBlocked";
     private static final String LEGACY_AVM_PREFS_NAME = "AVM_Settings";
@@ -421,6 +429,16 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_OEM_AVM_COEXIST, true);
     }
 
+    /** The OEM may own the cameras now: coexist is on, or the driver is visiting the OEM screen. */
+    public static boolean isOemAllowed(SharedPreferences prefs) {
+        return isOemAvmCoexistEnabled(prefs) || prefs.getBoolean(KEY_OEM_MANUAL_VISIT, false);
+    }
+
+    public static void setOemManualVisit(SharedPreferences prefs, boolean visiting) {
+        if (prefs.getBoolean(KEY_OEM_MANUAL_VISIT, false) != visiting)
+            prefs.edit().putBoolean(KEY_OEM_MANUAL_VISIT, visiting).commit();
+    }
+
     public static void setOemAvmCoexistEnabled(SharedPreferences prefs, boolean enabled) {
         SharedPreferences.Editor editor = prefs.edit().putBoolean(KEY_OEM_AVM_COEXIST, enabled);
         editor.apply();
@@ -431,13 +449,13 @@ public final class UiPrefs {
     }
 
     public static boolean shouldYieldToOem(SharedPreferences prefs) {
-        return isOemAvmCoexistEnabled(prefs) || prefs.getBoolean(KEY_OEM_TAKEOVER_YIELD, false);
+        return isOemAllowed(prefs) || prefs.getBoolean(KEY_OEM_TAKEOVER_YIELD, false);
     }
 
     public static boolean isOemCameraAccessBlocked(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_EXTERNAL_CAMERA_PAUSED, false)
                 || prefs.getBoolean(KEY_OEM_TAKEOVER_YIELD, false)
-                || isOemAvmCoexistEnabled(prefs) && (isOemAvmActive(prefs)
+                || isOemAllowed(prefs) && (isOemAvmActive(prefs)
                 || prefs.getBoolean(KEY_OEM_CAMERA_ACCESS_BLOCKED, false));
     }
 
@@ -484,11 +502,43 @@ public final class UiPrefs {
                 prefs.getInt(KEY_DEV_OEM_AVM_MAX_SPEED_KMH, DEFAULT_DEV_OEM_AVM_MAX_SPEED_KMH));
     }
 
+    /** Dev: record every manoeuvre to CSV for offline development and replay. */
+    public static final String KEY_DEV_MANOEUVRE_RECORDER = "devManoeuvreRecorder";
+
+    public static boolean isDevManoeuvreRecorderEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_MANOEUVRE_RECORDER, false);
+    }
+
     /** Dev: PDC companion drawn above the OEM rear view while Allow OEM holds the cameras. */
     public static final String KEY_DEV_REVERSE_COMPANION = "devReverseCompanion";
 
     public static boolean isDevReverseCompanionEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
+    }
+
+    /**
+     * Dev: the guided-parking target on the 2D view. Off by default until proven on the car:
+     * below 1 km/h the car reports no motion (SWI68 publishes no wheel speeds), and only the
+     * camera odometry (VisualOdometry) holds the target on the ground there.
+     */
+    public static final String KEY_DEV_GUIDED_PARKING = "devGuidedParking";
+
+    public static boolean isDevGuidedParkingEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_GUIDED_PARKING, false);
+    }
+
+    /** Dev: the companion's top view on the driver's cluster screen instead of the centre screen. */
+    public static final String KEY_DEV_REVERSE_COMPANION_CLUSTER = "devReverseCompanionCluster";
+
+    public static boolean isDevReverseCompanionOnCluster(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION_CLUSTER, false);
+    }
+
+    /** Dev: loop a recorded manoeuvre in place of the PDC sources (never in R or moving). */
+    public static final String KEY_DEV_MANOEUVRE_REPLAY = "devManoeuvreReplay";
+
+    public static boolean isDevManoeuvreReplayEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_MANOEUVRE_REPLAY, false);
     }
 
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {

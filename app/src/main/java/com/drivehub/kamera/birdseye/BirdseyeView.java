@@ -51,6 +51,7 @@ public final class BirdseyeView extends FrameLayout {
     private final TextView message, cameraWarning;
     private final Source source = new Source(BirdseyeOwnerIds.next());
     private final BirdseyeRenderer renderer;
+    private final com.drivehub.kamera.parking.GuidedParkingView guide;
     private ScheduledFuture<?> task;
     private volatile int generation;
     private long handoffGeneration;
@@ -79,8 +80,8 @@ public final class BirdseyeView extends FrameLayout {
     private final java.util.concurrent.atomic.AtomicBoolean preparing3d=new java.util.concurrent.atomic.AtomicBoolean();
     public PdcGeometry pdcGeometry() { return pdc; }
     public RivelaScene scene() { return scene; }
-    public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); }
-    public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; }
+    public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); guide.setPdcSnapshot(snapshot); }
+    public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; guide.setSteering(snapshot); }
     /** UI thread: share the filtered pose, but gate on the displayed main output in its overlay.
      * A failed surround renderer must not disable guidance over a healthy main camera. */
     public SteeringGuidance.Frame cameraGuidanceFrame(long nowMs) {
@@ -111,12 +112,18 @@ public final class BirdseyeView extends FrameLayout {
         renderer.setBlackBoxEnabled(UiPrefs.isBirdseyeBlackBoxEnabled(prefs));
         gl.requestRender();
     }
+    boolean isThreeD() { return renderer.threeDRequested; }
+    /** The wide 2D view owns the pinch (its persisted zoom); MainCameraLayout leaves it alone. */
+    public boolean isWide() { return !renderer.threeDRequested&&renderer.wideRequested; }
+    /** A zoomed wide view takes a double tap to reset its zoom instead of enlarging the panel. */
+    public boolean ownsDoubleTap() { return isWide()&&renderer.wideZoom()!=1; }
     private void applyMode() {
         saveWideZoom();
         renderer.setWideZoom(prefs.getFloat(UiPrefs.KEY_PARKING_SURROUND_WIDE_ZOOM,1));
         boolean mode=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false);
         renderer.setThreeD(mode);
-        boolean wide=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false);
+        guide.setAvailable(!mode);
+        boolean wide=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,true);
         renderer.setWide(wide);
         if(wideToggle!=null){
             wideToggle.setVisibility(mode?GONE:VISIBLE);wideToggle.setSelected(wide);
@@ -136,7 +143,97 @@ public final class BirdseyeView extends FrameLayout {
         }
         applyGuides();
         if(mode)prepareThreeD();
+        fitGround();
     }
+    /** The parking guide wants room around the car: a higher view while it is on. */
+    private void guideActive(boolean on) {
+        renderer.setHigh(on);
+        if(on&&!renderer.hasHighMesh())buildHighMesh();
+        else fitHigh();
+        gl.requestRender();
+    }
+
+    /** Shape of the high view's ground: the view's own when wider than a panel (full screen), else the panel's. */
+    private float highAspect() {
+        int w=getWidth(),h=getHeight();
+        return w>0&&h>0&&w>h*BirdseyeMesh.PANEL_ASPECT*1.02f?w/(float)h:BirdseyeMesh.PANEL_ASPECT;
+    }
+    private float highBuiltAspect;
+
+    /** A high view of another shape is rebuilt while the guide is on, dropped otherwise (rebuilt when it comes on). */
+    private void fitHigh() {
+        if(!renderer.hasHighMesh()||Math.abs(highAspect()/highBuiltAspect-1)<=0.02f)return;
+        if(renderer.highRequested)buildHighMesh();else renderer.setHighMesh(null);
+    }
+
+    private final java.util.concurrent.atomic.AtomicBoolean highBuilding=new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Built once per calibration, off the UI thread, from the same bowl as the wide view. */
+    private void buildHighMesh() {
+        RivelaScene s=scene;
+        if(s==null||renderer.wideError!=null||!highBuilding.compareAndSet(false,true))return;
+        int token=generation;
+        // Full screen: the high view fills the window with more ground beside the car instead of a letterboxed panel.
+        float aspect=highAspect();
+        Thread t=new Thread(()->{
+            boolean built=false;
+            try {
+                BirdseyeMesh high=BirdseyeMesh.widened(s.calibration,s,BirdseyeMesh.HIGH_SCALE,0,aspect);
+                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high);highBuiltAspect=aspect;gl.requestRender();}});
+                BirdseyeMesh rear=BirdseyeMesh.widened(s.calibration,s,BirdseyeMesh.HIGH_SCALE,BirdseyeMesh.REAR_SHIFT,aspect);
+                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high,rear);highBuiltAspect=aspect;gl.requestRender();}});
+                built=true;
+            } catch (RuntimeException failure) {
+                com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","high view unavailable: "+failure.getMessage());
+            } finally {
+                highBuilding.set(false);
+            }
+            // The shape may have changed during this build.
+            if(built)main.post(()->{if(generation==token&&scene==s)fitHigh();});
+        },"BirdseyeHighMesh");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);fitGround();fitHigh();}
+
+    private final java.util.concurrent.atomic.AtomicBoolean fullBuilding=new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** A view wider than the panel (full screen) gets its own ground grid of the same height, so it shows more
+     *  ground beside the car rather than a stretched or letterboxed panel. Built off the UI thread, rebuilt when
+     *  the shape or the normal/wide choice changes; the renderer letterboxes the panel's grid meanwhile. */
+    private void fitGround() {
+        RivelaScene s=scene;int w=getWidth(),h=getHeight();
+        if(s==null||w<=0||h<=0||w<=h*BirdseyeMesh.PANEL_ASPECT*1.02f){renderer.setFullMesh(null);return;}
+        boolean wide=renderer.wideRequested&&renderer.wideError==null;
+        float aspect=w/(float)h,height=BirdseyeMesh.GROUND_HEIGHT*(wide?BirdseyeMesh.WIDE_SCALE:1);
+        BirdseyeMesh current=fullMesh;
+        if(current!=null&&current.groundHeight==height&&Math.abs(current.groundWidth/current.groundHeight/aspect-1)<=0.02f){
+            renderer.setFullMesh(current);return;
+        }
+        if(!fullBuilding.compareAndSet(false,true))return;
+        int token=generation;
+        Thread t=new Thread(()->{
+            BirdseyeMesh built=null;
+            try {
+                long start=SystemClock.elapsedRealtime();
+                built=BirdseyeMesh.widened(s.calibration,wide?s:null,wide?BirdseyeMesh.WIDE_SCALE:1,aspect);
+                com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","full-screen ground "+built.cols+"x"+BirdseyeMesh.ROWS
+                        +(wide?" wide":" normal")+" built in "+(SystemClock.elapsedRealtime()-start)+" ms");
+            } catch (RuntimeException failure) {
+                com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","full-screen ground unavailable: "+failure.getMessage());
+            } finally {
+                fullBuilding.set(false);
+            }
+            BirdseyeMesh full=built;
+            // fitGround again: it hands the mesh over, or rebuilds if the shape changed during this build.
+            if(full!=null)main.post(()->{if(generation==token&&scene==s){fullMesh=full;fitGround();gl.requestRender();}});
+        },"BirdseyeFullMesh");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+    private BirdseyeMesh fullMesh;
+
     private void applyGuides() {
         boolean enabled=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_GUIDES,true);
         guidesEnabled=enabled;
@@ -198,7 +295,8 @@ public final class BirdseyeView extends FrameLayout {
     }
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences = this::onPreferenceChanged;
     private void onPreferenceChanged(SharedPreferences p, String key) {
-        if(UiPrefs.KEY_PARKING_SURROUND_3D.equals(key)||UiPrefs.KEY_PARKING_SURROUND_WIDE.equals(key))applyMode();
+        if(UiPrefs.KEY_PARKING_SURROUND_3D.equals(key)||UiPrefs.KEY_PARKING_SURROUND_WIDE.equals(key)
+                ||UiPrefs.KEY_DEV_GUIDED_PARKING.equals(key))applyMode();
         if(UiPrefs.KEY_PARKING_SURROUND_WIDE_ZOOM.equals(key)) {
             renderer.setWideZoom(p.getFloat(key,1));gl.requestRender();
         }
@@ -214,7 +312,7 @@ public final class BirdseyeView extends FrameLayout {
             applyBlackBox();
         }
         if (UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED.equals(key) || UiPrefs.KEY_OEM_AVM_ACTIVE.equals(key)
-                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) updateOemState();
+                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_OEM_MANUAL_VISIT.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) updateOemState();
     }
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -225,7 +323,7 @@ public final class BirdseyeView extends FrameLayout {
                 prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false).apply();
                 if(failure!=null)showThreeDFailure(failure);
             }
-            if(renderer.wideError!=null&&prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false)) {
+            if(renderer.wideError!=null&&prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,true)) {
                 prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false).apply();
                 Toast.makeText(getContext(),R.string.surround_wide_failed,Toast.LENGTH_LONG).show();
             }
@@ -326,6 +424,11 @@ public final class BirdseyeView extends FrameLayout {
         message.setText(R.string.birdseye_loading);
         message.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         addView(message, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // After the warning and the message: child indices 0 (surface) and 1 (warning) stay as tests expect.
+        guide = new com.drivehub.kamera.parking.GuidedParkingView(context, renderer::groundSpan);
+        addView(guide, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        renderer.frameTap = guide::frame;
+        guide.onActiveChanged = this::guideActive;
         modeToggle = new Button(context);
         modeToggle.setId(R.id.surroundModeToggle);
         modeToggle.setAllCaps(false);
@@ -352,7 +455,7 @@ public final class BirdseyeView extends FrameLayout {
         wideParams.rightMargin=toggleParams.rightMargin+size*3/2+Math.round(8*getResources().getDisplayMetrics().density);
         addView(wideToggle,wideParams);
         wideToggle.setOnClickListener(v->prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,
-                !prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false)).apply());
+                !prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,true)).apply());
         guidesToggle=new ImageButton(context);guidesToggle.setId(R.id.surroundGuidesToggle);
         guidesToggle.setImageResource(R.drawable.ic_horizontal_distribute);
         int iconPadding=Math.round(12*getResources().getDisplayMetrics().density);
@@ -375,11 +478,15 @@ public final class BirdseyeView extends FrameLayout {
         });
         GestureDetector gestures=new GestureDetector(context,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent e){return true;}
+            // A double tap resets a zoomed wide view; otherwise MainCameraLayout uses it to enlarge
+            // the panel (see ownsDoubleTap). A long press resets the 3D view.
             @Override public boolean onDoubleTap(MotionEvent e){
-                if(renderer.threeDRequested)renderer.orbit.reset();
-                else if(renderer.wideRequested){renderer.setWideZoom(1);wideZoomDirty=true;saveWideZoom();}
-                gl.requestRender();return true;
+                if(!renderer.threeDRequested&&renderer.wideRequested&&renderer.wideZoom()!=1){
+                    renderer.setWideZoom(1);wideZoomDirty=true;saveWideZoom();gl.requestRender();
+                }
+                return true;
             }
+            @Override public void onLongPress(MotionEvent e){if(renderer.threeDRequested){renderer.orbit.reset();gl.requestRender();}}
             @Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){
                 if(renderer.threeDRequested&&!scale.isInProgress()&&b.getPointerCount()==1)renderer.orbit.rotate(-dx,-dy);return true;
             }
@@ -430,6 +537,7 @@ public final class BirdseyeView extends FrameLayout {
         if (!resumed) return;
         saveWideZoom();
         resumed = false;
+        guide.pause();
         CameraHandoffController.demand("birdseye", false);
         steeringSnapshot=SteeringSnapshot.EMPTY;steeringGuidance.reset();
         updateSteeringFrame(GearSnapshot.EMPTY,SystemClock.elapsedRealtime());
@@ -491,8 +599,11 @@ public final class BirdseyeView extends FrameLayout {
                     ProjectionAssets projection=ProjectionAssets.get(c);trace("projection ready");
                     main.post(() -> {
                         if (generation != token) return;
-                        scene=projection.scene;renderer.setScene(projection.scene);
+                        scene=projection.scene;renderer.setScene(projection.scene);guide.setCalibration(c);
+                        renderer.setHighMesh(null);fullMesh=null;renderer.setFullMesh(null);
                         renderer.setMesh(projection.mesh);renderer.setWideMesh(projection.wideMesh,projection.wideError); source.ready = true; lastMask = -1;
+                        if(renderer.highRequested)buildHighMesh();
+                        fitGround();
                         gl.setContinuousRendering(true);
                         gl.requestRender();
                         if(renderer.threeDRequested)prepareThreeD();

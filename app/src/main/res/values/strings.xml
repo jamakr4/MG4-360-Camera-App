@@ -348,10 +348,6 @@
     <string name="settings_credits_tommasov">Tommaso Vietina — MG4_Dashcam: native four-camera recording, deinterlacing and cadence, FAT storage fixes, OEM handoff, status indicator and OEM capture access. Adapted from stable 1.4.3.&#10;https://github.com/Tommasov/MG4_Dashcam</string>
     <string name="dashcam_status_icon_hint">Status dot: green = recording, blue = starting or 360 pause, orange = error, gray = off. Independent of factory recordings.</string>
     <string name="dashcam_oem_captures_hint">View and export recordings already saved by the factory MG camera app. This does not start the factory recorder.</string>
-    <string name="settings_signal_preview_quality">Preview quality</string>
-    <string name="settings_signal_preview_standard">Fast</string>
-    <string name="settings_signal_preview_enhanced">Enhanced</string>
-    <string name="settings_signal_preview_enhanced_hint">Enhanced uses both camera fields for a sharper image and may require more processing power.</string>
     <string name="settings_signal_compact">Compact view</string>
     <string name="settings_signal_compact_hint">Adjust each edge independently to make the camera view narrower.</string>
     <string name="settings_signal_compact_left">Crop left edge (move left)</string>
@@ -407,7 +403,36 @@
     <string name="surround_label_2d" translatable="false">2D</string>
     <string name="surround_label_3d" translatable="false">3D</string>
     <string name="birdseye_calibration_rechecking">Rechecking vehicle calibration…</string>
+    <string name="settings_dev_manoeuvre_recorder">Manoeuvre recorder</string>
+    <string name="settings_dev_manoeuvre_recorder_enabled">Record manoeuvres</string>
+    <string name="settings_dev_manoeuvre_recorder_hint">In R or below 10 km/h, writes gear, speed, steering, wheel speeds and both PDC rows every 100 ms. The ten newest manoeuvres go out with the OEM diagnostic export, for offline development and replay.</string>
     <string name="settings_dev_reverse_companion">Reverse companion</string>
-    <string name="settings_dev_reverse_companion_enabled">Show PDC above the OEM rear view</string>
-    <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws this app\'s front and rear PDC readings in the top-left corner above the stock rear view, without taking the cameras. Touches pass through to the OEM screen. For testing new parking features next to the stock view.</string>
+    <string name="settings_dev_reverse_companion_enabled">Show the reverse path above the OEM rear view</string>
+    <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws a top view in the top-left corner above the stock rear view: the path the steering will take the car along in reverse, and the PDC arcs at their distance. Touches pass through to the OEM screen.</string>
+    <string name="settings_dev_reverse_companion_cluster">Top view on the driver\'s screen (behind the wheel); the Parallel park buttons stay on the centre screen</string>
+    <string name="settings_dev_guided_parking">Guided parking with a target on the 2D view (experimental: the cameras hold the target on the ground)</string>
+    <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
+    <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
+    <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P with the car still: never in R, N, D or while moving. Shows in the reverse companion.</string>
+    <string name="guide_toggle" translatable="false">P</string>
+    <string name="guide_toggle_description">Parking guide</string>
+    <string name="guide_parallel">Parallel</string>
+    <string name="guide_perpendicular">Bay</string>
+    <string name="guide_angled">Angled</string>
+    <string name="guide_u_turn">U-turn</string>
+    <string name="guide_rotate_left">Turn target left</string>
+    <string name="guide_rotate_right">Turn target right</string>
+    <string name="guide_nose_contact">Front: %1$s m</string>
+    <string name="guide_place_hint">Tap where the rear goes,</string>
+    <string name="guide_place_hint_draw">or draw the space front to back</string>
+    <string name="guide_left">Full lock left</string>
+    <string name="guide_right">Full lock right</string>
+    <string name="guide_straight">Wheels straight</string>
+    <string name="guide_arrived">Wheels straight: target reached</string>
+    <string name="guide_blocked">No clear path: move the target</string>
+    <string name="guide_too_small">Space too small</string>
+    <string name="guide_wheel_ok">wheel OK</string>
+    <string name="guide_wheel_more_left">more left</string>
+    <string name="guide_wheel_more_right">more right</string>
+    <string name="guide_moves">%1$d moves</string>
 </resources>

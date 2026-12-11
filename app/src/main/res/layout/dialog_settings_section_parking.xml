@@ -383,6 +383,35 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:labelFor="@id/switchParkingObstacleCamera"
+                android:text="@string/parking_obstacle_camera" />
+
+            <Switch
+                android:id="@+id/switchParkingObstacleCamera"
+                style="@style/DrivehubSettingsSwitch"
+                android:contentDescription="@string/parking_obstacle_camera" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/DrivehubSettingsCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/parking_obstacle_camera_hint" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:minHeight="72dp"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/DrivehubSettingsCardRowLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:labelFor="@id/switchParkingAutoCloseOnPark"
                 android:text="@string/parking_auto_close_on_park" />
 

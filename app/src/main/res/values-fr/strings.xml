@@ -296,10 +296,6 @@
     <string name="settings_credits_tommasov">Tommaso Vietina — MG4_Dashcam : enregistrement natif des quatre caméras, désentrelacement et cadence, correctifs pour le stockage FAT, transfert des caméras à l’application d’origine, indicateur d’état et accès aux enregistrements d’origine. Adapté de la version stable 1.4.3.\nhttps://github.com/Tommasov/MG4_Dashcam</string>
     <string name="dashcam_status_icon_hint">Point d’état : vert = enregistrement, bleu = démarrage ou pause pour la vue 360°, orange = erreur, gris = désactivé. Indépendant des enregistrements d’origine.</string>
     <string name="dashcam_oem_captures_hint">Consultez et exportez les enregistrements déjà sauvegardés par l’application caméra MG d’origine. Cette fonction ne démarre pas son enregistreur.</string>
-    <string name="settings_signal_preview_quality">Qualité de l’aperçu</string>
-    <string name="settings_signal_preview_standard">Rapide</string>
-    <string name="settings_signal_preview_enhanced">Améliorée</string>
-    <string name="settings_signal_preview_enhanced_hint">Le mode amélioré utilise les deux trames de la caméra pour une image plus nette et peut nécessiter davantage de puissance de calcul.</string>
     <string name="settings_signal_compact">Vue compacte</string>
     <string name="settings_signal_compact_hint">Ajustez chaque bord indépendamment pour réduire la largeur de la vue caméra.</string>
     <string name="settings_signal_compact_left">Rogner le bord gauche (vers la gauche)</string>
@@ -330,7 +326,35 @@
     <string name="settings_credits_rivela_body" tools:ignore="TypographyDashes">Andrew N / andneg7 — Rivela 360\nGéométrie des capteurs de stationnement arrière, projection au sol, animation fluide des indications PDC, modèle de caméra fisheye et bases du maillage et des shaders de la surface incurvée 3D. Intégré à partir de la PR #102 d’origine, contribution sous licence GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">Chargement de la vue 3D…</string>
     <string name="birdseye_calibration_rechecking">Nouvelle lecture du calibrage du véhicule…</string>
+    <string name="settings_dev_manoeuvre_recorder">Enregistreur de manœuvres</string>
+    <string name="settings_dev_manoeuvre_recorder_enabled">Enregistrer les manœuvres</string>
+    <string name="settings_dev_manoeuvre_recorder_hint">En R ou sous 10 km/h, enregistre toutes les 100 ms le rapport, la vitesse, le volant, la vitesse des roues et les radars avant et arrière. Les dix dernières manœuvres partent avec l\'export de diagnostic OEM, pour le développement hors voiture et le rejeu.</string>
     <string name="settings_dev_reverse_companion">Compagnon de marche arrière</string>
-    <string name="settings_dev_reverse_companion_enabled">Afficher les PDC au-dessus de la vue arrière OEM</string>
-    <string name="settings_dev_reverse_companion_hint">En R avec la caméra OEM autorisée, affiche en haut à gauche, par-dessus la vue arrière d\'origine, les radars avant et arrière lus par cette app, sans prendre les caméras. Les appuis passent à l\'écran OEM. Pour tester les nouvelles fonctions de stationnement à côté de la vue d\'origine.</string>
+    <string name="settings_dev_reverse_companion_enabled">Afficher la trajectoire de recul au-dessus de la vue arrière OEM</string>
+    <string name="settings_dev_reverse_companion_hint">En R avec la caméra OEM autorisée, affiche en haut à gauche, par-dessus la vue arrière d\'origine, une vue de dessus : la trajectoire que prendra la voiture en reculant selon l\'angle du volant, et les arcs PDC à leur distance. Les appuis passent à l\'écran d\'origine.</string>
+    <string name="settings_dev_reverse_companion_cluster">Vue de dessus sur l\'écran conducteur (derrière le volant) ; les boutons Créneau restent sur l\'écran central</string>
+    <string name="settings_dev_guided_parking">Guidage avec cible sur la vue 2D (expérimental : les caméras tiennent la cible au sol)</string>
+    <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
+    <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
+    <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P, voiture à l\'arrêt : jamais en R, N, D ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>
+    <string name="guide_toggle_description">Guidage de stationnement</string>
+    <string name="guide_parallel">Créneau</string>
+    <string name="guide_perpendicular">Bataille</string>
+    <string name="guide_angled">Épi</string>
+    <string name="guide_u_turn">Demi-tour</string>
+    <string name="guide_rotate_left">Tourner la cible à gauche</string>
+    <string name="guide_rotate_right">Tourner la cible à droite</string>
+    <string name="guide_nose_contact">Avant : %1$s m</string>
+    <string name="guide_place_hint">Touchez où va l\'arrière,</string>
+    <string name="guide_place_hint_draw">ou tracez la place de l\'avant vers l\'arrière</string>
+    <string name="guide_left">Braquez à fond à gauche</string>
+    <string name="guide_right">Braquez à fond à droite</string>
+    <string name="guide_straight">Roues droites</string>
+    <string name="guide_arrived">Roues droites, cible atteinte</string>
+    <string name="guide_blocked">Pas de passage libre : déplacez la cible</string>
+    <string name="guide_too_small">Place trop petite</string>
+    <string name="guide_wheel_ok">volant OK</string>
+    <string name="guide_wheel_more_left">encore à gauche</string>
+    <string name="guide_wheel_more_right">encore à droite</string>
+    <string name="guide_moves">%1$d manœuvres</string>
 </resources>

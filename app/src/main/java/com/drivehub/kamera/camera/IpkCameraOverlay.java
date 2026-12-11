@@ -289,6 +289,11 @@ public final class IpkCameraOverlay implements AutoCloseable {
     };
 
     private Display clusterDisplay() {
+        return clusterDisplay(displays);
+    }
+
+    /** The physical driver's cluster display, or null. Shared with the reverse companion. */
+    public static Display clusterDisplay(DisplayManager displays) {
         if (displays == null) return null;
         Display alternative = null;
         for (Display display : displays.getDisplays()) {

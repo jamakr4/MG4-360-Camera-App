@@ -72,12 +72,36 @@ public final class PdcOverlayView extends View {
             status.setContentDescription(spoken);
         }
     }
+    static final int[] CROSS_TRAFFIC_COLOUR={0,0xE6FFB300,0xF2FF3B30};
+    /**
+     * The OEM rear cross-traffic alert, on the edge the traffic comes from. The feed is mirrored,
+     * so the car's left is the screen's left. Drawn even without a fresh frame or calibration.
+     */
+    private void drawCrossTraffic(Canvas canvas) {
+        long now=SystemClock.elapsedRealtime();
+        float w=getWidth(),h=getHeight(),band=w*.05f;
+        for(int side=0;side<2;side++) {
+            int level=RearCrossTraffic.level(side,now);
+            if(level==0)continue;
+            // Level 2 blinks at 4 Hz on the 50 ms redraw tick; level 1 stays steady.
+            if(level==2&&(now/125)%2==1)continue;
+            paint.setColor(CROSS_TRAFFIC_COLOUR[level]);
+            float outer=side==RearCrossTraffic.LEFT?0:w,inner=side==RearCrossTraffic.LEFT?band:w-band;
+            canvas.drawRect(Math.min(outer,inner),0,Math.max(outer,inner),h,paint);
+            // An arrow pointing inwards, the way the traffic is coming.
+            float tip=side==RearCrossTraffic.LEFT?band*3:w-band*3;
+            path.reset();path.moveTo(inner,h*.35f);path.lineTo(tip,h*.5f);path.lineTo(inner,h*.65f);path.close();
+            canvas.drawPath(path,paint);
+        }
+    }
+
     public static float[] imageToView(float u,float v,int width,int height) {
         return new float[]{(719-u)*width/720f,v*height/480f};
     }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if(!active||pdc==null||!rearShown.getAsBoolean()){recordProjection("inactive or not showing rear in R",0,0);return;}
+        drawCrossTraffic(canvas);
         long age=mainPreviewFrameAgeMs.getAsLong();
         if(age<0||age>500){recordProjection("no fresh main camera frame",0,0);return;}
         RivelaScene scene=calibratedScene.get();if(scene==null){recordProjection("no calibration",0,0);return;}

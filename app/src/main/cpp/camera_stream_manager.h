@@ -49,7 +49,7 @@ int64_t copyBirdseye(int owner, int camera, uint8_t* destination, size_t capacit
 bool latestBirdseye(int owner, int64_t (&latestUs)[4]);
 int64_t birdseyeClockUs();
 
-bool attachPreview(JNIEnv* env, int videoIndex, jobject surface, bool enhanced = false);
+bool attachPreview(JNIEnv* env, int videoIndex, jobject surface);
 void detachPreview(int videoIndex);
 // Capture age of the last frame posted by the current main output, -1 if unavailable.
 int64_t mainPreviewFrameAgeMs(int videoIndex);
