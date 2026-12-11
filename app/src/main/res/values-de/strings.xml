@@ -405,7 +405,13 @@
     <string name="settings_credits_rivela_body">Andrew N / andneg7 — Rivela 360\nGeometrie der Heck-Parksensorbalken, Bodenprojektion, flüssige PDC-Animation, Fisheye-Kameramodell sowie Geometrie und Shader-Grundlage der 3D-Schüsselansicht. Aus dem Original-PR #102 integriert, als Beitrag unter GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">3D-Ansicht wird geladen…</string>
     <string name="birdseye_calibration_rechecking">Fahrzeugkalibrierung wird erneut gelesen…</string>
+    <string name="settings_dev_manoeuvre_recorder">Manöver-Aufzeichnung</string>
+    <string name="settings_dev_manoeuvre_recorder_enabled">Manöver aufzeichnen</string>
+    <string name="settings_dev_manoeuvre_recorder_hint">In R oder unter 10 km/h werden alle 100 ms Gang, Geschwindigkeit, Lenkung, Radgeschwindigkeiten und beide PDC-Reihen aufgezeichnet. Die zehn neuesten Manöver gehen mit dem OEM-Diagnoseexport hinaus, für Entwicklung und Wiedergabe außerhalb des Autos.</string>
     <string name="settings_dev_reverse_companion">Rückfahr-Begleiter</string>
     <string name="settings_dev_reverse_companion_enabled">PDC über der OEM-Rückansicht anzeigen</string>
     <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App ihre PDC-Werte vorne und hinten oben links über der Original-Rückansicht an, ohne die Kameras zu übernehmen. Berührungen gehen an den OEM-Bildschirm. Zum Testen neuer Parkfunktionen neben der Originalansicht.</string>
+    <string name="settings_dev_manoeuvre_replay">Manöver-Wiedergabe</string>
+    <string name="settings_dev_manoeuvre_replay_enabled">Manöver wiedergeben</string>
+    <string name="settings_dev_manoeuvre_replay_hint">Spielt Download/evsuite-replay.csv, sonst die neueste Aufzeichnung, sonst ein mitgeliefertes Beispiel in Schleife anstelle der PDC-Quellen ab. Nur in P bei stehendem Auto: nie in R, N, D oder während der Fahrt. Erscheint im Rückfahr-Begleiter.</string>
 </resources>
