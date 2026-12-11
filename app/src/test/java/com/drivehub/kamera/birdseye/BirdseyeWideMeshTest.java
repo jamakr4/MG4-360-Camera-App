@@ -8,11 +8,11 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class BirdseyeWideMeshTest {
-    @Test public void theGuidesHighViewTriplesTheFieldOfView() {
+    @Test public void theGuidesHighViewWidensTheFieldOfView() {
         BirdseyeSynthetic frames=new BirdseyeSynthetic();
         RivelaScene scene=new RivelaScene(frames.calibration,RivelaScene.GUIDANCE_FLAT_MM);
         BirdseyeMesh normal=new BirdseyeMesh(frames.calibration),high=new BirdseyeMesh(scene,BirdseyeMesh.HIGH_SCALE);
-        assertEquals(normal.groundWidth*3,high.groundWidth,0);assertEquals(normal.groundHeight*3,high.groundHeight,0);
+        assertEquals(normal.groundWidth*BirdseyeMesh.HIGH_SCALE,high.groundWidth,0);assertEquals(normal.groundHeight*BirdseyeMesh.HIGH_SCALE,high.groundHeight,0);
         assertTrue(high.coveredVertices>0);
     }
     @Test public void theFullScreenViewKeepsTheHeightAndWidensTheGroundToTheScreenShape() {
@@ -48,6 +48,10 @@ public class BirdseyeWideMeshTest {
                 rear=new BirdseyeMesh(scene,BirdseyeMesh.HIGH_SCALE,BirdseyeMesh.REAR_SHIFT);
         assertEquals(0,high.centerOffset,0);assertEquals(high.groundHeight/6,rear.centerOffset,1e-3);
         assertEquals(high.groundHeight,rear.groundHeight,0);assertTrue(rear.coveredVertices>0);
+        // Full screen: the same height and shift, widened to the window.
+        BirdseyeMesh fullRear=BirdseyeMesh.widened(frames.calibration,scene,BirdseyeMesh.HIGH_SCALE,BirdseyeMesh.REAR_SHIFT,1920f/720);
+        assertEquals(rear.groundHeight,fullRear.groundHeight,0);assertEquals(rear.centerOffset,fullRear.centerOffset,0);
+        assertEquals(1920f/720,fullRear.groundWidth/fullRear.groundHeight,1e-4);assertTrue(fullRear.coveredVertices>rear.coveredVertices);
         // The bottom row (ny=-1) samples the ground offset+half a view behind the car centre.
         int at=(BirdseyeMesh.ROWS*(BirdseyeMesh.COLS+1)+BirdseyeMesh.COLS/2)*BirdseyeMesh.FLOATS;
         double x=scene.car.centerX+rear.vertices.get(at)*rear.groundWidth/2;

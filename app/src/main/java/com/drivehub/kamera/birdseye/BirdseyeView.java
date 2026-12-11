@@ -149,7 +149,21 @@ public final class BirdseyeView extends FrameLayout {
     private void guideActive(boolean on) {
         renderer.setHigh(on);
         if(on&&!renderer.hasHighMesh())buildHighMesh();
+        else fitHigh();
         gl.requestRender();
+    }
+
+    /** Shape of the high view's ground: the view's own when wider than a panel (full screen), else the panel's. */
+    private float highAspect() {
+        int w=getWidth(),h=getHeight();
+        return w>0&&h>0&&w>h*BirdseyeMesh.PANEL_ASPECT*1.02f?w/(float)h:BirdseyeMesh.PANEL_ASPECT;
+    }
+    private float highBuiltAspect;
+
+    /** A high view of another shape is rebuilt while the guide is on, dropped otherwise (rebuilt when it comes on). */
+    private void fitHigh() {
+        if(!renderer.hasHighMesh()||Math.abs(highAspect()/highBuiltAspect-1)<=0.02f)return;
+        if(renderer.highRequested)buildHighMesh();else renderer.setHighMesh(null);
     }
 
     private final java.util.concurrent.atomic.AtomicBoolean highBuilding=new java.util.concurrent.atomic.AtomicBoolean();
@@ -159,23 +173,29 @@ public final class BirdseyeView extends FrameLayout {
         RivelaScene s=scene;
         if(s==null||renderer.wideError!=null||!highBuilding.compareAndSet(false,true))return;
         int token=generation;
+        // Full screen: the high view fills the window with more ground beside the car instead of a letterboxed panel.
+        float aspect=highAspect();
         Thread t=new Thread(()->{
+            boolean built=false;
             try {
-                BirdseyeMesh high=new BirdseyeMesh(s,BirdseyeMesh.HIGH_SCALE);
-                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high);gl.requestRender();}});
-                BirdseyeMesh rear=new BirdseyeMesh(s,BirdseyeMesh.HIGH_SCALE,BirdseyeMesh.REAR_SHIFT);
-                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high,rear);gl.requestRender();}});
+                BirdseyeMesh high=BirdseyeMesh.widened(s.calibration,s,BirdseyeMesh.HIGH_SCALE,0,aspect);
+                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high);highBuiltAspect=aspect;gl.requestRender();}});
+                BirdseyeMesh rear=BirdseyeMesh.widened(s.calibration,s,BirdseyeMesh.HIGH_SCALE,BirdseyeMesh.REAR_SHIFT,aspect);
+                main.post(()->{if(generation==token&&scene==s){renderer.setHighMesh(high,rear);highBuiltAspect=aspect;gl.requestRender();}});
+                built=true;
             } catch (RuntimeException failure) {
                 com.drivehub.kamera.dev.DevRuntimeLog.add("Birdseye","high view unavailable: "+failure.getMessage());
             } finally {
                 highBuilding.set(false);
             }
+            // The shape may have changed during this build.
+            if(built)main.post(()->{if(generation==token&&scene==s)fitHigh();});
         },"BirdseyeHighMesh");
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
     }
 
-    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);fitGround();}
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);fitGround();fitHigh();}
 
     private final java.util.concurrent.atomic.AtomicBoolean fullBuilding=new java.util.concurrent.atomic.AtomicBoolean();
 

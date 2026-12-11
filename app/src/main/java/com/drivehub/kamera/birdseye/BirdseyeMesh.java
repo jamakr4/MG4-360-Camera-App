@@ -30,8 +30,10 @@ public final class BirdseyeMesh {
     public final float centerOffset;
 
     /** Field of view of the wide 2D view, and of the higher one the parking guide uses. Wide matches the
-     *  OEM top view: the car fills about 40 % of the height (owner comparison 2026-12-09). */
-    public static final float WIDE_SCALE=1.5f,HIGH_SCALE=3;
+     *  OEM top view: the car fills about 40 % of the height (owner comparison 2026-12-09). High was 3
+     *  (21.9 m on 720 px, ~30 mm per pixel): too coarse and smeared to draw a target on (owner, 2026-12-10).
+     *  2 (14.6 m) was still wider than the OEM view (~10.5 m); High now matches Wide (owner, 2026-12-11). */
+    public static final float WIDE_SCALE=1.5f,HIGH_SCALE=1.5f;
     /** Share of the high view's height the reversing variant moves its centre rearward: the car sits at
      *  one third from the top, leaving two thirds of the screen behind it. ponytail: owner-tuned starting value. */
     public static final float REAR_SHIFT=1f/6;
@@ -47,7 +49,11 @@ public final class BirdseyeMesh {
     /** The normal (bowl null) or wide view at scale times the normal height, widened to fill a view of shape aspect
      *  (width / height): full screen keeps the panel's metres per pixel vertically and shows more ground beside the car. */
     public static BirdseyeMesh widened(BirdseyeCalibration calibration,RivelaScene bowl,float scale,float aspect) {
-        return new BirdseyeMesh(calibration,bowl,scale,0,aspect);
+        return widened(calibration,bowl,scale,0,aspect);
+    }
+    /** As above, with the view centre shift times the view height behind the car. */
+    public static BirdseyeMesh widened(BirdseyeCalibration calibration,RivelaScene bowl,float scale,float shift,float aspect) {
+        return new BirdseyeMesh(calibration,bowl,scale,shift,aspect);
     }
     static int columns(float aspect) {
         return Math.max(COLS,Math.min(MAX_COLS,Math.round(COLS*aspect/PANEL_ASPECT)));
