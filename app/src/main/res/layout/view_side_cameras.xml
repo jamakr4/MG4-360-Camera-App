@@ -8,6 +8,11 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
+    <com.drivehub.kamera.side.SideGuideOverlay
+        android:id="@+id/sideGuides"
+        android:layout_width="0dp"
+        android:layout_height="0dp" />
+
     <TextView
         android:id="@+id/leftCameraFailure"
         style="@style/SideCameraLabel"

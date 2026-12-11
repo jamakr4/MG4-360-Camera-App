@@ -23,6 +23,7 @@ import com.drivehub.kamera.settings.UiPrefs;
 public final class SideCameraPanel extends ViewGroup {
     private final SharedPreferences prefs;
     private final SideCameraView cameraView;
+    private final SideGuideOverlay guides;
     private final TextView leftFailure, rightFailure;
     private final Button wheelsButton, sidesButton;
     private boolean wheels;
@@ -53,6 +54,7 @@ public final class SideCameraPanel extends ViewGroup {
         prefs = UiPrefs.getPrefs(context);
         createProjectionLoader();
         cameraView = findViewById(R.id.sideCameraView);
+        guides = findViewById(R.id.sideGuides);
         leftFailure = findViewById(R.id.leftCameraFailure);
         rightFailure = findViewById(R.id.rightCameraFailure);
         wheelsButton = findViewById(R.id.modeWheels);
@@ -74,12 +76,20 @@ public final class SideCameraPanel extends ViewGroup {
         updateWheelAlignment();
         updateOemState();
         cameraView.resumeDisplay();
+        guides.resumeDisplay();
     }
 
     public void pauseDisplay() {
         displaying=false;if(advanced!=null)advanced.setActive(false);
         prefs.unregisterOnSharedPreferenceChangeListener(preferencesListener);
         cameraView.pauseDisplay();
+        guides.pauseDisplay();
+    }
+
+    /** The mirror-width path in D over the side tiles, while they show the corrected ground strip. */
+    public void bindGuides(java.util.function.Supplier<com.drivehub.kamera.birdseye.RivelaScene> scene,
+            java.util.function.LongFunction<com.drivehub.kamera.steering.SteeringGuidance.Frame> guidance) {
+        guides.bind(scene,guidance,()->!wheels&&UiPrefs.isParkingSideCorrectionEnabled(prefs)&&advanced!=null&&advanced.ready());
     }
 
     private void selectMode(boolean value) {
@@ -176,6 +186,7 @@ public final class SideCameraPanel extends ViewGroup {
         if (id == R.id.modeSides) return new int[]{336, 560, 188, 64};
         if (id == R.id.leftCameraFailure) return new int[]{12, 76, 254, 456};
         if (id == R.id.rightCameraFailure) return new int[]{274, 76, 254, 456};
+        if (id == R.id.sideGuides) return new int[]{12, 76, 516, 456};
         return new int[]{0, 0, 540, 640};
     }
 }
