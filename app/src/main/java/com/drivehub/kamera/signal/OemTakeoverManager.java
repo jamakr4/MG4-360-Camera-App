@@ -71,7 +71,18 @@ public final class OemTakeoverManager implements AutoCloseable {
                 OemTakeoverController.Snapshot before = controller.snapshot();
                 boolean coexist = UiPrefs.isOemAllowed(UiPrefs.getPrefs(this.context));
                 boolean busy = !coexist && oemBusy.getAsBoolean();
-                controller.tick(coexist, gear.getAsInt(), busy, now);
+                int currentGear = gear.getAsInt();
+                if (startsManualVisit(coexist, currentGear, busy)) {
+                    // An OEM window outside R was opened by the driver (Settings entry, OEM
+                    // button) without the start broadcast OemAvmReceiver turns into a visit:
+                    // exclusive mode owns the reversing cameras only, so lend them instead of
+                    // closing the screen the driver just asked for.
+                    UiPrefs.setOemManualVisit(UiPrefs.getPrefs(this.context), true);
+                    log("OEM window outside R: manual visit, not closed");
+                    coexist = true;
+                    busy = false;
+                }
+                controller.tick(coexist, currentGear, busy, now);
                 if (before != controller.snapshot()) changed.run();
                 if (now - lastDiagnostic >= 1000) {
                     lastDiagnostic = now;
@@ -92,6 +103,11 @@ public final class OemTakeoverManager implements AutoCloseable {
                 log("sample failed: " + error.getClass().getSimpleName());
             }
         }, 0, 100, TimeUnit.MILLISECONDS);
+    }
+
+    /** Exclusive mode, OEM window up, gear known and not R (P=1, N=3, D=4): a driver's visit. */
+    static boolean startsManualVisit(boolean coexist, int gear, boolean oemBusy) {
+        return !coexist && oemBusy && (gear == 1 || gear == 3 || gear == 4);
     }
 
     /** Starts the OEM 360 screen without its CarBroadcastReceiver, which exclusive mode disables. */
