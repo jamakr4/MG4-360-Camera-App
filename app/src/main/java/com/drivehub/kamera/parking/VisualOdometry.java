@@ -42,9 +42,21 @@ final class VisualOdometry {
      */
     static final double SPEED_STEP_MM_PER_S = 1000 / 3.6;
 
+    /**
+     * The ground anchor: the grid seen when the target locked. Grid to grid, small errors add up and
+     * the target slid off its place (owner, 2026-12-14); against the anchor they do not, as long as
+     * the ground it saw is still in view. Anything marked on it counts: lines, stains, kerbs, the
+     * foot of a post. Narrow window and short reach: it corrects a drift, it does not find the car.
+     */
+    static final int ANCHOR_SEARCH_CELLS = 4;
+    static final double ANCHOR_MAX_FIX_MM = 150;
+    /** Closer to the anchor than this, a pattern fixed to the car (its shadow) fits at zero shift. */
+    static final double ANCHOR_MIN_TRAVEL_MM = 400;
+
     private final GroundGrid grid;
     private final int[] cells;
-    private short[] previous;
+    private short[] previous, anchor;
+    private double[] anchorPose;
 
     VisualOdometry(GroundGrid grid) {
         this.grid = grid;
@@ -67,6 +79,37 @@ final class VisualOdometry {
 
     void reset() {
         previous = null;
+        anchor = null;
+    }
+
+    boolean anchored() {
+        return anchor != null;
+    }
+
+    /** This grid, taken at pose (start frame), becomes the ground anchor. */
+    void anchor(short[] luma, double[] pose) {
+        anchor = luma.clone();
+        anchorPose = pose.clone();
+    }
+
+    void dropAnchor() {
+        anchor = null;
+    }
+
+    /**
+     * The pose (start frame) at which this grid lies back on the anchor, for a grid odometry puts
+     * at pose; null when the anchor cannot tell (out of view, too close, no texture, too far off).
+     */
+    double[] fromAnchor(short[] luma, double[] pose) {
+        if (anchor == null)
+            return null;
+        double[] prior = between(anchorPose, pose);
+        if (Math.hypot(prior[0], prior[1]) < ANCHOR_MIN_TRAVEL_MM)
+            return null;
+        double[] m = search(luma, anchor, prior, ANCHOR_SEARCH_CELLS, 0, false);
+        if (m == null || Math.hypot(m[0] - prior[0], m[1] - prior[1]) > ANCHOR_MAX_FIX_MM)
+            return null;
+        return compose(anchorPose, m);
     }
 
     /** Window half-width in cells for grids taken dtMs apart. */
@@ -86,7 +129,10 @@ final class VisualOdometry {
         previous = luma.clone();
         if (before == null)
             return null;
-        int s = searchCells(dtMs);
+        return search(luma, before, prior, searchCells(dtMs), dtMs, true);
+    }
+
+    private double[] search(short[] luma, short[] before, double[] prior, int s, long dtMs, boolean speedBand) {
         int side = 2 * s + 1;
         double[] costs = new double[side * side];
         double best = Double.POSITIVE_INFINITY, sum = 0;
@@ -160,7 +206,7 @@ final class VisualOdometry {
                 cost(luma, before, h, tx + GroundGrid.CELL_MM, ty));
         ty += GroundGrid.CELL_MM * vertex(cost(luma, before, h, tx, ty - GroundGrid.CELL_MM), best,
                 cost(luma, before, h, tx, ty + GroundGrid.CELL_MM));
-        return agreesWithSpeed(tx, ty, prior, dtMs) ? new double[] { tx, ty, h, best } : null;
+        return !speedBand || agreesWithSpeed(tx, ty, prior, dtMs) ? new double[] { tx, ty, h, best } : null;
     }
 
     /** Is a travel of (tx, ty) one the speed allows, given the travel it predicted over dtMs? */
