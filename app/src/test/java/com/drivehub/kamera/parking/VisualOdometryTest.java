@@ -129,6 +129,23 @@ public class VisualOdometryTest {
         assertArrayEquals(b, VisualOdometry.blend(a, b, 1), 1e-9);
     }
 
+    @Test public void anAnchorFitStaysCheap() {
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        for (int i = 0; i < VisualOdometry.MAX_ANCHORS; i++)
+            vo.anchor(ground(new double[] { 0, i * 1300, 0 }), new double[] { 0, i * 1300, 0 });
+        // Nothing fits (flat ground): every anchor in reach would be tried without the cap.
+        short[] flat = GroundGrid.empty();
+        java.util.Arrays.fill(flat, (short) 100);
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < 3; i++) {
+            long t = System.nanoTime();
+            vo.fromAnchor(flat, new double[] { 0, 2000, 0 });
+            best = Math.min(best, System.nanoTime() - t);
+        }
+        System.out.println("anchor fit " + best / 1e6 + " ms");
+        assertTrue("anchor fit " + best / 1e6 + " ms", best < 400_000_000L);
+    }
+
     @Test public void groundWithoutTextureIsRefused() {
         VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
         short[] plain = GroundGrid.empty();

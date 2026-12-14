@@ -209,11 +209,15 @@ final class VisualOdometry {
         if (anchors.isEmpty())
             return null;
         short[] e = edges(luma);
+        int tries = 0;
         for (Anchor a : anchors) {
             double[] prior = between(a.pose, pose);
             double d = Math.hypot(prior[0], prior[1]);
             if (d < ANCHOR_MIN_TRAVEL_MM || d > ANCHOR_REACH_MM)
                 continue;
+            // Each try is up to ten searches: the head unit comes first.
+            if (++tries > MAX_ANCHOR_TRIES)
+                break;
             double[] m = a.ring == null ? null : turnedSearch(e, a.edges, prior, a.ring);
             if (m == null)
                 m = turnedSearch(e, a.edges, prior, anchorCells);
@@ -242,6 +246,8 @@ final class VisualOdometry {
     }
 
     static final double[] ANCHOR_HEADINGS_DEG = { 0, -1.5, 1.5, -3, 3 };
+    /** Anchors tried per grid, oldest first. */
+    static final int MAX_ANCHOR_TRIES = 2;
 
     /** The pose weight of the way from a to b: odometry a, a camera fit b trusted that much. */
     static double[] blend(double[] a, double[] b, double weight) {
