@@ -81,6 +81,71 @@ public class VisualOdometryTest {
         assertNull(vo.fromAnchor(ground(truth), truth));
     }
 
+    /** A manoeuvre comes back over the ground seen at the lock: that oldest anchor wins. */
+    @Test public void backOverTheLockGroundTheOldestAnchorWipesTheDrift() {
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        vo.anchor(ground(ZERO), ZERO);
+        // Second anchor 1.3 m on, taken with 100 mm of drift.
+        vo.anchor(ground(new double[] { 0, 1300, 0 }), new double[] { 0, 1400, 0 });
+        vo.anchor(ground(new double[] { 0, 1500, 0 }), new double[] { 0, 1600, 0 });
+        assertEquals(2, vo.anchorCount());
+        double[] truth = { 50, 700, 0 }, claimed = { 50, 800, 0 };
+        double[] fixed = vo.fromAnchor(ground(truth), claimed);
+        assertNotNull(fixed);
+        assertEquals(truth[1], fixed[1], 30);
+        assertTrue(fixed[3] > 0 && fixed[3] <= 1);
+    }
+
+    /** Edges, not brightness: reversing lights or a cloud brighten the ground, the lines stay. */
+    @Test public void theAnchorHoldsWhenTheLightChanges() {
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        vo.anchor(ground(ZERO), ZERO);
+        double[] truth = { 100, 1100, Math.toRadians(2) };
+        short[] lit = ground(truth);
+        for (int i = 0; i < lit.length; i++)
+            if (lit[i] >= 0)
+                lit[i] += 35;
+        double[] fixed = vo.fromAnchor(lit, new double[] { truth[0] + 60, truth[1] - 90, truth[2] });
+        assertNotNull(fixed);
+        assertEquals(truth[0], fixed[0], 30);
+        assertEquals(truth[1], fixed[1], 30);
+    }
+
+    @Test public void theRingAroundTheTargetFitsOnItsOwn() {
+        double[][] box = { { -900, 2500 }, { 900, 2500 }, { 900, 4000 }, { -900, 4000 } };
+        assertEquals(0, VisualOdometry.outside(box, 0, 3000), 1e-9);
+        assertEquals(500, VisualOdometry.outside(box, 1400, 3000), 1e-9);
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        vo.anchor(ground(ZERO), ZERO, box);
+        double[] truth = { -80, 900, Math.toRadians(-1) };
+        double[] fixed = vo.fromAnchor(ground(truth), new double[] { truth[0] + 70, truth[1] + 80, truth[2] });
+        assertNotNull(fixed);
+        assertEquals(truth[1], fixed[1], 30);
+    }
+
+    @Test public void aWeakFitMovesThePoseOnlyInPart() {
+        double[] a = { 0, 0, 0 }, b = { 100, -200, 0.1 };
+        assertArrayEquals(new double[] { 25, -50, 0.025 }, VisualOdometry.blend(a, b, 0.25), 1e-9);
+        assertArrayEquals(b, VisualOdometry.blend(a, b, 1), 1e-9);
+    }
+
+    @Test public void anAnchorFitStaysCheap() {
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        for (int i = 0; i < VisualOdometry.MAX_ANCHORS; i++)
+            vo.anchor(ground(new double[] { 0, i * 1300, 0 }), new double[] { 0, i * 1300, 0 });
+        // Nothing fits (flat ground): every anchor in reach would be tried without the cap.
+        short[] flat = GroundGrid.empty();
+        java.util.Arrays.fill(flat, (short) 100);
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < 3; i++) {
+            long t = System.nanoTime();
+            vo.fromAnchor(flat, new double[] { 0, 2000, 0 });
+            best = Math.min(best, System.nanoTime() - t);
+        }
+        System.out.println("anchor fit " + best / 1e6 + " ms");
+        assertTrue("anchor fit " + best / 1e6 + " ms", best < 400_000_000L);
+    }
+
     @Test public void groundWithoutTextureIsRefused() {
         VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
         short[] plain = GroundGrid.empty();

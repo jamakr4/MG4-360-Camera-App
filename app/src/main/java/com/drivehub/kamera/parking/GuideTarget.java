@@ -98,6 +98,43 @@ final class GuideTarget {
         return new Snapped(p, onKerb, fits);
     }
 
+    /**
+     * The parking sensors hold a locked target to the obstacle at its end: the gap from the target's
+     * rear (or front) to the nearest obstacle in its own lane is kept at what it was at the lock,
+     * as the live sensors measure it. Precise close up, and only along the car's axis; a gap that
+     * changed by more than PDC_MAX_FIX_MM is another obstacle, half the change per reading.
+     */
+    static final double PDC_REACH_MM = 1500, PDC_MAX_FIX_MM = 200, PDC_GAIN = 0.5;
+
+    /** {rear gap, front gap} from the target's ends to the nearest point in its lane, NaN when none in reach. */
+    static double[] endGaps(double[] pose, List<double[]> points) {
+        double c = Math.cos(pose[2]), s = Math.sin(pose[2]), rear = -OVERHANG, front = LEN - OVERHANG;
+        double[] gaps = { Double.NaN, Double.NaN };
+        for (double[] q : points) {
+            double dx = q[0] - pose[0], dy = q[1] - pose[1], lx = dx * c + dy * s, ly = -dx * s + dy * c;
+            if (Math.abs(ly) > HALF_W)
+                continue;
+            if (lx < rear && rear - lx <= PDC_REACH_MM && !(gaps[0] <= rear - lx))
+                gaps[0] = rear - lx;
+            if (lx > front && lx - front <= PDC_REACH_MM && !(gaps[1] <= lx - front))
+                gaps[1] = lx - front;
+        }
+        return gaps;
+    }
+
+    /** The target moved along its axis back to its lock gaps, as the live sensors see them; null when they cannot tell. */
+    static double[] holdGaps(double[] pose, double[] lockGaps, List<double[]> live) {
+        if (lockGaps == null || live == null || live.isEmpty())
+            return null;
+        double[] now = endGaps(pose, live);
+        double shift = !Double.isNaN(lockGaps[0]) && !Double.isNaN(now[0]) ? -(now[0] - lockGaps[0])
+                : !Double.isNaN(lockGaps[1]) && !Double.isNaN(now[1]) ? now[1] - lockGaps[1] : Double.NaN;
+        if (Double.isNaN(shift) || Math.abs(shift) > PDC_MAX_FIX_MM)
+            return null;
+        return new double[] { pose[0] + PDC_GAIN * shift * Math.cos(pose[2]), pose[1] + PDC_GAIN * shift * Math.sin(pose[2]),
+                pose[2] };
+    }
+
     /** The locked target moved toward the line seen now, or null when that line is not its own. */
     static double[] reanchor(Manoeuvre m, double[] pose, Line kerb) {
         if (kerb == null || m == Manoeuvre.U_TURN)

@@ -115,6 +115,33 @@ public class GuidedParkingTest {
         assertNull(GuideTarget.reanchor(GuideTarget.Manoeuvre.PARALLEL, onLine, null));
     }
 
+    /** The sensors keep the gap to the car behind the space at what it was at the lock. */
+    @Test public void theSensorsHoldTheGapToTheCarBehindTheTarget() {
+        double[] target = GuideTarget.fromRear(-6000, -2300, 0);
+        // The car behind: its front 600 mm behind the target's rear, across the lane.
+        List<double[]> behind = new ArrayList<>();
+        for (double y = -3000; y <= -1600; y += 100)
+            behind.add(new double[] { -6600, y });
+        double[] lock = GuideTarget.endGaps(target, behind);
+        assertEquals(600, lock[0], 1e-6);
+        assertTrue(Double.isNaN(lock[1]));
+        // Drift: the live sensors put it 160 mm further back now.
+        List<double[]> live = new ArrayList<>();
+        for (double[] p : behind)
+            live.add(new double[] { p[0] - 160, p[1] });
+        double[] p = target;
+        for (int i = 0; i < 10; i++)
+            p = GuideTarget.holdGaps(p, lock, live);
+        assertEquals(target[0] - 160, p[0], 1);
+        assertEquals(target[1], p[1], 1e-9);
+        // A jump of a metre is another obstacle, not drift.
+        List<double[]> far = new ArrayList<>();
+        for (double[] q : behind)
+            far.add(new double[] { q[0] - 1000, q[1] });
+        assertNull(GuideTarget.holdGaps(target, lock, far));
+        assertNull(GuideTarget.holdGaps(target, lock, new ArrayList<>()));
+    }
+
     @Test public void theHeldEdgesAreTheKerbSideAndTheRearAgainstTheCarBehind() {
         GuideTarget.Line kerb = new GuideTarget.Line(0, -3500, 1, 0);
         double[] tapped = GuideTarget.fromRear(-6000, -2300, 0);
