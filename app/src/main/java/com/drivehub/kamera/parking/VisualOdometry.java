@@ -52,11 +52,42 @@ final class VisualOdometry {
     static final double ANCHOR_MAX_FIX_MM = 150;
     /** Closer to the anchor than this, a pattern fixed to the car (its shadow) fits at zero shift. */
     static final double ANCHOR_MIN_TRAVEL_MM = 400;
+    /**
+     * Anchors along the manoeuvre: a new one each time the car is this far from all the others,
+     * the oldest first when several are in view. A parking manoeuvre goes back and forth over
+     * the ground it has seen, so the anchor taken at the lock comes back into view and wipes the
+     * drift of the legs in between. Further than the reach, an anchor shares too little ground.
+     */
+    static final int MAX_ANCHORS = 8;
+    static final double ANCHOR_SPACING_MM = 1200, ANCHOR_REACH_MM = 3000;
+    /**
+     * Anchors are compared on edges (the luma's local slope), not on luma: lines, kerbs and joints
+     * keep their edges under reversing lights, a cloud or the night, their brightness does not.
+     * The band round the body is left out: the car's own shadow moves with it.
+     */
+    static final double SHADOW_MARGIN_MM = 800;
+    static final int EDGE_CAP = 60;
+    /** The ground round the target is compared first, this far out of its box: the space itself. */
+    static final double RING_MM = 1500;
+    /** A fit this far below its window's mean cost is taken whole; a weaker one only in part. */
+    static final double ANCHOR_FULL_CONTRAST = 12;
+
+    private static final class Anchor {
+        final short[] edges;
+        final double[] pose;
+        final int[] ring;
+
+        Anchor(short[] edges, double[] pose, int[] ring) {
+            this.edges = edges;
+            this.pose = pose;
+            this.ring = ring;
+        }
+    }
 
     private final GroundGrid grid;
-    private final int[] cells;
-    private short[] previous, anchor;
-    private double[] anchorPose;
+    private final int[] cells, anchorCells;
+    private short[] previous;
+    private final java.util.List<Anchor> anchors = new java.util.ArrayList<>();
 
     VisualOdometry(GroundGrid grid) {
         this.grid = grid;
@@ -71,45 +102,132 @@ final class VisualOdometry {
                 continue;
             all[n++] = i;
         }
+        cells = stride(all, n);
+        anchorCells = select(null);
+    }
+
+    private static int[] stride(int[] all, int n) {
         int[] sample = new int[(n + SAMPLE_STRIDE - 1) / SAMPLE_STRIDE];
         for (int k = 0, j = 0; k < n; k += SAMPLE_STRIDE)
             sample[j++] = all[k];
-        cells = sample;
+        return sample;
+    }
+
+    /** Anchor cells: seamless, clear of the body and its shadow, in reach; near box when given. */
+    private int[] select(double[][] box) {
+        double halfW = GuidePlanner.CAR.widthMm / 2 + SHADOW_MARGIN_MM, halfL = GuidePlanner.CAR.lengthMm / 2 + SHADOW_MARGIN_MM;
+        int[] all = new int[GroundGrid.CELLS];
+        int n = 0;
+        for (int i = 0; i < GroundGrid.CELLS; i++) {
+            if (!grid.seamless(i))
+                continue;
+            double x = GroundGrid.centreX(i), y = GroundGrid.centreY(i);
+            if (Math.abs(x) < halfW && Math.abs(y) < halfL || Math.hypot(x, y) > REACH_MM)
+                continue;
+            if (box != null && outside(box, x, y) > RING_MM)
+                continue;
+            all[n++] = i;
+        }
+        return stride(all, n);
+    }
+
+    /** Distance from (x, y) to a convex quad, 0 inside. */
+    static double outside(double[][] q, double x, double y) {
+        boolean in = true;
+        double best = Double.POSITIVE_INFINITY, sign = 0;
+        for (int i = 0; i < 4; i++) {
+            double[] a = q[i], b = q[(i + 1) % 4];
+            double ex = b[0] - a[0], ey = b[1] - a[1], l = ex * ex + ey * ey;
+            double cross = ex * (y - a[1]) - ey * (x - a[0]);
+            if (sign == 0)
+                sign = Math.signum(cross);
+            else if (cross != 0 && Math.signum(cross) != sign)
+                in = false;
+            double t = l == 0 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l));
+            best = Math.min(best, Math.hypot(x - a[0] - t * ex, y - a[1] - t * ey));
+        }
+        return in ? 0 : best;
+    }
+
+    /** The luma's local slope per cell (-1 where a neighbour is unseen or on another camera). */
+    short[] edges(short[] luma) {
+        short[] out = GroundGrid.empty();
+        for (int i = 0; i < GroundGrid.CELLS; i++) {
+            if (!grid.seamless(i))
+                continue;
+            int l = luma[i - 1], r = luma[i + 1], u = luma[i - GroundGrid.COLS], d = luma[i + GroundGrid.COLS];
+            if (l < 0 || r < 0 || u < 0 || d < 0)
+                continue;
+            out[i] = (short) (Math.abs(r - l) + Math.abs(d - u));
+        }
+        return out;
     }
 
     void reset() {
         previous = null;
-        anchor = null;
+        anchors.clear();
     }
 
     boolean anchored() {
-        return anchor != null;
+        return !anchors.isEmpty();
     }
 
-    /** This grid, taken at pose (start frame), becomes the ground anchor. */
+    int anchorCount() {
+        return anchors.size();
+    }
+
     void anchor(short[] luma, double[] pose) {
-        anchor = luma.clone();
-        anchorPose = pose.clone();
-    }
-
-    void dropAnchor() {
-        anchor = null;
+        anchor(luma, pose, null);
     }
 
     /**
-     * The pose (start frame) at which this grid lies back on the anchor, for a grid odometry puts
-     * at pose; null when the anchor cannot tell (out of view, too close, no texture, too far off).
+     * This grid, taken at pose (start frame), becomes an anchor unless one already lies within
+     * the spacing or the list is full (the old ones carry the least drift). target: the target's
+     * box in this grid's car frame, for the ring compared first; null for none.
+     */
+    void anchor(short[] luma, double[] pose, double[][] target) {
+        if (anchors.size() >= MAX_ANCHORS)
+            return;
+        for (Anchor a : anchors)
+            if (Math.hypot(a.pose[0] - pose[0], a.pose[1] - pose[1]) < ANCHOR_SPACING_MM)
+                return;
+        anchors.add(new Anchor(edges(luma), pose.clone(), target == null ? null : select(target)));
+    }
+
+    void dropAnchor() {
+        anchors.clear();
+    }
+
+    /**
+     * The pose (start frame) at which this grid lies back on an anchor, for a grid odometry puts
+     * at pose, as {x, y, heading, weight 0..1}; null when no anchor can tell (out of view, too
+     * close, no texture, too far off). The oldest anchor in reach is tried first, its ring round
+     * the target before the whole view.
      */
     double[] fromAnchor(short[] luma, double[] pose) {
-        if (anchor == null)
+        if (anchors.isEmpty())
             return null;
-        double[] prior = between(anchorPose, pose);
-        if (Math.hypot(prior[0], prior[1]) < ANCHOR_MIN_TRAVEL_MM)
-            return null;
-        double[] m = search(luma, anchor, prior, ANCHOR_SEARCH_CELLS, 0, false);
-        if (m == null || Math.hypot(m[0] - prior[0], m[1] - prior[1]) > ANCHOR_MAX_FIX_MM)
-            return null;
-        return compose(anchorPose, m);
+        short[] e = edges(luma);
+        for (Anchor a : anchors) {
+            double[] prior = between(a.pose, pose);
+            double d = Math.hypot(prior[0], prior[1]);
+            if (d < ANCHOR_MIN_TRAVEL_MM || d > ANCHOR_REACH_MM)
+                continue;
+            double[] m = a.ring == null ? null : search(e, a.edges, prior, ANCHOR_SEARCH_CELLS, 0, false, a.ring, EDGE_CAP);
+            if (m == null)
+                m = search(e, a.edges, prior, ANCHOR_SEARCH_CELLS, 0, false, anchorCells, EDGE_CAP);
+            if (m == null || Math.hypot(m[0] - prior[0], m[1] - prior[1]) > ANCHOR_MAX_FIX_MM)
+                continue;
+            double[] p = compose(a.pose, m);
+            return new double[] { p[0], p[1], p[2], Math.min(1, m[4] / ANCHOR_FULL_CONTRAST) };
+        }
+        return null;
+    }
+
+    /** The pose weight of the way from a to b: odometry a, a camera fit b trusted that much. */
+    static double[] blend(double[] a, double[] b, double weight) {
+        return new double[] { a[0] + weight * (b[0] - a[0]), a[1] + weight * (b[1] - a[1]),
+                a[2] + weight * Math.IEEEremainder(b[2] - a[2], 2 * Math.PI) };
     }
 
     /** Window half-width in cells for grids taken dtMs apart. */
@@ -129,17 +247,19 @@ final class VisualOdometry {
         previous = luma.clone();
         if (before == null)
             return null;
-        return search(luma, before, prior, searchCells(dtMs), dtMs, true);
+        return search(luma, before, prior, searchCells(dtMs), dtMs, true, cells, CAP);
     }
 
-    private double[] search(short[] luma, short[] before, double[] prior, int s, long dtMs, boolean speedBand) {
+    /** {tx, ty, dh, cost, contrast}: contrast is how far the best fit sits below the window's mean. */
+    private double[] search(short[] luma, short[] before, double[] prior, int s, long dtMs, boolean speedBand,
+            int[] sample, int cap) {
         int side = 2 * s + 1;
         double[] costs = new double[side * side];
         double best = Double.POSITIVE_INFINITY, sum = 0;
         int bx = 0, by = 0, counted = 0;
         for (int ey = -s; ey <= s; ey++)
             for (int ex = -s; ex <= s; ex++) {
-                double c = cost(luma, before, prior[2], prior[0] + ex * GroundGrid.CELL_MM, prior[1] + ey * GroundGrid.CELL_MM);
+                double c = cost(sample, cap, luma, before, prior[2], prior[0] + ex * GroundGrid.CELL_MM, prior[1] + ey * GroundGrid.CELL_MM);
                 costs[(ey + s) * side + ex + s] = c;
                 if (Double.isNaN(c))
                     continue;
@@ -155,7 +275,8 @@ final class VisualOdometry {
             return null;
         if (Math.abs(bx) == s || Math.abs(by) == s)
             return null;
-        if (sum / counted - best < MIN_CONTRAST)
+        double contrast = sum / counted - best;
+        if (contrast < MIN_CONTRAST)
             return null;
         for (int ey = -s; ey <= s; ey++)
             for (int ex = -s; ex <= s; ex++) {
@@ -173,7 +294,7 @@ final class VisualOdometry {
             for (int ey = -1; ey <= 1; ey++)
                 for (int ex = -1; ex <= 1; ex++) {
                     double x = prior[0] + (bx + ex) * GroundGrid.CELL_MM, y = prior[1] + (by + ey) * GroundGrid.CELL_MM;
-                    double c = cost(luma, before, hk, x, y);
+                    double c = cost(sample, cap, luma, before, hk, x, y);
                     if (c < best) {
                         best = c;
                         h = hk;
@@ -186,12 +307,12 @@ final class VisualOdometry {
         // 0.96 degrees per grid taken as 0.75 drifted 3 degrees over a 1.8 m reverse (render check).
         double step = Math.toRadians(HEADING_STEP_DEG);
         for (int pass = 0; pass < 2; pass++) {
-            h += step * vertex(cost(luma, before, h - step, tx, ty), best, cost(luma, before, h + step, tx, ty));
-            best = cost(luma, before, h, tx, ty);
+            h += step * vertex(cost(sample, cap, luma, before, h - step, tx, ty), best, cost(sample, cap, luma, before, h + step, tx, ty));
+            best = cost(sample, cap, luma, before, h, tx, ty);
             int ox = 0, oy = 0;
             for (int ey = -1; ey <= 1; ey++)
                 for (int ex = -1; ex <= 1; ex++) {
-                    double c = cost(luma, before, h, tx + ex * GroundGrid.CELL_MM, ty + ey * GroundGrid.CELL_MM);
+                    double c = cost(sample, cap, luma, before, h, tx + ex * GroundGrid.CELL_MM, ty + ey * GroundGrid.CELL_MM);
                     if (c < best) {
                         best = c;
                         ox = ex;
@@ -202,11 +323,11 @@ final class VisualOdometry {
             ty += oy * GroundGrid.CELL_MM;
         }
         // A fraction of a cell on each axis, from the costs on either side.
-        tx += GroundGrid.CELL_MM * vertex(cost(luma, before, h, tx - GroundGrid.CELL_MM, ty), best,
-                cost(luma, before, h, tx + GroundGrid.CELL_MM, ty));
-        ty += GroundGrid.CELL_MM * vertex(cost(luma, before, h, tx, ty - GroundGrid.CELL_MM), best,
-                cost(luma, before, h, tx, ty + GroundGrid.CELL_MM));
-        return !speedBand || agreesWithSpeed(tx, ty, prior, dtMs) ? new double[] { tx, ty, h, best } : null;
+        tx += GroundGrid.CELL_MM * vertex(cost(sample, cap, luma, before, h, tx - GroundGrid.CELL_MM, ty), best,
+                cost(sample, cap, luma, before, h, tx + GroundGrid.CELL_MM, ty));
+        ty += GroundGrid.CELL_MM * vertex(cost(sample, cap, luma, before, h, tx, ty - GroundGrid.CELL_MM), best,
+                cost(sample, cap, luma, before, h, tx, ty + GroundGrid.CELL_MM));
+        return !speedBand || agreesWithSpeed(tx, ty, prior, dtMs) ? new double[] { tx, ty, h, best, contrast } : null;
     }
 
     /** Is a travel of (tx, ty) one the speed allows, given the travel it predicted over dtMs? */
@@ -224,18 +345,18 @@ final class VisualOdometry {
     }
 
     /** Mean capped luma difference for one motion hypothesis; NaN on too few overlapping cells. */
-    private double cost(short[] luma, short[] before, double h, double tx, double ty) {
+    private double cost(int[] sample, int cap, short[] luma, short[] before, double h, double tx, double ty) {
         double c = Math.cos(h), s = Math.sin(h);
         long sum = 0;
         int n = 0;
-        for (int i : cells) {
+        for (int i : sample) {
             if (luma[i] < 0)
                 continue;
             double x = GroundGrid.centreX(i), y = GroundGrid.centreY(i);
             int j = GroundGrid.cellAt(x * c - y * s + tx, x * s + y * c + ty);
             if (j < 0 || before[j] < 0 || grid.camera[j] != grid.camera[i])
                 continue;
-            sum += Math.min(CAP, Math.abs(luma[i] - before[j]));
+            sum += Math.min(cap, Math.abs(luma[i] - before[j]));
             n++;
         }
         return n < MIN_SAMPLES ? Double.NaN : (double) sum / n;

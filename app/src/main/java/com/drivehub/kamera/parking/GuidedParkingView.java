@@ -78,6 +78,12 @@ public final class GuidedParkingView extends FrameLayout {
     private volatile boolean locked;
     /** The magnet held the target on a line when it locked: the line keeps holding it (worker). */
     private volatile boolean lastOnKerb, anchored;
+    /** Live parking-sensor points, car frame, and when they came (main thread writes). */
+    private volatile List<double[]> livePdc = new ArrayList<>();
+    private volatile long livePdcMs;
+    private static final long LIVE_PDC_MS = 1000;
+    /** The locked target's end gaps at the lock, GuideTarget.endGaps (worker). */
+    private double[] pdcGaps;
     private volatile Result result;
     private volatile BirdseyeCalibration calibration;
     private volatile GroundGrid grid;
@@ -93,7 +99,7 @@ public final class GuidedParkingView extends FrameLayout {
     private VisualOdometry vo;
     /** The pose of the last grid, corrected by the cameras when they could tell (worker). */
     private double[] voPose;
-    private long voMs, voHits, voMisses, anchorHits;
+    private long voMs, voHits, voMisses, anchorHits, pdcHits;
     /** How far the last camera odometry hit moved the pose, mm; NaN when none since the last row (worker). */
     private double lastCorrectionMm = Double.NaN;
     /** Dev: per-cycle CSV of pose and target, exported with the diagnostic (worker). */
@@ -243,8 +249,14 @@ public final class GuidedParkingView extends FrameLayout {
         wasReverse = r;
         if (!active && !r)
             return;
-        scene.sense(ParkingScene.pdcPoints(s.spatialLevels(), s.closestCm, false));
-        scene.sense(ParkingScene.pdcPoints(s.frontSpatialLevels(), s.frontClosestCm, true));
+        List<double[]> rear = ParkingScene.pdcPoints(s.spatialLevels(), s.closestCm, false),
+                front = ParkingScene.pdcPoints(s.frontSpatialLevels(), s.frontClosestCm, true);
+        scene.sense(rear);
+        scene.sense(front);
+        List<double[]> live = new ArrayList<>(rear);
+        live.addAll(front);
+        livePdc = live;
+        livePdcMs = SystemClock.elapsedRealtime();
         if (r)
             invalidate();
     }
@@ -447,7 +459,7 @@ public final class GuidedParkingView extends FrameLayout {
             kerbStart = null;
             raisedStart = new ArrayList<>();
             voPose = null;
-            voHits = voMisses = anchorHits = 0;
+            voHits = voMisses = anchorHits = pdcHits = 0;
             if (vo != null)
                 vo.reset();
             lastCorrectionMm = Double.NaN;
@@ -524,6 +536,8 @@ public final class GuidedParkingView extends FrameLayout {
             anchored = lastOnKerb;
             driver = targetPose();
         }
+        if (!locked)
+            pdcGaps = null;
         vision(now, driver);
         // After the camera correction: everything below is in the car frame of this pose.
         double[] pose = scene.pose();
@@ -561,11 +575,26 @@ public final class GuidedParkingView extends FrameLayout {
             } else {
                 r.fits = true;
                 double[] held = anchored ? GuideTarget.reanchor(manoeuvre, driver, kerb) : null;
-                if (held != null && locked) {
+                if (held != null)
                     goal = held;
-                    target = startPoints(held);
-                }
                 r.onKerb = held != null;
+                // The sensors' gap to the obstacle at the target's end, taken once at the lock.
+                List<double[]> memory = new ArrayList<>();
+                for (double[] p : scene.remembered())
+                    memory.add(GuidePlanner.toPlan(p[0], p[1]));
+                if (pdcGaps == null)
+                    pdcGaps = GuideTarget.endGaps(goal, memory);
+                List<double[]> live = new ArrayList<>();
+                if (now - livePdcMs <= LIVE_PDC_MS)
+                    for (double[] p : livePdc)
+                        live.add(GuidePlanner.toPlan(p[0], p[1]));
+                double[] sensed = GuideTarget.holdGaps(goal, pdcGaps, live);
+                if (sensed != null) {
+                    goal = sensed;
+                    pdcHits++;
+                }
+                if ((held != null || sensed != null) && locked)
+                    target = startPoints(goal);
             }
             lastSnapped = startPoints(goal);
             long t = System.nanoTime();
@@ -606,11 +635,11 @@ public final class GuidedParkingView extends FrameLayout {
         if (now >= nextLogMs) {
             DevRuntimeLog.add("Guide", String.format(Locale.US,
                     "cpu %.1f%% of a core (worker %.1f ms/cycle), vision every %d ms, stereo %s, cycles %d/%d, "
-                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d, anchor %d",
+                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d, anchor %d (%d grids), sensors %d",
                     budget.share() * 100, cycleNs / 1e6 / Math.max(1, cycles), budget.periodMs(),
                     budget.stereoAllowed() ? "on" : "off", visionCycles, cycles, planMs, kerbStart != null ? "yes" : "no",
                     raisedNow.size(), r.memory.size(), GuideBudget.loadAverage(), pose[0], pose[1], voHits,
-                    voHits + voMisses, anchorHits));
+                    voHits + voMisses, anchorHits, vo == null ? 0 : vo.anchorCount(), pdcHits));
             nextLogMs = now + LOG_MS;
             cycleNs = 0;
             cycles = 0;
@@ -670,21 +699,31 @@ public final class GuidedParkingView extends FrameLayout {
             vo.dropAnchor();
             return out;
         }
-        if (!vo.anchored()) {
-            vo.anchor(out.luma, out.pose);
-            return out;
+        double[] pose = out.pose, fixed = vo.fromAnchor(out.luma, out.pose);
+        if (fixed != null) {
+            // Odometry (speed, steering, grid to grid) and the anchor's fit, weighted by how clear the fit is.
+            pose = VisualOdometry.blend(out.pose, fixed, fixed[3]);
+            double[] before = scene.pose();
+            scene.correct(out.pose, pose);
+            double[] after = scene.pose();
+            double moved = Math.hypot(after[0] - before[0], after[1] - before[1]);
+            lastCorrectionMm = Double.isNaN(lastCorrectionMm) ? moved : lastCorrectionMm + moved;
+            voPose = pose;
+            anchorHits++;
         }
-        double[] fixed = vo.fromAnchor(out.luma, out.pose);
-        if (fixed == null)
-            return out;
-        double[] before = scene.pose();
-        scene.correct(out.pose, fixed);
-        double[] after = scene.pose();
-        double moved = Math.hypot(after[0] - before[0], after[1] - before[1]);
-        lastCorrectionMm = Double.isNaN(lastCorrectionMm) ? moved : lastCorrectionMm + moved;
-        voPose = fixed;
-        anchorHits++;
-        return new Capture(out.luma, fixed, out.sampleNs);
+        vo.anchor(out.luma, pose, targetBox());
+        return pose == out.pose ? out : new Capture(out.luma, pose, out.sampleNs);
+    }
+
+    /** The target's box in the car frame now, or null (worker). */
+    private double[][] targetBox() {
+        double[] t = targetPose();
+        if (t == null)
+            return null;
+        double[][] corners = GuideTarget.corners(t);
+        for (int i = 0; i < 4; i++)
+            corners[i] = GuidePlanner.toCar(corners[i][0], corners[i][1]);
+        return corners;
     }
 
     /** Grid to grid: the motion since the previous grid. */
