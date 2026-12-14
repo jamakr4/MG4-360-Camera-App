@@ -93,7 +93,7 @@ public final class GuidedParkingView extends FrameLayout {
     private VisualOdometry vo;
     /** The pose of the last grid, corrected by the cameras when they could tell (worker). */
     private double[] voPose;
-    private long voMs, voHits, voMisses;
+    private long voMs, voHits, voMisses, anchorHits;
     /** How far the last camera odometry hit moved the pose, mm; NaN when none since the last row (worker). */
     private double lastCorrectionMm = Double.NaN;
     /** Dev: per-cycle CSV of pose and target, exported with the diagnostic (worker). */
@@ -447,7 +447,7 @@ public final class GuidedParkingView extends FrameLayout {
             kerbStart = null;
             raisedStart = new ArrayList<>();
             voPose = null;
-            voHits = voMisses = 0;
+            voHits = voMisses = anchorHits = 0;
             if (vo != null)
                 vo.reset();
             lastCorrectionMm = Double.NaN;
@@ -606,11 +606,11 @@ public final class GuidedParkingView extends FrameLayout {
         if (now >= nextLogMs) {
             DevRuntimeLog.add("Guide", String.format(Locale.US,
                     "cpu %.1f%% of a core (worker %.1f ms/cycle), vision every %d ms, stereo %s, cycles %d/%d, "
-                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d",
+                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d, anchor %d",
                     budget.share() * 100, cycleNs / 1e6 / Math.max(1, cycles), budget.periodMs(),
                     budget.stereoAllowed() ? "on" : "off", visionCycles, cycles, planMs, kerbStart != null ? "yes" : "no",
                     raisedNow.size(), r.memory.size(), GuideBudget.loadAverage(), pose[0], pose[1], voHits,
-                    voHits + voMisses));
+                    voHits + voMisses, anchorHits));
             nextLogMs = now + LOG_MS;
             cycleNs = 0;
             cycles = 0;
@@ -664,6 +664,31 @@ public final class GuidedParkingView extends FrameLayout {
      * odometry's pose stands.
      */
     private Capture track(Capture c, long now) {
+        Capture out = step(c, now);
+        // A locked target: the ground seen at the lock holds the pose, and the target with it.
+        if (!locked) {
+            vo.dropAnchor();
+            return out;
+        }
+        if (!vo.anchored()) {
+            vo.anchor(out.luma, out.pose);
+            return out;
+        }
+        double[] fixed = vo.fromAnchor(out.luma, out.pose);
+        if (fixed == null)
+            return out;
+        double[] before = scene.pose();
+        scene.correct(out.pose, fixed);
+        double[] after = scene.pose();
+        double moved = Math.hypot(after[0] - before[0], after[1] - before[1]);
+        lastCorrectionMm = Double.isNaN(lastCorrectionMm) ? moved : lastCorrectionMm + moved;
+        voPose = fixed;
+        anchorHits++;
+        return new Capture(out.luma, fixed, out.sampleNs);
+    }
+
+    /** Grid to grid: the motion since the previous grid. */
+    private Capture step(Capture c, long now) {
         double[] last = voPose;
         double[] prior = last == null ? new double[] { 0, 0, 0 } : VisualOdometry.between(last, c.pose);
         double[] m = vo.measure(c.luma, prior, last == null ? 0 : now - voMs);
