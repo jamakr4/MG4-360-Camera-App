@@ -21,6 +21,12 @@ final class GuideTarget {
     /** The magnet's reach: further, or more turned, than this, the driver's choice stands. */
     static final double SNAP_MM = 1500, SNAP_DEG = 25;
     static final double OBSTACLE_GAP_MM = 200;
+    /**
+     * A locked target is pulled back onto the line it was snapped to each time the camera sees that
+     * line again: odometry drifts, the marking does not. Further or more turned than this, the line
+     * seen is another one; half the gap per sighting so one noisy edge does not jerk the box.
+     */
+    static final double REANCHOR_MM = 500, REANCHOR_DEG = 8, REANCHOR_GAIN = 0.5;
     static final double OVERHANG = GuidePlanner.CAR.lengthMm / 2 - GuidePlanner.AXLE_Y;
     private static final double HALF_W = GuidePlanner.CAR.widthMm / 2, LEN = GuidePlanner.CAR.lengthMm;
 
@@ -90,6 +96,20 @@ final class GuideTarget {
             fits = false;
         }
         return new Snapped(p, onKerb, fits);
+    }
+
+    /** The locked target moved toward the line seen now, or null when that line is not its own. */
+    static double[] reanchor(Manoeuvre m, double[] pose, Line kerb) {
+        if (kerb == null || m == Manoeuvre.U_TURN)
+            return null;
+        double[] p = pose.clone();
+        if (!snapKerb(m, p, kerb))
+            return null;
+        double turn = Math.IEEEremainder(p[2] - pose[2], 2 * Math.PI);
+        if (Math.hypot(p[0] - pose[0], p[1] - pose[1]) > REANCHOR_MM || Math.abs(turn) > Math.toRadians(REANCHOR_DEG))
+            return null;
+        return new double[] { pose[0] + REANCHOR_GAIN * (p[0] - pose[0]), pose[1] + REANCHOR_GAIN * (p[1] - pose[1]),
+                pose[2] + REANCHOR_GAIN * turn };
     }
 
     private static boolean snapKerb(Manoeuvre m, double[] p, Line k) {

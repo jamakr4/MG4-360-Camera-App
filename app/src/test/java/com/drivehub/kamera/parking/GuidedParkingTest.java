@@ -95,6 +95,26 @@ public class GuidedParkingTest {
         assertEquals(-3500 + GuideTarget.KERB_SIDE_GAP_MM + W / 2, centre[1], 1);
     }
 
+    /** Owner, 2026-12-14: the locked target still moved; the line it sits on now holds it. */
+    @Test public void aLockedTargetDriftsBackOntoItsLineAndIgnoresAnotherOne() {
+        GuideTarget.Line kerb = new GuideTarget.Line(0, -3500, 1, 0);
+        double[] onLine = GuideTarget.snap(GuideTarget.Manoeuvre.PARALLEL,
+                GuideTarget.fromRear(-6000, -2300, 0), kerb, new ArrayList<>()).pose;
+        // Odometry drift: 300 mm off the line, 4 degrees turned.
+        double[] drifted = { onLine[0] + 150, onLine[1] + 300, Math.toRadians(4) };
+        double[] p = drifted;
+        for (int i = 0; i < 12; i++)
+            p = GuideTarget.reanchor(GuideTarget.Manoeuvre.PARALLEL, p, kerb);
+        assertEquals(GuideTarget.centre(onLine)[1], GuideTarget.centre(p)[1], 1);
+        assertEquals(0, Math.IEEEremainder(p[2], 2 * Math.PI), 1e-3);
+        // One sighting moves it only part of the way.
+        double[] once = GuideTarget.reanchor(GuideTarget.Manoeuvre.PARALLEL, drifted, kerb);
+        assertTrue(Math.abs(GuideTarget.centre(once)[1] - GuideTarget.centre(onLine)[1]) > 100);
+        // A line 1.5 m away is another marking, not this target's.
+        assertNull(GuideTarget.reanchor(GuideTarget.Manoeuvre.PARALLEL, onLine, new GuideTarget.Line(0, -5000, 1, 0)));
+        assertNull(GuideTarget.reanchor(GuideTarget.Manoeuvre.PARALLEL, onLine, null));
+    }
+
     @Test public void theHeldEdgesAreTheKerbSideAndTheRearAgainstTheCarBehind() {
         GuideTarget.Line kerb = new GuideTarget.Line(0, -3500, 1, 0);
         double[] tapped = GuideTarget.fromRear(-6000, -2300, 0);
