@@ -24,7 +24,7 @@ public class CameraGuidelinesTest {
                     for(int pair=0;pair<2;pair++) {
                         List<PdcBars.Bar> source=direction==WheelGuides.Direction.FORWARD
                                 ?guides.clearanceLines(pose,125,-300,direction,widths[pair],type)
-                                :guides.outerLines(pose,125,-300,direction,widths[pair],type);
+                                :guides.rearLines(pose,125,-300,widths[pair],CameraGuidelines.REVERSE_PREVIEW_MM);
                         for(int side=0;side<2;side++) {
                             PdcBars.Bar line=actual.get(pair*2+side);
                             assertEquals(pair==0?0x66FFFFFF:0xFFFFFFFF,line.color);
@@ -61,8 +61,9 @@ public class CameraGuidelinesTest {
             for(WheelGuides.Geometry type:WheelGuides.Geometry.values()) {
                 List<PdcBars.Bar> straight=camera.lines(model.solve(0),125,-300,direction,type);
                 assertEquals(4,straight.size());
-                int travelSign=direction==WheelGuides.Direction.FORWARD?-1:1;
-                double farY=-300+travelSign*(type==WheelGuides.Geometry.FRONT_BUMPER?5143.5:5243.5);
+                double farY=-300+(direction==WheelGuides.Direction.REVERSE
+                        ?VehicleGeometry.MG4.lengthMm/2+CameraGuidelines.REVERSE_PREVIEW_MM
+                        :-(type==WheelGuides.Geometry.FRONT_BUMPER?5143.5:5243.5));
                 for(int side=0;side<2;side++) {
                     int sign=side==0?-1:1;
                     PdcBars.Bar body=straight.get(side),mirror=straight.get(side+2);
@@ -77,15 +78,40 @@ public class CameraGuidelinesTest {
                 }
             }
     }
-    @Test public void geometrySelectionChangesBothPairsAtBothLocksAndInBothDirections() {
+    @Test public void geometrySelectionChangesTheForwardPairsOnlyAtBothLocks() {
         for(WheelGuides.Direction direction:WheelGuides.Direction.values())
             for(float angle:new float[]{-516.95f,516.95f}) {
                 SteeringModel.Solution pose=model.solve(angle);
                 List<PdcBars.Bar> axles=camera.lines(pose,0,0,direction,WheelGuides.Geometry.AXLES);
                 List<PdcBars.Bar> bumper=camera.lines(pose,0,0,direction,WheelGuides.Geometry.FRONT_BUMPER);
                 for(int i=0;i<4;i++)
-                    assertFalse(java.util.Arrays.equals(axles.get(i).xy,bumper.get(i).xy));
+                    assertEquals(direction==WheelGuides.Direction.REVERSE,
+                            java.util.Arrays.equals(axles.get(i).xy,bumper.get(i).xy));
             }
+    }
+    /** Owner, 2026-12-14: the R band widened as soon as the wheels turned. */
+    @Test public void reverseBandsKeepTheirWidthAtEveryLock() {
+        for(float raw:new float[]{-540,-199.3f,0,199.3f,516.95f}) {
+            double[] widths={VehicleGeometry.MG4.widthMm-CameraGuidelines.BODY_BAND_WIDTH_MM,
+                    VehicleGeometry.MG4.widthWithMirrorsMm};
+            for(int pair=0;pair<2;pair++) {
+                // Unclipped: the bumper clip is a straight cut, the traces' ends are radial.
+                List<PdcBars.Bar> lines=new WheelGuides().rearLines(model.solve(raw),125,-300,
+                        (int)widths[pair],CameraGuidelines.REVERSE_PREVIEW_MM);
+                double[] left=lines.get(0).xy,right=lines.get(1).xy;
+                for(int i=0;i<left.length;i+=2)
+                    assertEquals(raw+" / "+pair,widths[pair],distance(left[i],left[i+1],right),2);
+            }
+        }
+    }
+    private static double distance(double x,double y,double[] path) {
+        double best=Double.POSITIVE_INFINITY;
+        for(int i=2;i<path.length;i+=2) {
+            double dx=path[i]-path[i-2],dy=path[i+1]-path[i-1],l=dx*dx+dy*dy;
+            double t=l==0?0:Math.max(0,Math.min(1,((x-path[i-2])*dx+(y-path[i-1])*dy)/l));
+            best=Math.min(best,Math.hypot(x-path[i-2]-t*dx,y-path[i-1]-t*dy));
+        }
+        return best;
     }
     @Test public void oppositeLocksMirrorBothPairsAndInvalidPosesHaveNoGuides() {
         for(WheelGuides.Direction direction:WheelGuides.Direction.values())
