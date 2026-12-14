@@ -76,6 +76,8 @@ public final class GuidedParkingView extends FrameLayout {
     /** The driver's target: rear axle and a point 1 m ahead of it, start frame. Null = none. */
     private volatile double[][] target;
     private volatile boolean locked;
+    /** The magnet held the target on a line when it locked: the line keeps holding it (worker). */
+    private volatile boolean lastOnKerb, anchored;
     private volatile Result result;
     private volatile BirdseyeCalibration calibration;
     private volatile GroundGrid grid;
@@ -519,6 +521,7 @@ public final class GuidedParkingView extends FrameLayout {
         if (!locked && driver != null && (speed >= 1 || movedSinceTarget()) && snapped != null) {
             target = snapped;
             locked = true;
+            anchored = lastOnKerb;
             driver = targetPose();
         }
         vision(now, driver);
@@ -554,8 +557,15 @@ public final class GuidedParkingView extends FrameLayout {
                 goal = s.pose;
                 r.fits = s.fits;
                 r.onKerb = s.onKerb;
+                lastOnKerb = s.onKerb;
             } else {
                 r.fits = true;
+                double[] held = anchored ? GuideTarget.reanchor(manoeuvre, driver, kerb) : null;
+                if (held != null && locked) {
+                    goal = held;
+                    target = startPoints(held);
+                }
+                r.onKerb = held != null;
             }
             lastSnapped = startPoints(goal);
             long t = System.nanoTime();
@@ -628,7 +638,7 @@ public final class GuidedParkingView extends FrameLayout {
             ready = null;
             long cpu0 = Debug.threadCpuTimeNanos();
             c = track(c, now);
-            if (driver != null && !locked)
+            if (driver != null && (!locked || anchored))
                 findKerb(g, c, driver);
             if (budget.stereoAllowed()) {
                 double[] start = c.pose;
@@ -876,15 +886,16 @@ public final class GuidedParkingView extends FrameLayout {
                 box.lineTo(x, y);
         }
         box.close();
-        fill.setColor(colour & 0x40FFFFFF);
+        // Faint: the target is where to end, the snake is what to do; a bold box read as the path.
+        fill.setColor(colour & 0x18FFFFFF);
         canvas.drawPath(box, fill);
         line.setPathEffect(locked ? null : dashes);
-        line.setColor(colour);
-        line.setStrokeWidth(3 * d);
+        line.setColor(colour & 0x80FFFFFF);
+        line.setStrokeWidth(2 * d);
         canvas.drawPath(box, line);
         // The rear edge: where the driver put the rear.
         line.setPathEffect(null);
-        line.setStrokeWidth(7 * d);
+        line.setStrokeWidth(4 * d);
         canvas.drawLine(px(r.corners[0][0], s), py(r.corners[0][1], s), px(r.corners[1][0], s), py(r.corners[1][1], s), line);
         drawHeld(canvas, r, s);
         if (r.axle.size() < 2)
@@ -905,7 +916,7 @@ public final class GuidedParkingView extends FrameLayout {
         line.setPathEffect(null);
         // Where each tyre ends: what the snake is aiming at, inside the box.
         if (r.parked != null) {
-            fill.setColor(0xF0FFFFFF);
+            fill.setColor(0x80FFFFFF);
             for (double[][] tyre : r.parked) {
                 Path t = new Path();
                 for (int i = 0; i < tyre.length; i++) {

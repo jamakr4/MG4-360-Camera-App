@@ -11,6 +11,8 @@ public final class CameraGuidelines {
     /** Tyre-like visual band, inset so its outside edge marks body width at straight. */
     public static final float BODY_BAND_WIDTH_MM=215, MIRROR_LINE_WIDTH_MM=25;
     public static final double BUMPER_GAP_MM=100;
+    /** Rear-axle travel the R bands preview: they end 5 m behind the bumper when straight. */
+    public static final double REVERSE_PREVIEW_MM=5000;
     private final WheelGuides guides=new WheelGuides();
 
     public List<PdcBars.Bar> lines(SteeringModel.Solution pose,double centerX,double centerY,
@@ -31,9 +33,11 @@ public final class CameraGuidelines {
         double nearY=centerY+sign*(VehicleGeometry.MG4.lengthMm/2+BUMPER_GAP_MM);
         // In front, follow both front axle/corner traces. The inside rear-axle
         // envelope can stay behind the front bumper even while the front wheels advance.
+        // In R, the body sides at the rear axle: the outer envelope's front-corner swing
+        // widened the band on the rear camera as soon as the wheels turned (owner, 2026-12-14).
         List<PdcBars.Bar> source=forward
                 ?guides.clearanceLines(pose,centerX,centerY,direction,widthMm,geometry)
-                :guides.outerLines(pose,centerX,centerY,direction,widthMm,geometry);
+                :guides.rearLines(pose,centerX,centerY,widthMm,REVERSE_PREVIEW_MM);
         for(int side=0;side<Math.min(2,source.size());side++) {
             double[] xy=source.get(side).xy,clipped=new double[xy.length+4];
             int count=0;
