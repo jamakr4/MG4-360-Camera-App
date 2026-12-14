@@ -158,7 +158,8 @@ final class VisualOdometry {
             int l = luma[i - 1], r = luma[i + 1], u = luma[i - GroundGrid.COLS], d = luma[i + GroundGrid.COLS];
             if (l < 0 || r < 0 || u < 0 || d < 0)
                 continue;
-            out[i] = (short) (Math.abs(r - l) + Math.abs(d - u));
+            // Magnitude, not |dx| + |dy|: it must not change when the car turns.
+            out[i] = (short) Math.round(Math.hypot(r - l, d - u));
         }
         return out;
     }
@@ -213,9 +214,9 @@ final class VisualOdometry {
             double d = Math.hypot(prior[0], prior[1]);
             if (d < ANCHOR_MIN_TRAVEL_MM || d > ANCHOR_REACH_MM)
                 continue;
-            double[] m = a.ring == null ? null : search(e, a.edges, prior, ANCHOR_SEARCH_CELLS, 0, false, a.ring, EDGE_CAP);
+            double[] m = a.ring == null ? null : turnedSearch(e, a.edges, prior, a.ring);
             if (m == null)
-                m = search(e, a.edges, prior, ANCHOR_SEARCH_CELLS, 0, false, anchorCells, EDGE_CAP);
+                m = turnedSearch(e, a.edges, prior, anchorCells);
             if (m == null || Math.hypot(m[0] - prior[0], m[1] - prior[1]) > ANCHOR_MAX_FIX_MM)
                 continue;
             double[] p = compose(a.pose, m);
@@ -223,6 +224,24 @@ final class VisualOdometry {
         }
         return null;
     }
+
+    /**
+     * Edges are sharper than luma, so a heading off by a degree or two spoils the shift search
+     * before the heading search can fix it: the shift is searched at a few headings round the
+     * prior, the lowest cost wins.
+     */
+    private double[] turnedSearch(short[] e, short[] before, double[] prior, int[] sample) {
+        double[] best = null;
+        for (double dh : ANCHOR_HEADINGS_DEG) {
+            double[] turned = { prior[0], prior[1], prior[2] + Math.toRadians(dh) };
+            double[] m = search(e, before, turned, ANCHOR_SEARCH_CELLS, 0, false, sample, EDGE_CAP);
+            if (m != null && (best == null || m[3] < best[3]))
+                best = m;
+        }
+        return best;
+    }
+
+    static final double[] ANCHOR_HEADINGS_DEG = { 0, -1.5, 1.5, -3, 3 };
 
     /** The pose weight of the way from a to b: odometry a, a camera fit b trusted that much. */
     static double[] blend(double[] a, double[] b, double weight) {
