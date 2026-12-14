@@ -54,6 +54,33 @@ public class VisualOdometryTest {
         assertEquals(truth[1], seen[1], 100);
     }
 
+    /** Owner, 2026-12-14: the locked target still slid; the ground seen at the lock holds it. */
+    @Test public void theAnchorRemovesTheDriftGridsAddedUp() {
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        vo.anchor(ground(ZERO), ZERO);
+        double[] truth = { 150, 1200, Math.toRadians(4) };
+        // Odometry after 1.2 m: 120 mm and 1.5 degrees off.
+        double[] drifted = { truth[0] - 70, truth[1] + 100, truth[2] + Math.toRadians(1.5) };
+        double[] fixed = vo.fromAnchor(ground(truth), drifted);
+        assertNotNull(fixed);
+        assertEquals(truth[0], fixed[0], 30);
+        assertEquals(truth[1], fixed[1], 30);
+        assertEquals(4, Math.toDegrees(fixed[2]), 0.5);
+    }
+
+    @Test public void theAnchorStaysSilentNearItselfOrFarOff() {
+        VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
+        assertNull(vo.fromAnchor(ground(ZERO), ZERO));
+        vo.anchor(ground(ZERO), ZERO);
+        // Close to the anchor a pattern fixed to the car fits at zero: not trusted.
+        assertNull(vo.fromAnchor(ground(new double[] { 0, 200, 0 }), new double[] { 0, 200, 0 }));
+        // Odometry 600 mm off is not a drift to correct.
+        double[] truth = { 0, 1200, 0 };
+        assertNull(vo.fromAnchor(ground(truth), new double[] { 0, 1800, 0 }));
+        vo.dropAnchor();
+        assertNull(vo.fromAnchor(ground(truth), truth));
+    }
+
     @Test public void groundWithoutTextureIsRefused() {
         VisualOdometry vo = new VisualOdometry(GuidedParkingTest.flatGrid());
         short[] plain = GroundGrid.empty();
