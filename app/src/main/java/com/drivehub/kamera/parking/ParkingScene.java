@@ -46,13 +46,17 @@ final class ParkingScene {
     synchronized void sense(List<double[]> carPoints) {
         for (double[] p : carPoints) {
             double[] start = toStart(p);
-            long cell = Math.round(start[0] / GRID_MM) * 1_000_003L + Math.round(start[1] / GRID_MM);
-            if (!cells.add(cell))
+            if (!cells.add(cell(start)))
                 continue;
             memory.add(start);
+            // The evicted cell must be free again, or an obstacle seen there later is never remembered.
             if (memory.size() > MAX_POINTS)
-                memory.remove(0);
+                cells.remove(cell(memory.remove(0)));
         }
+    }
+
+    private static long cell(double[] start) {
+        return Math.round(start[0] / GRID_MM) * 1_000_003L + Math.round(start[1] / GRID_MM);
     }
 
     /** Every remembered obstacle, in the current car frame. */
