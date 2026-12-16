@@ -45,6 +45,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "beta=$beta" >> "$GITHUB_OUTPUT"
           echo "apk=MG4-360-Camera-App-v$version-release.apk" >> "$GITHUB_OUTPUT"
+          # No self-updater (#148). The OTA scores "release" above "stable", so it keeps picking the APK above.
+          echo "apk_stable=MG4-360-Camera-App-v$version-stable.apk" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4.7.1
@@ -73,7 +75,7 @@ jobs:
       - name: Unit tests and release build
         env:
           OPENCV_ANDROID_SDK: ${{ runner.temp }}/OpenCV-android-sdk
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease assembleStable
 
       - name: Platform key
         env:
@@ -107,13 +109,18 @@ jobs:
         run: |
           apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
           mkdir -p dist
-          apk="dist/${{ steps.version.outputs.apk }}"
-          "$apksigner" sign --v4-signing-enabled false --key "$PLATFORM_KEYS/platform.pk8" --cert "$PLATFORM_KEYS/platform.x509.pem" \
-            --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          sign() {
+            "$apksigner" sign --v4-signing-enabled false --key "$PLATFORM_KEYS/platform.pk8" --cert "$PLATFORM_KEYS/platform.x509.pem" \
+              --out "dist/$2" "$1"
+          }
+          sign app/build/outputs/apk/release/app-release-unsigned.apk "${{ steps.version.outputs.apk }}"
+          sign app/build/outputs/apk/stable/app-stable-unsigned.apk "${{ steps.version.outputs.apk_stable }}"
           rm -rf "$PLATFORM_KEYS"
-          "$apksigner" verify --print-certs "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
-          # Same "<sha>  <name>" line as tools/build_sign_release.sh; the OTA verifier reads it.
-          (cd dist && sha256sum "${{ steps.version.outputs.apk }}" > "${{ steps.version.outputs.apk }}.sha256")
+          for name in "${{ steps.version.outputs.apk }}" "${{ steps.version.outputs.apk_stable }}"; do
+            "$apksigner" verify --print-certs "dist/$name" | tee -a "$GITHUB_STEP_SUMMARY"
+            # Same "<sha>  <name>" line as tools/build_sign_release.sh; the OTA verifier reads it.
+            (cd dist && sha256sum "$name" > "$name.sha256")
+          done
           cat dist/*.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload artifact
