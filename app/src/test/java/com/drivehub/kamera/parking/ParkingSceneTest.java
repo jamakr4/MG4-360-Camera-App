@@ -69,4 +69,18 @@ public class ParkingSceneTest {
         assertEquals(-HALF_W - 50, noseHit[1], 0);
         assertNull(ParkingScene.contact(0, point(-HALF_W - 50, frontY), 3000));
     }
+
+    @Test public void anObstacleSeenAgainAfterItsEvictionIsRememberedAgain() {
+        ParkingScene scene = new ParkingScene();
+        scene.sense(point(0, REAR + 500));
+        for (int i = 1; i <= ParkingScene.MAX_POINTS; i++)
+            scene.sense(point(10_000 + i * ParkingScene.GRID_MM, REAR + 500));
+        int before = scene.remembered().size();
+        scene.sense(point(0, REAR + 500));
+        boolean back = false;
+        for (double[] p : scene.remembered())
+            back |= Math.abs(p[0]) < 1 && Math.abs(p[1] - (REAR + 500)) < 1;
+        assertTrue("first obstacle back in memory", back);
+        assertEquals(before, scene.remembered().size());
+    }
 }
