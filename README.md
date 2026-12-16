@@ -600,7 +600,7 @@ The app builds without this file; banner notifications remain visible but their 
 
 **MG4 geometry (required for 3D view and model-dependent tests)**
 
-Supply `app/src/main/assets/mg4/model3d/car.meshbin`. The binary must match `model.json`, `paint-variants.json` and the paint atlases in the same directory. The loader validates hashes and model structure; copying an arbitrary OBJ or renaming a GLB is insufficient. Without the binary, the app still builds, but 3D falls back to 2D and model-dependent tests cannot pass.
+Supply `app/src/main/assets/mg4/model3d/car.meshbin`. The binary must match `model.json`, `paint-variants.json` and the paint atlases in the same directory. The loader validates hashes and model structure; copying an arbitrary OBJ or renaming a GLB is insufficient. When the binary is missing, `preBuild` downloads the copy attached to the [v0.9.7 release](https://github.com/jamakr4/MG4-360-Camera-App/releases/tag/v0.9.7) and checks its sha256 (task `fetchCarMesh` in `app/build.gradle`), so CI builds ship the 3D view. In an offline build the app still builds, but 3D falls back to 2D and model-dependent tests cannot pass.
 
 The eight 2D vehicle PNGs, eight 3D paint atlases, base atlas, metadata and attribution are already versioned. The original GLB, Blender scenes, intermediate `car.obj` and prepared `car.meshbin` remain local. Keep source scenes and intermediate export directories under `local-private/`, outside Android asset directories.
 
@@ -617,7 +617,7 @@ Follow the complete [artwork preparation recipe](tools/birdseye/README.md#prepar
    python3 tools/birdseye/compile_car_mesh.py --model-dir app/src/main/assets/mg4/model3d
    ```
 
-   Add `--overwrite` when replacing an existing generated binary. Keep updated metadata and atlases together; `car.obj` and `car.meshbin` must remain ignored. APK packaging includes the binary and excludes the OBJ/MTL export inputs.
+   Add `--overwrite` when replacing an existing generated binary. Keep updated metadata and atlases together; `car.obj` and `car.meshbin` must remain ignored. A regenerated binary is used as is locally; for CI builds, attach it to a release and update `carMeshUrl` and `carMeshSha256` in `app/build.gradle`. APK packaging includes the binary and excludes the OBJ/MTL export inputs.
 
 Once the binary is prepared, normal Android builds need neither Blender nor Python. To regenerate the checked-in 2D color artwork, use [render_car_colors.py](tools/birdseye/render_car_colors.py) with the same prepared scene; this is optional for normal builds.
 
