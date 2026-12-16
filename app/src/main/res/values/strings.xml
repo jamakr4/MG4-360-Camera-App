@@ -155,10 +155,12 @@
     <string name="performance_thermal_emergency">Thermal emergency</string>
     <string name="performance_thermal_shutdown">Thermal shutdown</string>
     <string name="settings_dev_polling_rates">Polling rates</string>
+    <string name="settings_dev_signal_polling_enabled">Turn-signal polling (fallback)</string>
+    <string name="settings_dev_signal_polling_enabled_hint">Off: turn signals use only the vehicle callback. If it is unavailable, the signal camera does not activate. Takes effect immediately and stays saved. Gear, speed and OEM monitoring continue independently.</string>
     <string name="settings_dev_default_poll">Default polling (ms)</string>
     <string name="settings_dev_signal_off_poll">Signal-off detection (ms)</string>
     <string name="settings_dev_oem_avm_max_speed">OEM AVM max speed (km/h)</string>
-    <string name="settings_dev_polling_rates_hint">Default polling runs while no turn signal is active. Signal-off detection is used only while a turn signal is active. Values are clamped to 20..5000 ms.</string>
+    <string name="settings_dev_polling_rates_hint">Fallback only when the vehicle callback is unavailable. Default polling runs without an active turn signal; signal-off detection runs with an active signal. Values are clamped to 20..5000 ms.</string>
     <string name="settings_dev_oem_avm_max_speed_hint">Ignore OEM AVM start/launch broadcasts above this speed. Default is 20 km/h. Set 0 for standstill-only behavior.</string>
     <string name="settings_dev_reset_defaults">Reset dev defaults</string>
     <string name="settings_dev_defaults_reset">Dev defaults reset</string>
