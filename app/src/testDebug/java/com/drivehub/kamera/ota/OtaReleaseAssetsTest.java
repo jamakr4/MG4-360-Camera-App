@@ -32,4 +32,10 @@ public class OtaReleaseAssetsTest {
         };
         for (String url : refused) assertFalse(String.valueOf(url), OtaReleaseAssets.isTrustedAssetUrl(url));
     }
+
+    @Test public void theUpdaterPicksTheReleaseApkOverTheStableOne() {
+        // A release carries both; the stable APK has no updater, so installing it would end the updates.
+        assertTrue(OtaReleaseAssets.scoreAsset("MG4-360-Camera-App-v0.9.9-release.apk")
+                > OtaReleaseAssets.scoreAsset("MG4-360-Camera-App-v0.9.9-stable.apk"));
+    }
 }
