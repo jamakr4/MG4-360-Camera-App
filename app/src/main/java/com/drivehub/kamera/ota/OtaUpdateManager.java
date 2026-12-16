@@ -2,6 +2,7 @@ package com.drivehub.kamera.ota;
 
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
@@ -157,6 +158,72 @@ final class OtaUpdateManager {
                     OtaApkVerifier.verifyDownloadedApk(appContext, downloadId, apkUri, info);
             MAIN_HANDLER.post(() -> callback.onResult(result.success, result.computedSha256, result.message));
         });
+    }
+
+    interface InstallCallback {
+        /** fallback: this build may not install by itself; the APK has to be opened by hand. */
+        void onResult(boolean fallback, String error);
+    }
+
+    private static final String ACTION_INSTALL_STATUS = "com.drivehub.kamera.ota.INSTALL_STATUS";
+
+    /**
+     * Installs the verified download through a PackageInstaller session. The SHA-256 is checked again
+     * on the very bytes written into the session, so an APK swapped in public Downloads after the
+     * verification cannot be installed.
+     */
+    static void installVerifiedApk(Context context, long downloadId, Uri apkUri, UpdateInfo info, InstallCallback callback) {
+        final Context appContext = context.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            android.content.pm.PackageInstaller installer = appContext.getPackageManager().getPackageInstaller();
+            android.content.pm.PackageInstaller.SessionParams params = new android.content.pm.PackageInstaller.SessionParams(
+                    android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(appContext.getPackageName());
+            int sessionId;
+            try {
+                sessionId = installer.createSession(params);
+            } catch (Exception e) {
+                MAIN_HANDLER.post(() -> callback.onResult(true, e.getClass().getSimpleName()));
+                return;
+            }
+            try (android.content.pm.PackageInstaller.Session session = installer.openSession(sessionId)) {
+                String computed;
+                try (java.io.InputStream in = OtaApkVerifier.openApkStream(appContext, downloadId, apkUri);
+                        java.io.OutputStream out = session.openWrite("base.apk", 0, -1)) {
+                    computed = OtaApkVerifier.computeSha256(in, out);
+                    session.fsync(out);
+                }
+                if (info == null || info.expectedSha256 == null || !computed.equalsIgnoreCase(info.expectedSha256)) {
+                    session.abandon();
+                    MAIN_HANDLER.post(() -> callback.onResult(false, "SHA256 mismatch"));
+                    return;
+                }
+                listenForInstallStatus(appContext, callback);
+                Intent status = new Intent(ACTION_INSTALL_STATUS).setPackage(appContext.getPackageName());
+                session.commit(android.app.PendingIntent.getBroadcast(appContext, sessionId, status,
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_MUTABLE).getIntentSender());
+            } catch (Exception e) {
+                try { installer.abandonSession(sessionId); } catch (RuntimeException ignored) { /* Already gone. */ }
+                MAIN_HANDLER.post(() -> callback.onResult(false, e.getClass().getSimpleName() + ": " + e.getMessage()));
+            }
+        });
+    }
+
+    /** On success the app is replaced and this process ends; only a refusal or a prompt comes back. */
+    private static void listenForInstallStatus(Context appContext, InstallCallback callback) {
+        androidx.core.content.ContextCompat.registerReceiver(appContext, new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                int status = intent.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
+                if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirm != null) context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return;
+                }
+                context.unregisterReceiver(this);
+                if (status != android.content.pm.PackageInstaller.STATUS_SUCCESS)
+                    callback.onResult(false, intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE));
+            }
+        }, new android.content.IntentFilter(ACTION_INSTALL_STATUS), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     private static String sanitizeFileName(String fileName) {

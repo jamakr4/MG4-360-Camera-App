@@ -225,6 +225,7 @@
     <string name="ota_progress_verifying">Vérification de l’intégrité du téléchargement…</string>
     <string name="ota_progress_verified">Intégrité vérifiée. La mise à jour est prête dans Téléchargements.</string>
     <string name="ota_progress_integrity_failed">Échec de la vérification d’intégrité (%1$s).</string>
+    <string name="ota_progress_install_failed">Échec de l’installation (%1$s).</string>
     <string name="ota_progress_failed">Échec du téléchargement. Vous pouvez le relancer.</string>
     <string name="ota_progress_failed_reason">Échec du téléchargement (%1$s). Vous pouvez le relancer.</string>
     <string name="ota_progress_unavailable">La progression du téléchargement n’est pas disponible sur ce système.</string>

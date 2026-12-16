@@ -277,6 +277,7 @@
     <string name="ota_progress_verifying">Verifying download integrity…</string>
     <string name="ota_progress_verified">Integrity check passed. The update is ready in Downloads.</string>
     <string name="ota_progress_integrity_failed">Integrity check failed (%1$s).</string>
+    <string name="ota_progress_install_failed">Install failed (%1$s).</string>
     <string name="ota_progress_failed">Download failed. You can retry the OTA download.</string>
     <string name="ota_progress_failed_reason">Download failed (%1$s). You can retry the OTA download.</string>
     <string name="ota_progress_unavailable">Download progress is unavailable on this system.</string>
