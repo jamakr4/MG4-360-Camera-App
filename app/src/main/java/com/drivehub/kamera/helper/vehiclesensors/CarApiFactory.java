@@ -11,10 +11,12 @@ import android.os.Looper;
 public final class CarApiFactory {
     private CarApiFactory(){}
     public static Object create(Context context) throws Exception {
-        ServiceConnection observer=new ServiceConnection(){
+        return create(context,new ServiceConnection(){
             @Override public void onServiceConnected(ComponentName name,IBinder service){}
             @Override public void onServiceDisconnected(ComponentName name){}
-        };
+        });
+    }
+    public static Object create(Context context,ServiceConnection observer) throws Exception {
         return create(Class.forName("android.car.Car"),Context.class,context.getApplicationContext(),
                 ServiceConnection.class,observer,Handler.class,new Handler(Looper.getMainLooper()));
     }

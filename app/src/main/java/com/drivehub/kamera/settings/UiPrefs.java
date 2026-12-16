@@ -147,6 +147,7 @@ public final class UiPrefs {
     public static final String KEY_OVERLAY_MIN_SHOW_MS = "overlayMinShowMs";
     public static final String KEY_DEV_OVERLAY_TOP_INSET_PX = "devOverlayTopInsetPx";
     public static final String KEY_DEV_DEFAULT_POLL_MS = "devDefaultPollMs";
+    public static final String KEY_DEV_SIGNAL_POLLING_ENABLED = "devSignalPollingEnabled";
     public static final String KEY_DEV_SIGNAL_OFF_POLL_MS = "devSignalOffPollMs";
     public static final String KEY_DEV_OEM_AVM_MAX_SPEED_KMH = "devOemAvmMaxSpeedKmh";
     public static final String KEY_DEV_PERFORMANCE_OVERLAY_ENABLED = "devPerformanceOverlayEnabled";
@@ -468,6 +469,10 @@ public final class UiPrefs {
 
     public static int getDevDefaultPollMs(SharedPreferences prefs) {
         return clampDevPollingMs(prefs.getInt(KEY_DEV_DEFAULT_POLL_MS, DEFAULT_DEV_DEFAULT_POLLING_MS));
+    }
+
+    public static boolean isDevSignalPollingEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_SIGNAL_POLLING_ENABLED, true);
     }
 
     public static int getDevSignalOffPollMs(SharedPreferences prefs) {

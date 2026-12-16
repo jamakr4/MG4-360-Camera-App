@@ -304,6 +304,8 @@ Version 0.8.22 also repairs an orphaned disabled OEM receiver when Allow OEM is 
 
 The indicator camera opens automatically when you activate the left or right turn signal.
 
+On SAIC firmware, the service subscribes to `CarLampManager` after the asynchronous Car connection is ready and reads `ID_DIRCN_IND_LAMP` (`0x21409326`) once to initialize its cached state. Subsequent signal changes arrive through callbacks; no periodic turn-signal reads run while this subscription is healthy. A connection watchdog retries unavailable/disconnected APIs, using the existing system-property polling only as a fallback. Gear, OEM lifecycle and speed monitoring remain independent. Reverse retains priority, and the configured speed rule and hide timing apply to callback events too; the OEM app's fixed below-15 km/h launch rule is not applied to our lane-change camera.
+
 To use it:
 
 1. Open `Settings` -> `Signal Camera`.
@@ -647,7 +649,7 @@ A hidden Dev tab exposes lower-level tuning knobs. To unlock it, open Settings a
 - **Parking: wheel alignment** provides a separate **basic** angle field for each axle, from −180° to +180°. The value applies to the left wheel view; the right view uses the opposite angle. Decimal points and commas are accepted. Each adjacent **Reset** button restores only that axle's default (+16.5° front, −45° rear). Choose **none**, **basic** or **advanced** independently for each axle under `Parking`; these custom angles affect basic and the fallback when advanced is unavailable.
 - **Performance overlay** shows system and app CPU and RAM usage, system load, and temperature in the top-left corner until disabled.
 - **Factory camera recordings** lists and exports existing captures from the SAIC 360 camera app to the `avm/` folder in the selected dashcam storage location. The factory app's hidden recorder can produce raw camera images and H.264 video; this tool only reads and exports existing files and does not start the recorder.
-- **Polling rates** for idle, turn-signal-active, and Android Auto / CarPlay foreground scenarios.
+- **Polling rates** for the turn-signal fallback (idle and signal-active), and Android Auto / CarPlay foreground scenarios. **Turn-signal polling (fallback)** can disable the fallback completely for callback-only operation; the saved switch takes effect immediately, including while the service is running. It is enabled by default and restored by **Reset defaults**. When off, an unavailable callback leaves signal-camera automation inactive and clears the previous signal state; callback reconnection continues. Gear, speed and OEM monitoring remain independent. Turn-signal rates do not apply while the CarLampManager callback is connected.
 - **OEM 360 speed limit** controls above which speed OEM camera launch requests are ignored; `0` limits coexistence to standstill.
 - **Overlay safe area** so the tile overlay cannot be dragged into the top system region.
 - **Dashcam retention** for rolling clips and saved event counts.
