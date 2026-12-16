@@ -50,11 +50,6 @@ public final class PdcSnapshot {
         return new PdcSnapshot(rawLevels, rawClosestCm, java.util.Arrays.copyOf(values, 4), values[4], status, sampledMs);
     }
 
-    /** The same sample without its rear sectors, for when only the front ones may be shown. */
-    public PdcSnapshot frontOnly() {
-        return new PdcSnapshot(NO_SECTORS, -1, rawFrontLevels, rawFrontClosestCm, status, sampledMs);
-    }
-
     public boolean hasFrontSectors() {
         for (int v : frontLevels)
             if (v >= 0)
