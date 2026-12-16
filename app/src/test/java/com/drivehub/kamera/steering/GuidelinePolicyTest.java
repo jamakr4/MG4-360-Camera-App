@@ -19,14 +19,14 @@ public class GuidelinePolicyTest {
         assertTrue(visible(true,false,25,200,1000,1000));
         assertFalse(visible(false,false,25,0,1000,1000));
     }
-    @Test public void enabledFilterRequiresCurrentFiniteSpeed() {
-        assertFalse(GuidelinePolicy.visible(true,true,25,VehicleMotionSnapshot.EMPTY,1000));
-        assertFalse(visible(true,true,25,Float.NaN,1000,1000));
-        assertFalse(visible(true,true,25,Float.POSITIVE_INFINITY,1000,1000));
-        assertFalse(visible(true,true,25,-1,1000,1000));
+    @Test public void enabledFilterHidesOnlyAKnownSpeedAboveTheLimit() {
+        assertTrue(GuidelinePolicy.visible(true,true,25,VehicleMotionSnapshot.EMPTY,1000));
+        assertTrue(visible(true,true,25,Float.NaN,1000,1000));
+        assertTrue(visible(true,true,25,Float.POSITIVE_INFINITY,1000,1000));
+        assertTrue(visible(true,true,25,80,1000,1501));
         assertTrue(visible(true,true,25,5,1000,1500));
-        assertFalse(visible(true,true,25,5,1000,1501));
-        assertFalse(visible(true,true,25,5,1001,1000));
+        assertFalse(visible(true,true,25,80,1000,1500));
+        assertFalse(GuidelinePolicy.visible(false,true,25,VehicleMotionSnapshot.EMPTY,1000));
     }
     @Test public void zeroLimitAndClampedLimitsHaveDefinedBehaviour() {
         assertEquals(25,GuidelinePolicy.DEFAULT_SPEED_KMH);

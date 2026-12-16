@@ -212,7 +212,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
             this, appearanceController, otaController, this::applyWarningVisibility);
     private final SharedPreferences.OnSharedPreferenceChangeListener cameraAccessListener = (prefs, key) -> {
         if (UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED.equals(key) || UiPrefs.KEY_OEM_AVM_ACTIVE.equals(key)
-                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) startPreviewIfReady();
+                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_OEM_MANUAL_VISIT.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) startPreviewIfReady();
     };
 
     public static void setSettingsDialogOpen(boolean open) {
@@ -228,15 +228,29 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
             if (!SignalService.ACTION_ROUTE_CAMERA.equals(intent.getAction())) return;
-            int idx = intent.getIntExtra(SignalService.EXTRA_CAMERA_INDEX, currentVideoIndex);
-            if (idx == currentVideoIndex) return;
-            currentVideoIndex = idx;
-            if (tvStatus != null) {
-                tvStatus.setText(getString(R.string.main_preview_status, cameraLabel(currentVideoIndex)));
-            }
-            startPreviewIfReady();
+            routeMainCamera(intent.getIntExtra(SignalService.EXTRA_CAMERA_INDEX, currentVideoIndex));
         }
     };
+
+    private void routeMainCamera(int idx) {
+        if (idx == currentVideoIndex) return;
+        currentVideoIndex = idx;
+        if (tvStatus != null) {
+            tvStatus.setText(getString(R.string.main_preview_status, cameraLabel(currentVideoIndex)));
+        }
+        startPreviewIfReady();
+    }
+
+    private final com.drivehub.kamera.parking.ObstacleCameraPolicy obstacleCamera =
+            new com.drivehub.kamera.parking.ObstacleCameraPolicy();
+
+    /** #156: the PDC reader publishes on the main thread, so the main view can follow it here. */
+    private void onPdcSnapshot(com.drivehub.kamera.parking.PdcSnapshot snapshot) {
+        birdseyeView.setPdcSnapshot(snapshot);
+        if (!UiPrefs.isParkingObstacleCameraEnabled(UiPrefs.getPrefs(this))) return;
+        int target = obstacleCamera.decide(snapshot, SystemClock.elapsedRealtime(), currentVideoIndex);
+        if (target != com.drivehub.kamera.parking.ObstacleCameraPolicy.NONE) routeMainCamera(target);
+    }
 
     private final BroadcastReceiver recordingStatusReceiver = new BroadcastReceiver() {
         @Override
@@ -339,7 +353,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                 ()->CameraIndex.fromVideoIndex(currentVideoIndex),
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==currentVideoIndex
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1);
-        pdcReader=new com.drivehub.kamera.parking.PdcReader(this,birdseyeView::setPdcSnapshot);
+        pdcReader=new com.drivehub.kamera.parking.PdcReader(this,this::onPdcSnapshot);
         steeringReader=new com.drivehub.kamera.steering.SteeringReader(this,birdseyeView::setSteeringSnapshot);
         SurfaceView surfaceView = findViewById(R.id.surfaceView);
         surfaceHolder = surfaceView.getHolder();

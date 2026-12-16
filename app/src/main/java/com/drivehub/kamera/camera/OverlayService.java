@@ -113,11 +113,7 @@ public class OverlayService extends Service implements TextureView.SurfaceTextur
     private android.content.SharedPreferences uiPrefs;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener =
             (sharedPreferences, key) -> {
-                if (UiPrefs.KEY_SIGNAL_ENHANCED_PREVIEW.equals(key)
-                        && OVERLAY_REASON_SIGNAL.equals(overlayReason)) {
-                    stopPreview();
-                    startPreview();
-                } else if (UiPrefs.KEY_SIGNAL_COMPACT_ENABLED.equals(key)
+                if (UiPrefs.KEY_SIGNAL_COMPACT_ENABLED.equals(key)
                         || UiPrefs.KEY_SIGNAL_COMPACT_LEFT.equals(key)
                         || UiPrefs.KEY_SIGNAL_COMPACT_RIGHT.equals(key)) {
                     updateOverlayPresentation(false);
@@ -879,10 +875,7 @@ public class OverlayService extends Service implements TextureView.SurfaceTextur
             return;
         }
         CameraHandoffController.ready("overlay", false, handoffGeneration);
-        boolean enhanced = OVERLAY_REASON_SIGNAL.equals(overlayReason) && uiPrefs != null
-                && uiPrefs.getBoolean(UiPrefs.KEY_SIGNAL_ENHANCED_PREVIEW, false);
-        if (enhanced ? CameraProbe.attachEnhancedPreview(cameraIndex, textureSurface)
-                : CameraProbe.attachPreview(cameraIndex, textureSurface)) {
+        if (CameraProbe.attachPreview(cameraIndex, textureSurface)) {
             attachedPreviewCameraIndex = cameraIndex;
             previewHandoffGeneration = handoffGeneration;
             CameraHandoffController.ready("overlay", true, handoffGeneration);

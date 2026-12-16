@@ -69,7 +69,7 @@ public final class OemTakeoverManager implements AutoCloseable {
             try {
                 long now = SystemClock.elapsedRealtime();
                 OemTakeoverController.Snapshot before = controller.snapshot();
-                boolean coexist = UiPrefs.isOemAvmCoexistEnabled(UiPrefs.getPrefs(this.context));
+                boolean coexist = UiPrefs.isOemAllowed(UiPrefs.getPrefs(this.context));
                 boolean busy = !coexist && oemBusy.getAsBoolean();
                 controller.tick(coexist, gear.getAsInt(), busy, now);
                 if (before != controller.snapshot()) changed.run();
@@ -92,6 +92,13 @@ public final class OemTakeoverManager implements AutoCloseable {
                 log("sample failed: " + error.getClass().getSimpleName());
             }
         }, 0, 100, TimeUnit.MILLISECONDS);
+    }
+
+    /** Starts the OEM 360 screen without its CarBroadcastReceiver, which exclusive mode disables. */
+    public static void launchOem(Context context, int startMessage) {
+        context.startActivity(new Intent().setComponent(new ComponentName(OEM_PACKAGE, OEM_PACKAGE + ".AVMActivity"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(OEM_PACKAGE + ".startAVMActivityMsg", startMessage));
     }
 
     public OemTakeoverController.Snapshot snapshot() {
@@ -172,7 +179,7 @@ public final class OemTakeoverManager implements AutoCloseable {
         }
         @Override public void receiverState(int state) {
             if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                    && (closed || UiPrefs.isOemAvmCoexistEnabled(UiPrefs.getPrefs(context))))
+                    && (closed || UiPrefs.isOemAllowed(UiPrefs.getPrefs(context))))
                 throw new java.util.concurrent.CancellationException("OEM takeover request changed");
             log("receiver setting=" + state + " DONT_KILL_APP");
             packages.setComponentEnabledSetting(RECEIVER, state, PackageManager.DONT_KILL_APP);
@@ -199,7 +206,7 @@ public final class OemTakeoverManager implements AutoCloseable {
             log("all four camera descriptors released");
         }
         @Override public void acquireCameras() {
-            if (closed || UiPrefs.isOemAvmCoexistEnabled(UiPrefs.getPrefs(context)))
+            if (closed || UiPrefs.isOemAllowed(UiPrefs.getPrefs(context)))
                 throw new java.util.concurrent.CancellationException("OEM takeover request changed");
             lease.setActive(true);
         }
@@ -211,12 +218,7 @@ public final class OemTakeoverManager implements AutoCloseable {
         @Override public void closeOem() {
             context.sendBroadcast(OemAvmControl.closeCameraIntent()); log("requested pre-existing OEM window close");
         }
-        @Override public void openOem() {
-            Intent open = new Intent().setComponent(new ComponentName(OEM_PACKAGE, OEM_PACKAGE + ".AVMActivity"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(OEM_PACKAGE + ".startAVMActivityMsg", 1);
-            context.startActivity(open); log("one-shot OEM fallback launch");
-        }
+        @Override public void openOem() { launchOem(context, 1); log("one-shot OEM fallback launch"); }
         @Override public void log(String message) { OemTakeoverManager.this.log(message); }
     }
 
@@ -249,7 +251,10 @@ public final class OemTakeoverManager implements AutoCloseable {
         }
         text.append("\nCurrent rear PDC (levels left / mid-left / mid-right / right):\n")
                 .append(com.drivehub.kamera.parking.PdcReader.diagnostic()).append('\n')
-                .append('\n').append(com.drivehub.kamera.parking.ParkingSignalProbe.result()).append('\n');
+                .append('\n').append(com.drivehub.kamera.parking.ParkingSignalProbe.result()).append('\n')
+                .append("\nManoeuvre recorder: ").append(com.drivehub.kamera.parking.ManoeuvreRecorder.status()).append('\n')
+                // Source states (steering, PDC...) as they changed: a CSV of NaN steering says nothing of why.
+                .append("\nRuntime events:\n").append(com.drivehub.kamera.dev.DevRuntimeLog.snapshot()).append('\n');
         return text.toString();
     }
 
@@ -268,6 +273,7 @@ public final class OemTakeoverManager implements AutoCloseable {
                 output.write(("App " + com.drivehub.kamera.BuildConfig.VERSION_NAME + "\n" + diagnosticText(context)).getBytes(StandardCharsets.UTF_8));
                 output.getFD().sync();
             }
+            com.drivehub.kamera.parking.ManoeuvreRecorder.exportTo(context, new File(directory, "manoeuvres-" + stamp));
             return file;
         } finally { com.drivehub.kamera.dashcam.StorageIoGate.end(); }
     }

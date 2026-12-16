@@ -66,6 +66,7 @@ public class SignalService extends Service {
     private static final int HAZARD_LIGHTS_SWITCH_PROP_ID = 0x11400e13;
     /** Gear value reported by {@code arcsoft.avm.mCurCarGear} when reverse is engaged. */
     private static final int REVERSE_GEAR_VALUE = 2;
+    /** P as this car reports it (manoeuvre CSVs: 1 parked, 2 in R, 4 while driving). */
     private static final String OEM_AVM_PACKAGE = "com.saicmotor.hmi.aroundview";
     // Broadcasts emitted by AVMActivity in the OEM AVM app (verified via decompiled smali).
     private static final String ACTION_RESTORE_OEM_CAMERA = "com.drivehub.kamera.action.RESTORE_OEM_CAMERA";
@@ -121,9 +122,11 @@ public class SignalService extends Service {
     private SharedPreferences.OnSharedPreferenceChangeListener oemCoexistPrefListener;
     private SystemPerformanceOverlay systemPerformanceOverlay;
     private com.drivehub.kamera.parking.ReverseCompanionOverlay reverseCompanion;
+    private com.drivehub.kamera.parking.ManoeuvreRecorder manoeuvreRecorder;
     private int lastLamp = Integer.MIN_VALUE;
     private int currentLamp = 0;
     private volatile int currentGear = 0;
+    private boolean companionShown;
     private volatile com.drivehub.kamera.steering.GearSnapshot guidanceGear=com.drivehub.kamera.steering.GearSnapshot.EMPTY;
     private volatile com.drivehub.kamera.steering.VehicleMotionSnapshot vehicleMotion=com.drivehub.kamera.steering.VehicleMotionSnapshot.EMPTY;
     private int currentMode = -1; // -1:init, 0:none, 1:left, 2:right, 3:reverse, 4:rearview
@@ -235,6 +238,7 @@ public class SignalService extends Service {
         SharedPreferences prefs = UiPrefs.getPrefs(context);
         boolean wasActive = UiPrefs.isOemAvmActive(prefs);
         UiPrefs.setOemAvmActive(prefs, active);
+        if (!active) UiPrefs.setOemManualVisit(prefs, false);
         // Publish the request before releasing devices, so concurrent decisions cannot unblock it.
         if (active && UiPrefs.shouldYieldToOem(prefs)) setCameraAccessBlocked(context, true);
         DevRuntimeLog.add("SignalService", "OEM latch=" + active);
@@ -333,7 +337,7 @@ public class SignalService extends Service {
         if (prefs.getBoolean(UiPrefs.KEY_OEM_TAKEOVER_YIELD, false) == yield) return;
         if (!prefs.edit().putBoolean(UiPrefs.KEY_OEM_TAKEOVER_YIELD, yield).commit())
             throw new IllegalStateException("Cannot persist camera yield state");
-        if (!yield && UiPrefs.isOemAvmCoexistEnabled(prefs)) {
+        if (!yield && UiPrefs.isOemAllowed(prefs)) {
             // Recovery settling belongs to the main-thread coexist policy; do not override it
             // from the takeover poller while the OEM Activity is still tearing down.
             refreshCameraAccess(context);
@@ -530,6 +534,10 @@ public class SignalService extends Service {
         ipkRearview = new IpkCameraOverlay(this);
         systemPerformanceOverlay = new SystemPerformanceOverlay(this);
         reverseCompanion = new com.drivehub.kamera.parking.ReverseCompanionOverlay(this);
+        com.drivehub.kamera.parking.ManoeuvreReplay.sync(this,
+                UiPrefs.isDevManoeuvreReplayEnabled(UiPrefs.getPrefs(this)));
+        manoeuvreRecorder = new com.drivehub.kamera.parking.ManoeuvreRecorder(this);
+        syncManoeuvreRecorder();
         NotificationChannelHelper.ensureChannel(this, CHANNEL_ID, "MG4 Signal");
         registerDebugBroadcastSniffer();
     }
@@ -665,6 +673,8 @@ public class SignalService extends Service {
     private void onVehicleStateSample(int lamp, int gear, long sampledAtMs) {
         currentLamp = lamp;
         currentGear = gear;
+        // R ends an OEM visit: exclusive mode takes the reversing cameras back.
+        if (currentGear == REVERSE_GEAR_VALUE) UiPrefs.setOemManualVisit(UiPrefs.getPrefs(this), false);
         updateOemCameraAccess();
         if (waitForSignalSampleAfterOemReleaseAtMs > 0L
                 && sampledAtMs >= waitForSignalSampleAfterOemReleaseAtMs) {
@@ -679,6 +689,8 @@ public class SignalService extends Service {
 
     private void onGearStateSample(int gear) {
         if (gear != Integer.MIN_VALUE) currentGear = gear;
+        // R ends an OEM visit: exclusive mode takes the reversing cameras back.
+        if (currentGear == REVERSE_GEAR_VALUE) UiPrefs.setOemManualVisit(UiPrefs.getPrefs(this), false);
         updateOemCameraAccess();
         reconcileOemAvmState();
         updateParkingGear(gear);
@@ -686,12 +698,31 @@ public class SignalService extends Service {
         syncReverseCompanion();
     }
 
+    private void syncManoeuvreRecorder() {
+        if (manoeuvreRecorder != null)
+            manoeuvreRecorder.update(UiPrefs.isDevManoeuvreRecorderEnabled(UiPrefs.getPrefs(this)));
+    }
+
     /** Only while the OEM rear view owns the cameras: R with Allow OEM, and the Dev switch on. */
     private void syncReverseCompanion() {
         if (reverseCompanion == null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
-        reverseCompanion.update(currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
-                && UiPrefs.isDevReverseCompanionEnabled(prefs));
+        // On the car, R only: a replay left switched on in Dev showed it at every stop in P.
+        // A replay still shows it where no gear is reported at all (the emulator). A parallel-parking
+        // plan is still tracked out of R (N on the way, D for the forward reprise moves) and comes back
+        // with the next R; P ends it, and driving off ends it in the view itself.
+        // The car always publishes its AVM gear; currentGear alone is 0 until the first gear change.
+        boolean emulator = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarGear", -1) < 0;
+        boolean enabled = UiPrefs.isDevReverseCompanionEnabled(prefs);
+        boolean reverse = currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs);
+        boolean replay = emulator && com.drivehub.kamera.parking.ManoeuvreReplay.active();
+        boolean show = enabled && (reverse || replay);
+        if (show != companionShown) {
+            companionShown = show;
+            DevRuntimeLog.add("SignalService", "Reverse companion " + (show ? "shown" : "hidden")
+                    + ": gear=" + currentGear + " reverse=" + reverse + " replay=" + replay);
+        }
+        reverseCompanion.update(show);
     }
 
     private boolean isOemCoexistActive() {
@@ -706,8 +737,18 @@ public class SignalService extends Service {
         if (oemCoexistPrefListener != null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         oemCoexistPrefListener = (sp, key) -> {
+            if (UiPrefs.KEY_DEV_MANOEUVRE_RECORDER.equals(key)) mainHandler.post(this::syncManoeuvreRecorder);
             if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
-            if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key)
+            if (UiPrefs.KEY_DEV_REVERSE_COMPANION_CLUSTER.equals(key)) mainHandler.post(() -> {
+                // The screen is chosen when the windows are added: close them, then reopen if still in R.
+                if (reverseCompanion != null) reverseCompanion.update(false);
+                syncReverseCompanion();
+            });
+            if (UiPrefs.KEY_DEV_MANOEUVRE_REPLAY.equals(key)) mainHandler.post(() -> {
+                com.drivehub.kamera.parking.ManoeuvreReplay.sync(this, UiPrefs.isDevManoeuvreReplayEnabled(sp));
+                syncReverseCompanion();
+            });
+            if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_OEM_MANUAL_VISIT.equals(key)
                     || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) {
                 mainHandler.post(this::applyOemCoexistState);
                 mainHandler.post(this::syncReverseCompanion);
@@ -1482,6 +1523,10 @@ public class SignalService extends Service {
         if (reverseCompanion != null) {
             reverseCompanion.update(false);
             reverseCompanion = null;
+        }
+        if (manoeuvreRecorder != null) {
+            manoeuvreRecorder.update(false);
+            manoeuvreRecorder = null;
         }
         if (debugBroadcastReceiver != null) {
             try {
