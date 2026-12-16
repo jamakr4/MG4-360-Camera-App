@@ -15,14 +15,12 @@ public class FrontPdcTest {
         assertFalse(new PdcSnapshot(new int[] { 1, 2, 3, 4 }, 50, 0, 1000).hasFrontSectors());
     }
 
-    @Test public void frontOnlyDropsTheRearAndKeepsTheFront() {
+    @Test public void withFrontKeepsTheRearAndAddsTheFront() {
         PdcSnapshot both = new PdcSnapshot(new int[] { 1, 2, 3, 4 }, 50, 0, 1000).withFront(new int[] { 2, 0, 0, 255, 30 });
         assertArrayEquals(new int[] { 2, 0, 0, 0 }, both.frontSpatialLevels());
         assertEquals(30, both.frontClosestCm);
-        PdcSnapshot front = both.frontOnly();
-        assertFalse(front.hasSectors());
-        assertTrue(front.hasFrontSectors());
-        assertEquals(1000, front.sampledMs);
+        assertTrue(both.hasSectors());
+        assertTrue(both.hasFrontSectors());
     }
 
     @Test public void frontBarsSitAheadOfTheFrontBumperLeftToRight() {
