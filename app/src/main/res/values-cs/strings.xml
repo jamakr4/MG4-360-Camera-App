@@ -406,7 +406,13 @@
     <string name="settings_credits_rivela_body">Andrew N / andneg7 — Rivela 360\nGeometrie zadních parkovacích senzorů, projekce na vozovku, plynulé animace PDC, model kamery s rybím okem a základ geometrie a shaderů 3D projekční plochy. Převzato z původního PR #102, příspěvek pod licencí GPL-3.0.\nhttps://github.com/andneg7/rivela360-mg4\nhttps://github.com/jamakr4/MG4-360-Camera-App/pull/102</string>
     <string name="surround_3d_loading">Načítám 3D zobrazení…</string>
     <string name="birdseye_calibration_rechecking">Znovu ověřuji kalibraci vozu…</string>
+    <string name="settings_dev_manoeuvre_recorder">Záznam manévrů</string>
+    <string name="settings_dev_manoeuvre_recorder_enabled">Zaznamenávat manévry</string>
+    <string name="settings_dev_manoeuvre_recorder_hint">V R nebo pod 10 km/h zapisuje každých 100 ms rychlostní stupeň, rychlost, natočení volantu, rychlosti kol a obě řady PDC. Deset nejnovějších manévrů jde s exportem diagnostiky OEM, pro vývoj a přehrávání mimo auto.</string>
     <string name="settings_dev_reverse_companion">Doprovod při couvání</string>
     <string name="settings_dev_reverse_companion_enabled">Zobrazit PDC nad zadním pohledem OEM</string>
     <string name="settings_dev_reverse_companion_hint">V R s povolenou kamerou OEM zobrazí vlevo nahoře nad původním zadním pohledem přední a zadní hodnoty PDC čtené touto aplikací, bez převzetí kamer. Dotyky procházejí na obrazovku OEM. Pro testování nových parkovacích funkcí vedle původního pohledu.</string>
+    <string name="settings_dev_manoeuvre_replay">Přehrávání manévru</string>
+    <string name="settings_dev_manoeuvre_replay_enabled">Přehrát manévr</string>
+    <string name="settings_dev_manoeuvre_replay_hint">Ve smyčce přehrává Download/evsuite-replay.csv, jinak nejnovější záznam, jinak přiložený vzorek, místo zdrojů PDC. Jen v P se stojícím autem: nikdy v R, N, D ani za jízdy. Zobrazuje se v doprovodu při couvání.</string>
 </resources>
