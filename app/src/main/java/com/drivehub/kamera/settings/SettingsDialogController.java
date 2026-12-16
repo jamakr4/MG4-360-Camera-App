@@ -154,6 +154,7 @@ public final class SettingsDialogController {
         wireAppearance(prefs);
         wireAmbientBrightness(prefs);
         wireDevLogControls();
+        wireManoeuvreRecorder(prefs);
         wireReverseCompanion(prefs);
         wireDashcamAdvancedNavigation();
         wireTabs();
@@ -711,6 +712,17 @@ public final class SettingsDialogController {
         );
     }
 
+    private void wireManoeuvreRecorder(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevManoeuvreRecorder);
+        if (toggle == null) return;
+        toggle.setChecked(UiPrefs.isDevManoeuvreRecorderEnabled(prefs));
+        // SignalService listens to this key and starts or stops the recorder.
+        toggle.setOnCheckedChangeListener((button, enabled) -> {
+            prefs.edit().putBoolean(UiPrefs.KEY_DEV_MANOEUVRE_RECORDER, enabled).apply();
+            if (enabled && !SignalService.isRunning()) SignalService.start(activity);
+        });
+    }
+
     private void wireReverseCompanion(SharedPreferences prefs) {
         Switch toggle = dialog.findViewById(R.id.switchDevReverseCompanion);
         if (toggle == null) return;
@@ -728,7 +740,7 @@ public final class SettingsDialogController {
             if (views.tvDevStatusEventLog != null) {
                 views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
                 TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
+                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status());
                 refreshSteeringStatus();
             }
         });
@@ -897,7 +909,7 @@ public final class SettingsDialogController {
         if (views.sectionDevStatus != null && views.sectionDevStatus.getVisibility() == View.VISIBLE)
             com.drivehub.kamera.parking.ParkingSignalProbe.refresh(activity);
         TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
+        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status());
     }
 
     private void refreshSteeringStatus() {
