@@ -34,6 +34,7 @@ public final class OtaController {
     private enum VerificationState { IDLE, IN_FLIGHT, PASSED, FAILED }
 
     private long verificationDownloadId = -1L;
+    private TextView progressStatusView;
     private VerificationState verificationState = VerificationState.IDLE;
     private OtaUpdateManager.UpdateInfo activeDownloadInfo;
     private TextView releaseTitleView;
@@ -142,9 +143,10 @@ public final class OtaController {
                 activity,
                 activity.getString(R.string.ota_dialog_download_started_message, info.latestVersion),
                 () -> retryDownload(downloadId),
-                this::openDownloadsFolder
+                () -> installVerified(downloadId)
         );
         progressDialog = handle.dialog;
+        progressStatusView = handle.statusView;
         progressDialog.setOnDismissListener(d -> stopProgressWatcher());
         verificationDownloadId = -1L;
         verificationState = VerificationState.IDLE;
@@ -287,6 +289,26 @@ public final class OtaController {
     // -------------------------------------------------------------------------
     // Install
     // -------------------------------------------------------------------------
+
+    private void installVerified(long downloadId) {
+        Uri apkUri;
+        try {
+            apkUri = resolveDownloadedApkUri(downloadId);
+        } catch (Exception e) {
+            showInstallFailure(e.getClass().getSimpleName());
+            return;
+        }
+        OtaUpdateManager.installVerifiedApk(activity, downloadId, apkUri, activeDownloadInfo, (fallback, error) -> {
+            // A build that may not install by itself still offers the APK, as before.
+            if (fallback) openDownloadsFolder();
+            else showInstallFailure(error);
+        });
+    }
+
+    private void showInstallFailure(String reason) {
+        if (progressStatusView != null)
+            progressStatusView.setText(activity.getString(R.string.ota_progress_install_failed, String.valueOf(reason)));
+    }
 
     private void openDownloadsFolder() {
         try {

@@ -278,6 +278,7 @@
     <string name="ota_progress_verifying">Ověřuji integritu staženého souboru…</string>
     <string name="ota_progress_verified">Kontrola integrity proběhla úspěšně. Aktualizace je připravena ve složce Stažené.</string>
     <string name="ota_progress_integrity_failed">Kontrola integrity selhala (%1$s).</string>
+    <string name="ota_progress_install_failed">Instalace selhala (%1$s).</string>
     <string name="ota_progress_failed">Stahování selhalo. Aktualizaci OTA lze stáhnout znovu.</string>
     <string name="ota_progress_failed_reason">Stahování selhalo (%1$s). Aktualizaci OTA lze stáhnout znovu.</string>
     <string name="ota_progress_unavailable">Průběh stahování není v tomto systému dostupný.</string>

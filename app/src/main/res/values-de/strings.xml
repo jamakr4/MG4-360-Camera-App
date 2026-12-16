@@ -277,6 +277,7 @@
     <string name="ota_progress_verifying">Prüfe Download-Integrität…</string>
     <string name="ota_progress_verified">Integritätsprüfung bestanden. Das Update liegt jetzt im Download-Ordner bereit.</string>
     <string name="ota_progress_integrity_failed">Integritätsprüfung fehlgeschlagen (%1$s).</string>
+    <string name="ota_progress_install_failed">Installation fehlgeschlagen (%1$s).</string>
     <string name="ota_progress_failed">Download fehlgeschlagen. Du kannst den OTA-Download erneut starten.</string>
     <string name="ota_progress_failed_reason">Download fehlgeschlagen (%1$s). Du kannst den OTA-Download erneut starten.</string>
     <string name="ota_progress_unavailable">Der Download-Fortschritt ist auf diesem System nicht verfügbar.</string>
