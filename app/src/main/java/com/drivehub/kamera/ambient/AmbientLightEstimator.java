@@ -11,7 +11,7 @@ final class AmbientLightEstimator {
     private static final double DAY_FALLBACK = .70;
     private static final double DAY_BRIGHT = .90, DAY_MAX = 1.0;
     // Initial daylight calibration: overcast mirror medians stay below 110.
-    private static final int DAY_BOOST_START_Y = 110, DAY_BOOST_BRIGHT_Y = 170, DAY_BOOST_FULL_Y = 210;
+    private static final int DAY_BOOST_START_Y = 110, DAY_BOOST_BRIGHT_Y = 170, DAY_BOOST_FULL_Y = 190;
     final Mirror left = new Mirror(), right = new Mirror();
     private long bitSince;
     private Boolean rawBit, beam;
