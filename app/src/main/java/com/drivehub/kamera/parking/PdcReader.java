@@ -10,8 +10,9 @@ import com.drivehub.kamera.dev.DevRuntimeLog;
 import java.util.function.BooleanSupplier;
 
 /**
- * Polls rear sectors (in R), front sectors (in R or slow, see pdcWindow), minimum distances and status off
- * the UI thread.
+ * Polls rear sectors (in R), minimum distances and status off the UI thread. No front source: the
+ * MG4 (SWI68) has no front parking sensors, the OEM 360 shows nothing nose to a wall (2026-12-11).
+ * The front fields of [PdcSnapshot] stay for a car that has them and for replays.
  */
 public final class PdcReader {
     public static final int STATUS = 0x2140b970, CLOSEST_CM = 0x2140b97b;
@@ -70,8 +71,7 @@ public final class PdcReader {
     private String lastState = "";
 
     public PdcReader(Context context, Listener listener) {
-        this(new SystemPropertyPdcSource(), new FrontPdcSource(context), SignalService::isReverseActive,
-                PdcReader::pdcWindow, listener);
+        this(new SystemPropertyPdcSource(), null, SignalService::isReverseActive, PdcReader::pdcWindow, listener);
     }
 
     PdcReader(Source source, BooleanSupplier reverse, Listener listener) {

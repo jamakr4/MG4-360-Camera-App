@@ -2,7 +2,6 @@ package com.drivehub.kamera.parking;
 
 import static org.junit.Assert.*;
 
-import com.drivehub.kamera.helper.vehiclesensors.CarServiceConnection;
 import com.drivehub.kamera.rivela.CarFrame;
 import com.drivehub.kamera.rivela.PdcBars;
 import java.util.List;
@@ -10,39 +9,6 @@ import org.junit.Test;
 
 public class FrontPdcTest {
     private static final CarFrame CAR = new CarFrame(0, 0, 4287, 1836);
-
-    /** SAIC's manager shape: getGlobalProperty(Class, id), as vehiclesettingservice calls it. */
-    public static class SaicParking {
-        public Object getGlobalProperty(Class<?> type, int id) {
-            assertEquals(Integer.class, type);
-            switch (id) {
-                case 0x2140b972: return 1; // front left
-                case 0x2140b973: return 3;
-                case 0x2140b974: return 0;
-                case 0x2140b975: return 9; // front right
-                case 0x2140b97a: return 40;
-                default: throw new AssertionError("Unexpected property 0x" + Integer.toHexString(id));
-            }
-        }
-    }
-
-    public static class Broken {
-        public Object getGlobalProperty(Class<?> type, int id) { throw new IllegalStateException("not allowed"); }
-    }
-
-    private static FrontPdcSource source(Object parking) {
-        CarPdcSourceTest.Car car = new CarPdcSourceTest.Car(parking, null);
-        car.connected = true;
-        return new FrontPdcSource(new CarServiceConnection(() -> car, () -> 100L));
-    }
-
-    @Test public void readsTheFrontSectorsWithGetGlobalProperty() {
-        assertArrayEquals(new int[] { 1, 3, 0, 9, 40 }, source(new SaicParking()).read());
-    }
-
-    @Test public void aManagerThatRefusesEveryReadGivesNoFrontRatherThanZeros() {
-        assertNull(source(new Broken()).read());
-    }
 
     @Test public void staticEmptyHasNoFrontAndOldConstructorKeepsFrontOff() {
         assertFalse(PdcSnapshot.EMPTY.hasFrontSectors());
