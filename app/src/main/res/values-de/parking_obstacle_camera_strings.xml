@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parking_obstacle_camera">Kamera zum nächsten Hindernis zeigen</string>
+    <string name="parking_obstacle_camera_hint">In R oder unter 10 km/h wechselt die Hauptansicht zur Kamera am nächsten Parksensor-Sektor, sobald er 0,3 s anhält, und kehrt zurück, wenn alle Sektoren frei sind. Ein Wischen hat bis dahin Vorrang.</string>
+</resources>
