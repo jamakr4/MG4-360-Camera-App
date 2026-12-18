@@ -216,7 +216,7 @@ final class OtaReleaseAssets {
         return best;
     }
 
-    private static int scoreAsset(String name) {
+    static int scoreAsset(String name) {
         String lower = name.toLowerCase(Locale.US);
         int score = 0;
         if (lower.endsWith(".apk")) score += 10;
