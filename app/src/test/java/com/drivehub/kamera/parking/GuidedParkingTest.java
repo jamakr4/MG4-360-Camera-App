@@ -40,6 +40,16 @@ public class GuidedParkingTest {
         assertEquals(-1, first.gear);
     }
 
+    @Test public void theSnakeStopsAtTheNextChangeOfGear() {
+        List<double[]> dirs = new ArrayList<>();
+        for (double g : new double[] { -1, 1, -1, -1, -1, 1, 1 })
+            dirs.add(new double[] { g });
+        // A short forward nudge the instruction skips, then the reverse move up to the cusp.
+        assertEquals(4, GuidedParkingView.legEnd(dirs, -1));
+        assertEquals(2, GuidedParkingView.legEnd(dirs.subList(0, 3), -1));
+        assertEquals(1, GuidedParkingView.legEnd(dirs, 1));
+    }
+
     @Test public void arrivedSaysNothingMore() {
         GuidePlanner.Plan plan = GuidePlanner.plan(80, -50, Math.toRadians(1), new ArrayList<>());
         assertTrue(plan.arrived);

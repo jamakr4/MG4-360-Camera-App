@@ -969,13 +969,16 @@ public final class GuidedParkingView extends FrameLayout {
         if (r.axle.size() < 2)
             return;
         // The snake: each tyre's path, solid in R, dashed in D; rear tyres bold, front ones thin.
+        // Only the move the instruction asks for: the next ones are planned again at the cusp, and
+        // drawn all at once their four traces cross each other over the whole view.
         int snake = r.clear ? 0xFF00E676 : 0xFFFF5252;
+        int end = r.instruction == null ? r.dirs.size() - 1 : legEnd(r.dirs, r.instruction.gear);
         for (int w = 0; w < r.wheels.size(); w++) {
             boolean rearWheel = w < 2;
             List<double[]> trace = r.wheels.get(w);
             line.setColor(rearWheel ? snake : snake & 0xB0FFFFFF);
             line.setStrokeWidth((rearWheel ? 4.5f : 2.5f) * d);
-            for (int i = 1; i < trace.size(); i++) {
+            for (int i = 1; i <= end && i < trace.size(); i++) {
                 line.setPathEffect(r.dirs.get(i)[0] > 0 ? dashes : null);
                 double[] a = trace.get(i - 1), b = trace.get(i);
                 canvas.drawLine(px(a[0], s), py(a[1], s), px(b[0], s), py(b[1], s), line);
@@ -997,6 +1000,21 @@ public final class GuidedParkingView extends FrameLayout {
                 canvas.drawPath(t, fill);
             }
         }
+    }
+
+    /**
+     * The last pose of the move under way: the short moves the instruction skips, then the poses in
+     * its gear (+1 D, -1 R) up to the next change of gear. dirs: per pose, the gear that reaches it.
+     */
+    static int legEnd(List<double[]> dirs, int gear) {
+        boolean in = false;
+        for (int i = 1; i < dirs.size(); i++) {
+            boolean same = dirs.get(i)[0] == gear;
+            if (in && !same)
+                return i - 1;
+            in |= same;
+        }
+        return dirs.size() - 1;
     }
 
     /**
