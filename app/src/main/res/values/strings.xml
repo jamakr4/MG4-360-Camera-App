@@ -289,6 +289,7 @@
     <string name="ota_action_download_anyway">Download anyway</string>
     <string name="ota_action_retry_download">Retry download</string>
     <string name="ota_action_install_update">Install</string>
+    <string name="ota_action_open_folder">Open folder</string>
     <string name="ota_toast_checking">Checking for updates…</string>
     <string name="ota_error_no_apk">Latest release has no APK asset</string>
     <string name="ota_update_hint">Use the update badge at the bottom to refresh or start the download.</string>

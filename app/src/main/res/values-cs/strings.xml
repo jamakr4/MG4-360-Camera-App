@@ -290,6 +290,7 @@
     <string name="ota_action_download_anyway">Přesto stáhnout</string>
     <string name="ota_action_retry_download">Zkusit stáhnout znovu</string>
     <string name="ota_action_install_update">Instalovat</string>
+    <string name="ota_action_open_folder">Otevřít složku</string>
     <string name="ota_toast_checking">Kontroluji aktualizace…</string>
     <string name="ota_error_no_apk">Nejnovější vydání neobsahuje soubor APK</string>
     <string name="ota_update_hint">Údaj o aktualizaci dole slouží k obnovení kontroly nebo zahájení stahování.</string>

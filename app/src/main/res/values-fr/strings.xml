@@ -235,6 +235,7 @@
     <string name="ota_action_download_anyway">Télécharger quand même</string>
     <string name="ota_action_retry_download">Relancer le téléchargement</string>
     <string name="ota_action_install_update">Installer</string>
+    <string name="ota_action_open_folder">Ouvrir le dossier</string>
     <string name="ota_toast_checking">Recherche de mises à jour…</string>
     <string name="ota_error_no_apk">La dernière version ne contient pas de fichier APK</string>
     <string name="ota_update_hint">Utilisez le badge de mise à jour en bas pour actualiser ou démarrer le téléchargement.</string>

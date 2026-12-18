@@ -86,7 +86,8 @@ final class OtaDialogs {
             Context context,
             String titleText,
             Runnable onRetryDownload,
-            Runnable onInstallUpdate
+            Runnable onInstallUpdate,
+            Runnable onOpenFolder
     ) {
         Dialog dialog = createBaseDialog(context, R.layout.dialog_ota_download_progress);
         TextView title = dialog.findViewById(R.id.tvOtaProgressTitle);
@@ -94,6 +95,7 @@ final class OtaDialogs {
         ProgressBar progress = dialog.findViewById(R.id.pbOtaDownload);
         TextView retryDownloadButton = dialog.findViewById(R.id.btnOtaRetryDownload);
         TextView installUpdateButton = dialog.findViewById(R.id.btnOtaInstallUpdate);
+        View openFolderButton = dialog.findViewById(R.id.btnOtaOpenFolder);
         View closeButton = dialog.findViewById(R.id.btnOtaClose);
 
         if (title != null) {
@@ -116,12 +118,17 @@ final class OtaDialogs {
                 if (onInstallUpdate != null) onInstallUpdate.run();
             });
         }
+        if (openFolderButton != null) {
+            openFolderButton.setOnClickListener(v -> {
+                if (onOpenFolder != null) onOpenFolder.run();
+            });
+        }
         if (closeButton != null) {
             closeButton.setOnClickListener(v -> dialog.dismiss());
         }
 
         showCentered(dialog, 560, 0);
-        return new ProgressDialogHandle(dialog, status, progress, retryDownloadButton, installUpdateButton);
+        return new ProgressDialogHandle(dialog, status, progress, retryDownloadButton, installUpdateButton, openFolderButton);
     }
 
     static Dialog showMessageDialog(Context context, String message) {
@@ -200,13 +207,17 @@ final class OtaDialogs {
         final ProgressBar progressBar;
         final View retryButton;
         final View installButton;
+        /** Manual fallback next to Install: opens Downloads as before #204, should the installer session fail. */
+        final View openFolderButton;
 
-        ProgressDialogHandle(Dialog dialog, TextView statusView, ProgressBar progressBar, View retryButton, View installButton) {
+        ProgressDialogHandle(Dialog dialog, TextView statusView, ProgressBar progressBar, View retryButton, View installButton,
+                             View openFolderButton) {
             this.dialog = dialog;
             this.statusView = statusView;
             this.progressBar = progressBar;
             this.retryButton = retryButton;
             this.installButton = installButton;
+            this.openFolderButton = openFolderButton;
         }
     }
 }
