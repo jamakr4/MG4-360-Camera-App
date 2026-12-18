@@ -156,10 +156,12 @@
     <string name="performance_thermal_emergency">Nouzový tepelný stav</string>
     <string name="performance_thermal_shutdown">Vypnutí kvůli přehřátí</string>
     <string name="settings_dev_polling_rates">Intervaly dotazování</string>
+    <string name="settings_dev_signal_polling_enabled">Dotazování směrovek (záloha)</string>
+    <string name="settings_dev_signal_polling_enabled_hint">Vypnuto: směrovky se zjišťují pouze zpětným voláním vozidla. Pokud není dostupné, kamera směrovek se neaktivuje. Změna se projeví ihned a zůstane uložená. Sledování převodového stupně, rychlosti a OEM běží nezávisle dál.</string>
     <string name="settings_dev_default_poll">Běžné dotazování (ms)</string>
     <string name="settings_dev_signal_off_poll">Detekce vypnutí směrovky (ms)</string>
     <string name="settings_dev_oem_avm_max_speed">Max. rychlost OEM AVM (km/h)</string>
-    <string name="settings_dev_polling_rates_hint">Běžné dotazování probíhá bez aktivní směrovky. Detekce vypnutí se používá pouze při aktivní směrovce. Hodnoty jsou omezeny na 20–5000 ms.</string>
+    <string name="settings_dev_polling_rates_hint">Pouze jako záloha, když není dostupné zpětné volání vozidla. Běžné dotazování probíhá bez aktivní směrovky; detekce vypnutí při aktivní směrovce. Hodnoty jsou omezeny na 20–5000 ms.</string>
     <string name="settings_dev_oem_avm_max_speed_hint">Nad touto rychlostí ignorovat požadavky na spuštění OEM AVM. Výchozí hodnota je 20 km/h. Hodnota 0 povolí spuštění pouze při stání.</string>
     <string name="settings_dev_reset_defaults">Obnovit vývojářská nastavení</string>
     <string name="settings_dev_defaults_reset">Vývojářská nastavení obnovena</string>

@@ -293,6 +293,7 @@ public final class SettingsDialogController {
         v.btnBannerErrorRecoveredTest = dialog.findViewById(R.id.btnBannerErrorRecoveredTest);
         v.tvDashcamRecordingStatus = dialog.findViewById(R.id.tvDashcamRecordingStatus);
         v.swDevPerformanceOverlay = dialog.findViewById(R.id.switchDevPerformanceOverlay);
+        v.swDevSignalPolling = dialog.findViewById(R.id.switchDevSignalPolling);
         v.etDevDefaultPollMs = dialog.findViewById(R.id.etDevDefaultPollMs);
         v.etDevSignalOffPollMs = dialog.findViewById(R.id.etDevSignalOffPollMs);
         v.etDevOemAvmMaxSpeedKmh = dialog.findViewById(R.id.etDevOemAvmMaxSpeedKmh);
@@ -620,6 +621,7 @@ public final class SettingsDialogController {
         dev.bind(
                 prefs,
                 views.swDevPerformanceOverlay,
+                views.swDevSignalPolling,
                 views.seekDevOverlayTopInsetPx,
                 views.etDevOverlayTopInsetPx,
                 views.etDevDefaultPollMs,
@@ -679,6 +681,7 @@ public final class SettingsDialogController {
                         views.swLockTileResizing,
                         views.swLockTileMoving,
                         views.swDevPerformanceOverlay,
+                        views.swDevSignalPolling,
                         views.swAllowBetaUpdates
                 },
                 new SeekBar[]{
@@ -1005,6 +1008,7 @@ public final class SettingsDialogController {
         Button btnBannerErrorRecoveredTest;
         TextView tvDashcamRecordingStatus;
         Switch swDevPerformanceOverlay;
+        Switch swDevSignalPolling;
         EditText etDevDefaultPollMs;
         EditText etDevSignalOffPollMs;
         EditText etDevOemAvmMaxSpeedKmh;

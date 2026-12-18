@@ -155,10 +155,12 @@
     <string name="performance_thermal_emergency">Thermik Notfall</string>
     <string name="performance_thermal_shutdown">Thermik Abschaltung</string>
     <string name="settings_dev_polling_rates">Polling-Raten</string>
+    <string name="settings_dev_signal_polling_enabled">Blinker-Polling (Fallback)</string>
+    <string name="settings_dev_signal_polling_enabled_hint">Aus: Blinker werden nur per Fahrzeug-Callback erkannt. Ist dieser nicht verfügbar, wird die Blinkerkamera nicht aktiviert. Wirkt sofort und bleibt gespeichert. Gang-, Geschwindigkeits- und OEM-Überwachung laufen unabhängig weiter.</string>
     <string name="settings_dev_default_poll">Default-Polling (ms)</string>
     <string name="settings_dev_signal_off_poll">Blinker-Aus-Erkennung (ms)</string>
     <string name="settings_dev_oem_avm_max_speed">OEM-AVM-Maximalgeschwindigkeit (km/h)</string>
-    <string name="settings_dev_polling_rates_hint">Default-Polling läuft, solange kein Blinker aktiv ist. Die Blinker-Aus-Erkennung wird nur bei aktivem Blinker genutzt. Werte werden auf 20..5000 ms begrenzt.</string>
+    <string name="settings_dev_polling_rates_hint">Fallback, wenn der Fahrzeug-Callback nicht verfügbar ist. Default-Polling läuft ohne aktiven Blinker; die Blinker-Aus-Erkennung bei aktivem Blinker. Werte werden auf 20..5000 ms begrenzt.</string>
     <string name="settings_dev_oem_avm_max_speed_hint">OEM-AVM-Start-/Launch-Broadcasts oberhalb dieser Geschwindigkeit ignorieren. Standard ist 20 km/h. Mit 0 nur im Stand erlauben.</string>
     <string name="settings_dev_reset_defaults">Dev-Defaults zurücksetzen</string>
     <string name="settings_dev_defaults_reset">Dev-Defaults zurückgesetzt</string>
