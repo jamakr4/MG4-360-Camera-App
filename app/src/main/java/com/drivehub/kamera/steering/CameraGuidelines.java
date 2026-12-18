@@ -41,11 +41,13 @@ public final class CameraGuidelines {
         double nearY=centerY+sign*(VehicleGeometry.MG4.lengthMm/2+BUMPER_GAP_MM);
         // In front, follow both front axle/corner traces. The inside rear-axle
         // envelope can stay behind the front bumper even while the front wheels advance.
-        // In R, the body sides at the rear axle: the outer envelope's front-corner swing
-        // widened the band on the rear camera as soon as the wheels turned (owner, 2026-12-14).
+        // In R, body mode keeps the outer body envelope (as on main); axle mode traces the
+        // body sides at the rear axle with constant width and the configurable reach.
         List<PdcBars.Bar> source=forward
                 ?guides.clearanceLines(pose,centerX,centerY,direction,widthMm,geometry)
-                :guides.rearLines(pose,centerX,centerY,widthMm,reverseReachMm);
+                :geometry==WheelGuides.Geometry.AXLES
+                        ?guides.rearLines(pose,centerX,centerY,widthMm,reverseReachMm)
+                        :guides.outerLines(pose,centerX,centerY,direction,widthMm,geometry);
         for(int side=0;side<Math.min(2,source.size());side++) {
             double[] xy=source.get(side).xy,clipped=new double[xy.length+4];
             int count=0;
