@@ -731,7 +731,7 @@ public final class SettingsDialogController {
             if (views.tvDevStatusEventLog != null) {
                 views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
                 TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
+                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic());
                 refreshSteeringStatus();
             }
         });
@@ -897,10 +897,8 @@ public final class SettingsDialogController {
         views.tvDevStatusRecordsPath.setText(recordsDir.getAbsolutePath());
         views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
         refreshSteeringStatus();
-        if (views.sectionDevStatus != null && views.sectionDevStatus.getVisibility() == View.VISIBLE)
-            com.drivehub.kamera.parking.ParkingSignalProbe.refresh(activity);
         TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
+        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic());
     }
 
     private void refreshSteeringStatus() {
