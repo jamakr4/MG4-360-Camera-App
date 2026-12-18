@@ -276,7 +276,7 @@
     <string name="ota_progress_paused_reason">Stahování pozastaveno na %1$d%% (%2$s)</string>
     <string name="ota_progress_complete">Stahování dokončeno. Ověřuji integritu balíčku…</string>
     <string name="ota_progress_verifying">Ověřuji integritu staženého souboru…</string>
-    <string name="ota_progress_verified">Kontrola integrity proběhla úspěšně. Aktualizace je připravena ve složce Stažené.</string>
+    <string name="ota_progress_verified">Kontrola integrity proběhla úspěšně. Aktualizace je připravena k instalaci.</string>
     <string name="ota_progress_integrity_failed">Kontrola integrity selhala (%1$s).</string>
     <string name="ota_progress_install_failed">Instalace selhala (%1$s).</string>
     <string name="ota_progress_failed">Stahování selhalo. Aktualizaci OTA lze stáhnout znovu.</string>
@@ -287,7 +287,7 @@
     <string name="ota_action_close">Zavřít</string>
     <string name="ota_action_download_anyway">Přesto stáhnout</string>
     <string name="ota_action_retry_download">Zkusit stáhnout znovu</string>
-    <string name="ota_action_install_update">Otevřít Stažené</string>
+    <string name="ota_action_install_update">Instalovat</string>
     <string name="ota_toast_checking">Kontroluji aktualizace…</string>
     <string name="ota_error_no_apk">Nejnovější vydání neobsahuje soubor APK</string>
     <string name="ota_update_hint">Údaj o aktualizaci dole slouží k obnovení kontroly nebo zahájení stahování.</string>
