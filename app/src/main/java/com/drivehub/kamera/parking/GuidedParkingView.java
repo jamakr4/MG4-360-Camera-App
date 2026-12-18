@@ -65,7 +65,7 @@ public final class GuidedParkingView extends FrameLayout {
     private final TextView[] manoeuvreButtons = new TextView[GuideTarget.Manoeuvre.values().length];
 
     // Main thread.
-    private boolean active;
+    private boolean active, aids;
     public boolean isGuiding() { return active; }
     private double[] downCar, moveCar;
     private boolean dragging;
@@ -229,7 +229,7 @@ public final class GuidedParkingView extends FrameLayout {
 
     public void setSteering(SteeringSnapshot value) {
         wheel = value;
-        if (reverse())
+        if (aids && reverse())
             postInvalidate();
     }
 
@@ -278,7 +278,10 @@ public final class GuidedParkingView extends FrameLayout {
     /** The 2D view is shown (not 3D): the guide can be used. */
     public void setAvailable(boolean available) {
         setVisibility(available ? VISIBLE : GONE);
-        boolean guide = available && UiPrefs.isDevGuidedParkingEnabled(UiPrefs.getPrefs(getContext()));
+        android.content.SharedPreferences prefs = UiPrefs.getPrefs(getContext());
+        aids = UiPrefs.isDevReversingAidsEnabled(prefs);
+        invalidate();
+        boolean guide = available && UiPrefs.isDevGuidedParkingEnabled(prefs);
         toggle.setVisibility(guide ? VISIBLE : GONE);
         if (!guide)
             setActive(false);
@@ -799,8 +802,8 @@ public final class GuidedParkingView extends FrameLayout {
         float[] s = span.get();
         if (s == null)
             return;
-        // In R, with or without the guide: where the wheels take the car, as the reverse companion.
-        if (reverse())
+        // In R, with or without the guide, when the Dev switch asks for it: where the wheels take the car.
+        if (aids && reverse())
             drawReverseAids(canvas, s, !active);
         if (!active)
             return;
@@ -856,7 +859,8 @@ public final class GuidedParkingView extends FrameLayout {
     }
 
     /**
-     * The corridor the rear corners sweep in reverse at the current wheel angle (green, red once it
+     * The corridor the rear corners sweep in reverse at the current wheel angle (white, not the wheel
+     * guides' green, so the two sets of lines stay apart; red once it
      * meets a remembered obstacle, with a stop bar and the distance left), a mark every metre, and
      * the outer front corner's swing. memory: also draw the remembered PDC points (the guide draws
      * its own when it is on).
@@ -884,7 +888,7 @@ public final class GuidedParkingView extends FrameLayout {
         double[] touch = ParkingScene.contact(k, obstacles, travel);
         boolean hit = touch != null, nose = hit && touch[3] == 1;
         double contact = hit ? touch[0] : Double.NaN;
-        int colour = hit ? 0xFFFF3B30 : 0xFF34C759;
+        int colour = hit ? 0xFFFF3B30 : Color.WHITE;
         Path corridor = new Path();
         corridor.moveTo(px(l[0], s), py(l[1], s));
         for (int i = 1; i <= n; i++)
