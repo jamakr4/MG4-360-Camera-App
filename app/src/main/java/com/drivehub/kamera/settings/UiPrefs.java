@@ -533,6 +533,16 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_DEV_GUIDED_PARKING, false);
     }
 
+    /**
+     * Dev: reversing aids (path corridor, a mark every metre, nose swing, distance to contact) on
+     * the 2D top view in R. Off by default: on top of the wheel guides they crowd the small view.
+     */
+    public static final String KEY_DEV_REVERSING_AIDS = "devReversingAids";
+
+    public static boolean isDevReversingAidsEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSING_AIDS, false);
+    }
+
     /** Dev: the companion's top view on the driver's cluster screen instead of the centre screen. */
     public static final String KEY_DEV_REVERSE_COMPANION_CLUSTER = "devReverseCompanionCluster";
 

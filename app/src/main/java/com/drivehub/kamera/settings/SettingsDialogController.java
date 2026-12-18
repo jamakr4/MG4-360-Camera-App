@@ -736,6 +736,12 @@ public final class SettingsDialogController {
             guided.setOnCheckedChangeListener((button, enabled) ->
                     prefs.edit().putBoolean(UiPrefs.KEY_DEV_GUIDED_PARKING, enabled).apply());
         }
+        Switch aids = dialog.findViewById(R.id.switchDevReversingAids);
+        if (aids != null) {
+            aids.setChecked(UiPrefs.isDevReversingAidsEnabled(prefs));
+            aids.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSING_AIDS, enabled).apply());
+        }
         Switch cluster = dialog.findViewById(R.id.switchDevReverseCompanionCluster);
         if (cluster == null) return;
         cluster.setChecked(UiPrefs.isDevReverseCompanionOnCluster(prefs));
