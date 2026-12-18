@@ -104,7 +104,7 @@ public class AmbientLightEstimatorTest {
     }
 
     @Test public void bilateralDaylightPreservesLowerCurveAndExtendsToFullBrightness() {
-        int[] medians = {98, 110, 155, 170, 190, 210, 255};
+        int[] medians = {98, 110, 155, 170, 180, 190, 255};
         double[] targets = {.70, .70, .85, .90, .95, 1.0, 1.0};
         for (int i = 0; i < medians.length; i++) {
             AmbientLightEstimator drive = new AmbientLightEstimator();

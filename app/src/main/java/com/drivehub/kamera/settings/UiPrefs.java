@@ -32,6 +32,7 @@ public final class UiPrefs {
     public static int getTrailerDrawbarMm(SharedPreferences prefs) {
         int v=prefs.getInt(KEY_TRAILER_DRAWBAR_MM,2150);return v>=500&&v<=12000?v:2150;
     }
+    public static final String KEY_PARKING_SURROUND_WIDE_ZOOM = "parkingSurroundWideZoom";
     public static final String KEY_PARKING_SURROUND_GUIDES = "parkingSurroundGuides";
     public static final String KEY_PARKING_GUIDE_SPEED_LIMIT = "parkingGuideSpeedLimit";
     public static final String KEY_PARKING_GUIDE_SPEED_KMH = "parkingGuideSpeedKmh";
@@ -39,6 +40,11 @@ public final class UiPrefs {
     public static final String KEY_PARKING_GUIDE_GEOMETRY = "parkingGuideGeometry";
     public static com.drivehub.kamera.steering.WheelGuides.Geometry getParkingGuideGeometry(SharedPreferences prefs) {
         return com.drivehub.kamera.steering.WheelGuides.Geometry.fromId(prefs.getString(KEY_PARKING_GUIDE_GEOMETRY,"front_bumper"));
+    }
+    public static final String KEY_PARKING_GUIDE_REVERSE_REACH_M = "parkingGuideReverseReachM";
+    public static int getParkingGuideReverseReachM(SharedPreferences prefs) {
+        return com.drivehub.kamera.steering.CameraGuidelines.clampReverseReachM(prefs.getInt(KEY_PARKING_GUIDE_REVERSE_REACH_M,
+                com.drivehub.kamera.steering.CameraGuidelines.DEFAULT_REVERSE_REACH_M));
     }
     public static final String KEY_PARKING_GUIDE_WIDTH_MODE = "parkingGuideWidthMode";
     public static final String KEY_PARKING_GUIDE_CUSTOM_WIDTH_MM = "parkingGuideCustomWidthMm";
@@ -161,6 +167,7 @@ public final class UiPrefs {
     public static final String KEY_OVERLAY_MIN_SHOW_MS = "overlayMinShowMs";
     public static final String KEY_DEV_OVERLAY_TOP_INSET_PX = "devOverlayTopInsetPx";
     public static final String KEY_DEV_DEFAULT_POLL_MS = "devDefaultPollMs";
+    public static final String KEY_DEV_SIGNAL_POLLING_ENABLED = "devSignalPollingEnabled";
     public static final String KEY_DEV_SIGNAL_OFF_POLL_MS = "devSignalOffPollMs";
     public static final String KEY_DEV_OEM_AVM_MAX_SPEED_KMH = "devOemAvmMaxSpeedKmh";
     public static final String KEY_DEV_PERFORMANCE_OVERLAY_ENABLED = "devPerformanceOverlayEnabled";
@@ -484,6 +491,10 @@ public final class UiPrefs {
         return clampDevPollingMs(prefs.getInt(KEY_DEV_DEFAULT_POLL_MS, DEFAULT_DEV_DEFAULT_POLLING_MS));
     }
 
+    public static boolean isDevSignalPollingEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_SIGNAL_POLLING_ENABLED, true);
+    }
+
     public static int getDevSignalOffPollMs(SharedPreferences prefs) {
         return clampDevPollingMs(prefs.getInt(KEY_DEV_SIGNAL_OFF_POLL_MS, DEFAULT_DEV_SIGNAL_OFF_POLLING_MS));
     }
@@ -496,6 +507,13 @@ public final class UiPrefs {
     public static int getDevOemAvmMaxSpeedKmh(SharedPreferences prefs) {
         return clampDevOemAvmMaxSpeedKmh(
                 prefs.getInt(KEY_DEV_OEM_AVM_MAX_SPEED_KMH, DEFAULT_DEV_OEM_AVM_MAX_SPEED_KMH));
+    }
+
+    /** Dev: PDC companion drawn above the OEM rear view while Allow OEM holds the cameras. */
+    public static final String KEY_DEV_REVERSE_COMPANION = "devReverseCompanion";
+
+    public static boolean isDevReverseCompanionEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
     }
 
     public static boolean isDevPerformanceOverlayEnabled(SharedPreferences prefs) {

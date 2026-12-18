@@ -213,6 +213,25 @@ public final class WheelGuides {
         for(int index:new int[]{left,right})result.add(new PdcBars.Bar(CORRIDOR_EDGE_COLOR,WIDTH_MM,sideLeadIn(all.get(index).xy,startY)));
         return Collections.unmodifiableList(result);
     }
+    /** Two body-side traces from the rear axle in R: constant width whatever the lock, unlike the
+     * outer envelope, whose front-corner swing widens the band on a rear camera. They reach the
+     * rear-bumper plane of the pose after {@code previewMm} of rear-axle travel. */
+    public List<PdcBars.Bar> rearLines(SteeringModel.Solution pose,double centerX,double centerY,int widthMm,double previewMm) {
+        if(!pose.valid||!Double.isFinite(centerX)||!Double.isFinite(centerY))return Collections.emptyList();
+        double k=pose.curvaturePerMm,rearAxleY=car.rearAxleY(centerY),width=GuidelineWidth.validOrDefault(widthMm);
+        List<PdcBars.Bar> result=new ArrayList<>(2);
+        for(int side:new int[]{-1,1}) {
+            double x=side*width/2,travel=previewTravel(k,x,0,car.rearY(),previewMm);
+            int steps=Math.max(1,(int)Math.ceil(Math.abs(travel)*Math.abs(1-k*x)/STEP_MM));
+            double[] xy=new double[(steps+1)*2];
+            for(int i=0;i<=steps;i++) {
+                VehicleSweep.point(k,travel*i/steps,x,0,xy,2*i);
+                xy[2*i]+=centerX;xy[2*i+1]+=rearAxleY;
+            }
+            result.add(new PdcBars.Bar(CORRIDOR_EDGE_COLOR,WIDTH_MM,xy));
+        }
+        return Collections.unmodifiableList(result);
+    }
     private static double[] sideLeadIn(double[] curve,double startY) {
         double distance=Math.abs(curve[1]-startY);
         if(distance<JOIN_EPS_MM)return curve;

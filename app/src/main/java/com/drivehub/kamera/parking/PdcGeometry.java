@@ -24,7 +24,9 @@ public class PdcGeometry {
     private volatile boolean enabled = true;
     private PdcSnapshot applied;
     private PdcBars.Anim animation = new PdcBars.Anim();
-    private long last;
+    private PdcSnapshot appliedFront;
+    private PdcBars.Anim frontAnimation = new PdcBars.Anim(true);
+    private long last, lastFront;
 
     public synchronized void set(PdcSnapshot snapshot) {
         if (enabled) this.snapshot = snapshot;
@@ -73,5 +75,22 @@ public class PdcGeometry {
         }
         last = Math.max(last, nowMs);
         return animation.bars(car, last, 1f);
+    }
+
+    /** Front bumper bars; the rear camera overlay never asks for these. */
+    public synchronized List<PdcBars.Bar> frontBars(CarFrame car, long nowMs) {
+        PdcSnapshot s = snapshot;
+        if (!s.fresh(nowMs) || !s.hasFrontSectors()) {
+            appliedFront = null;
+            frontAnimation = new PdcBars.Anim(true);
+            lastFront = 0;
+            return Collections.emptyList();
+        }
+        if (s != appliedFront) {
+            frontAnimation.set(s.frontSpatialLevels(), s.frontClosestCm, distances);
+            appliedFront = s;
+        }
+        lastFront = Math.max(lastFront, nowMs);
+        return frontAnimation.bars(car, lastFront, 1f);
     }
 }

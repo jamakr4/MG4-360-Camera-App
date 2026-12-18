@@ -1,24 +1,24 @@
 <resources>
-    <string name="guidelines_title">Guidelines 2D/3D</string>
+    <string name="guidelines_title">Guidelines</string>
     <string name="guidelines_speed_threshold">Speed threshold</string>
     <string name="guidelines_speed_description">Guidelines speed threshold (0–130 km/h)</string>
     <string name="guidelines_speed_hint">Hide guidelines above this speed. If speed is unavailable, guidelines stay hidden. The main path button remains the on/off switch.</string>
     <string name="guidelines_style">Style</string>
     <string name="guidelines_style_lines">Lines</string>
     <string name="guidelines_style_simple">Simple</string>
-    <string name="guidelines_style_hint">Lines: four individual paths. Outer lines: two full-length side guides, without fill. Simple: two outer edges with translucent fill. All use the selected width and line type.</string>
+    <string name="guidelines_style_hint">2D/3D styles. Lines: four individual paths. Outer lines: two full-length side guides, without fill. Simple: two outer edges with translucent fill. The front and rear cameras always show translucent body bands and thin white mirror lines together.</string>
     <string name="guidelines_width">Width</string>
     <string name="guidelines_width_mirrors">Including mirrors (%1$d mm)</string>
     <string name="guidelines_width_body">Without mirrors (%1$d mm)</string>
     <string name="guidelines_width_custom">Custom</string>
     <string name="guidelines_width_custom_description">Custom overall width in millimetres</string>
     <string name="guidelines_width_unit">mm</string>
-    <string name="guidelines_width_hint">Overall guideline width, centred on the vehicle. Custom: 1–3000 mm. Applies only to 2D/3D guidelines.</string>
+    <string name="guidelines_width_hint">Overall guideline width in 2D/3D, centred on the vehicle. Custom: 1–3000 mm. The front and rear cameras always show body and mirror widths together.</string>
     <string name="guidelines_width_error">Enter a whole number from %1$d to %2$d mm.</string>
     <string name="guidelines_geometry">Line type</string>
     <string name="guidelines_geometry_axles">Axle paths</string>
     <string name="guidelines_geometry_front_bumper">Include front bumper</string>
-    <string name="guidelines_geometry_hint">Choose axle paths or include the front bumper and body overhangs, in forward and reverse. The selected width applies to both types.</string>
+    <string name="guidelines_geometry_hint">Choose axle paths or include the front bumper and body overhangs, in forward and reverse. Applies to 2D/3D and both guide pairs in the front and rear cameras. Both cameras always use fixed body and mirror widths.</string>
     <string name="guidelines_forward_horizon">Forward: %1$d mm overall width · 3 m rear-axle travel.</string>
     <string name="guidelines_reverse_horizon">Reverse: %1$d mm overall width · OEM axle-guide depth.</string>
     <string name="guidelines_width_mirrors_short">Mirrors</string>
@@ -29,4 +29,7 @@
     <string name="guidelines_width_custom_value">Custom (%1$d mm)</string>
     <string name="guidelines_reverse_bumper_horizon">Reverse: %1$d mm overall width · 3 m rear-axle travel, including front swing.</string>
     <string name="guidelines_style_outer_lines">Outer lines</string>
+    <string name="guidelines_reverse_reach">Rear camera guide reach</string>
+    <string name="guidelines_reverse_reach_value">%1$d m</string>
+    <string name="guidelines_reverse_reach_hint">How far the reverse guides reach on the rear camera, in metres of rear-axle travel. Default 3 m.</string>
 </resources>

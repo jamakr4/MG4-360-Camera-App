@@ -156,10 +156,12 @@
     <string name="performance_thermal_emergency">Nouzový tepelný stav</string>
     <string name="performance_thermal_shutdown">Vypnutí kvůli přehřátí</string>
     <string name="settings_dev_polling_rates">Intervaly dotazování</string>
+    <string name="settings_dev_signal_polling_enabled">Dotazování směrovek (záloha)</string>
+    <string name="settings_dev_signal_polling_enabled_hint">Vypnuto: směrovky se zjišťují pouze zpětným voláním vozidla. Pokud není dostupné, kamera směrovek se neaktivuje. Změna se projeví ihned a zůstane uložená. Sledování převodového stupně, rychlosti a OEM běží nezávisle dál.</string>
     <string name="settings_dev_default_poll">Běžné dotazování (ms)</string>
     <string name="settings_dev_signal_off_poll">Detekce vypnutí směrovky (ms)</string>
     <string name="settings_dev_oem_avm_max_speed">Max. rychlost OEM AVM (km/h)</string>
-    <string name="settings_dev_polling_rates_hint">Běžné dotazování probíhá bez aktivní směrovky. Detekce vypnutí se používá pouze při aktivní směrovce. Hodnoty jsou omezeny na 20–5000 ms.</string>
+    <string name="settings_dev_polling_rates_hint">Pouze jako záloha, když není dostupné zpětné volání vozidla. Běžné dotazování probíhá bez aktivní směrovky; detekce vypnutí při aktivní směrovce. Hodnoty jsou omezeny na 20–5000 ms.</string>
     <string name="settings_dev_oem_avm_max_speed_hint">Nad touto rychlostí ignorovat požadavky na spuštění OEM AVM. Výchozí hodnota je 20 km/h. Hodnota 0 povolí spuštění pouze při stání.</string>
     <string name="settings_dev_reset_defaults">Obnovit vývojářská nastavení</string>
     <string name="settings_dev_defaults_reset">Vývojářská nastavení obnovena</string>
@@ -276,8 +278,9 @@
     <string name="ota_progress_paused_reason">Stahování pozastaveno na %1$d%% (%2$s)</string>
     <string name="ota_progress_complete">Stahování dokončeno. Ověřuji integritu balíčku…</string>
     <string name="ota_progress_verifying">Ověřuji integritu staženého souboru…</string>
-    <string name="ota_progress_verified">Kontrola integrity proběhla úspěšně. Aktualizace je připravena ve složce Stažené.</string>
+    <string name="ota_progress_verified">Kontrola integrity proběhla úspěšně. Aktualizace je připravena k instalaci.</string>
     <string name="ota_progress_integrity_failed">Kontrola integrity selhala (%1$s).</string>
+    <string name="ota_progress_install_failed">Instalace selhala (%1$s).</string>
     <string name="ota_progress_failed">Stahování selhalo. Aktualizaci OTA lze stáhnout znovu.</string>
     <string name="ota_progress_failed_reason">Stahování selhalo (%1$s). Aktualizaci OTA lze stáhnout znovu.</string>
     <string name="ota_progress_unavailable">Průběh stahování není v tomto systému dostupný.</string>
@@ -286,7 +289,8 @@
     <string name="ota_action_close">Zavřít</string>
     <string name="ota_action_download_anyway">Přesto stáhnout</string>
     <string name="ota_action_retry_download">Zkusit stáhnout znovu</string>
-    <string name="ota_action_install_update">Otevřít Stažené</string>
+    <string name="ota_action_install_update">Instalovat</string>
+    <string name="ota_action_open_folder">Otevřít složku</string>
     <string name="ota_toast_checking">Kontroluji aktualizace…</string>
     <string name="ota_error_no_apk">Nejnovější vydání neobsahuje soubor APK</string>
     <string name="ota_update_hint">Údaj o aktualizaci dole slouží k obnovení kontroly nebo zahájení stahování.</string>
@@ -424,4 +428,7 @@
     <string name="trailer_debug_status">Odhad úhlu: %1$.1f° · %2$s</string>
     <string name="trailer_debug_rear">Zadní kamera</string>
     <string name="trailer_debug_gap">Simulovat chybějící pohyb</string>
+    <string name="settings_dev_reverse_companion">Doprovod při couvání</string>
+    <string name="settings_dev_reverse_companion_enabled">Zobrazit PDC nad zadním pohledem OEM</string>
+    <string name="settings_dev_reverse_companion_hint">V R s povolenou kamerou OEM zobrazí vlevo nahoře nad původním zadním pohledem přední a zadní hodnoty PDC čtené touto aplikací, bez převzetí kamer. Dotyky procházejí na obrazovku OEM. Pro testování nových parkovacích funkcí vedle původního pohledu.</string>
 </resources>

@@ -179,6 +179,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     private boolean pdcActive;
     private boolean towZoomEnabled=true;
     private ImageButton towZoomButton;
+    private com.drivehub.kamera.parking.CameraGuidelineView cameraGuidelines;
     private TextView tvStatus;
     private View recordingStatusPill;
     private View recordingStatusDot;
@@ -360,6 +361,11 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                 ()->SignalService.isReverseActive()&&currentVideoIndex==CameraIndex.REAR.getVideoIndex(),
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==CameraIndex.REAR.getVideoIndex()
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex, CameraProbe.MAIN_ACTIVITY_SINK):-1);
+        cameraGuidelines=findViewById(R.id.cameraGuidelines);
+        cameraGuidelines.bind(birdseyeView::scene,birdseyeView::cameraGuidanceFrame,
+                ()->CameraIndex.fromVideoIndex(currentVideoIndex),
+                ()->previewResumed&&previewRunning&&activePreviewCameraIndex==currentVideoIndex
+                        ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1);
         pdcReader=new com.drivehub.kamera.parking.PdcReader(this,birdseyeView::setPdcSnapshot);
         steeringReader=new com.drivehub.kamera.steering.SteeringReader(this,birdseyeView::setSteeringSnapshot);
         SurfaceView surfaceView = findViewById(R.id.surfaceView);
@@ -467,6 +473,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         }
         sideCameraPanel.resumeDisplay();
         birdseyeView.resumeDisplay();
+        cameraGuidelines.resumeDisplay();
         steeringReader.start();
         trailerOverlay.resumeDisplay();
         towUiHandler.removeCallbacks(towUiTick);towUiHandler.post(towUiTick);
@@ -484,6 +491,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         stopPreview();
         sideCameraPanel.pauseDisplay();
         birdseyeView.pauseDisplay();
+        cameraGuidelines.pauseDisplay();
         steeringReader.stop();
         trailerOverlay.pauseDisplay();towUiHandler.removeCallbacks(towUiTick);
         super.onPause();

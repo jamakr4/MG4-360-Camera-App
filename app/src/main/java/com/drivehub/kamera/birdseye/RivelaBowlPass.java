@@ -141,9 +141,10 @@ final class RivelaBowlPass {
         GLES20.glDrawElements(GLES20.GL_TRIANGLES,scene.bowl().indices.length,GLES20.GL_UNSIGNED_SHORT,0);
         GLES20.glDisable(GLES20.GL_CULL_FACE);GLES20.glFrontFace(GLES20.GL_CCW);
         disableAttributes();
-        if(geometry!=null&&geometry.isEnabled()&&(freshMask&8)!=0) {
+        if(geometry!=null&&geometry.isEnabled()&&(freshMask&12)!=0) {
             if(pdc==null)pdc=new PdcGroundPass();
-            pdc.draw(mvp,scene,geometry.bars(scene.car,nowMs));
+            if((freshMask&8)!=0)pdc.draw(mvp,scene,geometry.bars(scene.car,nowMs));
+            if((freshMask&4)!=0)pdc.draw(mvp,scene,geometry.frontBars(scene.car,nowMs));
         }
         if(guideFrame.visible()) {
             if(guides==null)guides=new WheelGuidePass();

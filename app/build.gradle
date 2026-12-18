@@ -14,8 +14,8 @@ android {
         applicationId "com.drivehub.kamera"
         minSdk 28
         targetSdk 36
-        versionCode 80
-        versionName "0.9.7"
+        versionCode 82
+        versionName "0.9.9"
         buildConfigField "boolean", "IS_BETA", "true"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -62,6 +62,15 @@ android {
 }
 
 dependencies {
+    // Android 9: dynamicanimation 1.1.0 (pulled in by Material 1.13) references the API 31
+    // ValueAnimator.DurationScaleChangeListener through AnimationHandler. R8 release builds
+    // reach that class during ProcessLifecycleOwner init and crash with ClassNotFoundException;
+    // 1.0.0 is the last version without that API-31 hook.
+    constraints {
+        implementation("androidx.dynamicanimation:dynamicanimation:1.0.0") {
+            version { strictly("1.0.0") }
+        }
+    }
     implementation libs.appcompat
     implementation libs.material
     implementation libs.activity

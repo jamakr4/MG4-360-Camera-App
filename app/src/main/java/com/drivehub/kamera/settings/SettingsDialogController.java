@@ -128,6 +128,15 @@ public final class SettingsDialogController {
         dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_settings);
+        // AppSystemBars lays the dialog out under the system bars, like MainActivity: without
+        // this padding the SAIC top strip covered the first rows of the full-screen settings.
+        View settingsRoot = ((android.view.ViewGroup) dialog.findViewById(android.R.id.content)).getChildAt(0);
+        ViewCompat.setOnApplyWindowInsetsListener(settingsRoot, (v, insets) -> {
+            androidx.core.graphics.Insets bars = AppSystemBars.contentInsets(insets,
+                    UiPrefs.isStatusBarVisible(UiPrefs.getPrefs(activity)));
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -145,6 +154,7 @@ public final class SettingsDialogController {
         wireAppearance(prefs);
         wireAmbientBrightness(prefs);
         wireDevLogControls();
+        wireReverseCompanion(prefs);
         wireDashcamAdvancedNavigation();
         wireTabs();
         wireDevUnlock();
@@ -283,6 +293,7 @@ public final class SettingsDialogController {
         v.btnBannerErrorRecoveredTest = dialog.findViewById(R.id.btnBannerErrorRecoveredTest);
         v.tvDashcamRecordingStatus = dialog.findViewById(R.id.tvDashcamRecordingStatus);
         v.swDevPerformanceOverlay = dialog.findViewById(R.id.switchDevPerformanceOverlay);
+        v.swDevSignalPolling = dialog.findViewById(R.id.switchDevSignalPolling);
         v.etDevDefaultPollMs = dialog.findViewById(R.id.etDevDefaultPollMs);
         v.etDevSignalOffPollMs = dialog.findViewById(R.id.etDevSignalOffPollMs);
         v.etDevOemAvmMaxSpeedKmh = dialog.findViewById(R.id.etDevOemAvmMaxSpeedKmh);
@@ -611,6 +622,7 @@ public final class SettingsDialogController {
         dev.bind(
                 prefs,
                 views.swDevPerformanceOverlay,
+                views.swDevSignalPolling,
                 views.seekDevOverlayTopInsetPx,
                 views.etDevOverlayTopInsetPx,
                 views.etDevDefaultPollMs,
@@ -670,6 +682,7 @@ public final class SettingsDialogController {
                         views.swLockTileResizing,
                         views.swLockTileMoving,
                         views.swDevPerformanceOverlay,
+                        views.swDevSignalPolling,
                         views.swAllowBetaUpdates
                 },
                 new SeekBar[]{
@@ -702,6 +715,15 @@ public final class SettingsDialogController {
         );
     }
 
+    private void wireReverseCompanion(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevReverseCompanion);
+        if (toggle == null) return;
+        toggle.setChecked(UiPrefs.isDevReverseCompanionEnabled(prefs));
+        // SignalService listens to this key and shows the companion on the next R with Allow OEM.
+        toggle.setOnCheckedChangeListener((button, enabled) ->
+                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
+    }
+
     private void wireDevLogControls() {
         if (views.btnDevStatusLogClear == null) return;
         views.btnDevStatusLogClear.setOnClickListener(v -> {
@@ -710,7 +732,7 @@ public final class SettingsDialogController {
             if (views.tvDevStatusEventLog != null) {
                 views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
                 TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic());
+                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
                 refreshSteeringStatus();
             }
         });
@@ -876,8 +898,10 @@ public final class SettingsDialogController {
         views.tvDevStatusRecordsPath.setText(recordsDir.getAbsolutePath());
         views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
         refreshSteeringStatus();
+        if (views.sectionDevStatus != null && views.sectionDevStatus.getVisibility() == View.VISIBLE)
+            com.drivehub.kamera.parking.ParkingSignalProbe.refresh(activity);
         TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic());
+        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
     }
 
     private void refreshSteeringStatus() {
@@ -985,6 +1009,7 @@ public final class SettingsDialogController {
         Button btnBannerErrorRecoveredTest;
         TextView tvDashcamRecordingStatus;
         Switch swDevPerformanceOverlay;
+        Switch swDevSignalPolling;
         EditText etDevDefaultPollMs;
         EditText etDevSignalOffPollMs;
         EditText etDevOemAvmMaxSpeedKmh;
