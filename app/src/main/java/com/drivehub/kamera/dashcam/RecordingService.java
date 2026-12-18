@@ -1697,8 +1697,11 @@ public class RecordingService extends Service {
         return created;
     }
 
-    private String makeTimestampBase(long epochMs, String pattern) {
-        return new SimpleDateFormat(pattern, Locale.US).format(epochMs);
+    private synchronized String makeTimestampBase(long epochMs, String pattern) {
+        SharedPreferences prefs = prefs();
+        long nameMs = RecordingFiles.nameTime(epochMs, prefs.getLong(KEY_LAST_NAME_MS, 0));
+        prefs.edit().putLong(KEY_LAST_NAME_MS, nameMs).apply();
+        return new SimpleDateFormat(pattern, Locale.US).format(nameMs);
     }
 
     private void shutdownRecordingService() {
@@ -1995,6 +1998,8 @@ public class RecordingService extends Service {
                 R.string.dashcam_recording_error_overlay_subtitle_generic,
                 R.string.notification_dashcam_recording_error_text);
     }
+
+    private static final String KEY_LAST_NAME_MS = "dashcamLastNameMs";
 
     private SharedPreferences prefs() {
         return UiPrefs.getPrefs(this);
