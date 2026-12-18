@@ -277,8 +277,9 @@
     <string name="ota_progress_paused_reason">Download pausiert bei %1$d%% (%2$s)</string>
     <string name="ota_progress_complete">Download abgeschlossen. Paketintegrität wird geprüft…</string>
     <string name="ota_progress_verifying">Prüfe Download-Integrität…</string>
-    <string name="ota_progress_verified">Integritätsprüfung bestanden. Das Update liegt jetzt im Download-Ordner bereit.</string>
+    <string name="ota_progress_verified">Integritätsprüfung bestanden. Bereit zur Installation.</string>
     <string name="ota_progress_integrity_failed">Integritätsprüfung fehlgeschlagen (%1$s).</string>
+    <string name="ota_progress_install_failed">Installation fehlgeschlagen (%1$s).</string>
     <string name="ota_progress_failed">Download fehlgeschlagen. Du kannst den OTA-Download erneut starten.</string>
     <string name="ota_progress_failed_reason">Download fehlgeschlagen (%1$s). Du kannst den OTA-Download erneut starten.</string>
     <string name="ota_progress_unavailable">Der Download-Fortschritt ist auf diesem System nicht verfügbar.</string>
@@ -287,7 +288,8 @@
     <string name="ota_action_close">Schließen</string>
     <string name="ota_action_download_anyway">Fortfahren</string>
     <string name="ota_action_retry_download">Download erneut</string>
-    <string name="ota_action_install_update">Downloads öffnen</string>
+    <string name="ota_action_install_update">Installieren</string>
+    <string name="ota_action_open_folder">Ordner öffnen</string>
     <string name="ota_toast_checking">Suche nach Updates…</string>
     <string name="ota_error_no_apk">Im neuesten Release wurde kein APK-Asset gefunden</string>
     <string name="ota_update_hint">Über das Update-Badge unten kannst du Updates direkt installieren.</string>

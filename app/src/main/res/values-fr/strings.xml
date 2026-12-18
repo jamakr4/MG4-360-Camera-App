@@ -223,8 +223,9 @@
     <string name="ota_progress_paused_reason">Téléchargement en pause à %1$d%% (%2$s)</string>
     <string name="ota_progress_complete">Téléchargement terminé. Vérification de l’intégrité du fichier…</string>
     <string name="ota_progress_verifying">Vérification de l’intégrité du téléchargement…</string>
-    <string name="ota_progress_verified">Intégrité vérifiée. La mise à jour est prête dans Téléchargements.</string>
+    <string name="ota_progress_verified">Intégrité vérifiée. La mise à jour est prête à être installée.</string>
     <string name="ota_progress_integrity_failed">Échec de la vérification d’intégrité (%1$s).</string>
+    <string name="ota_progress_install_failed">Échec de l’installation (%1$s).</string>
     <string name="ota_progress_failed">Échec du téléchargement. Vous pouvez le relancer.</string>
     <string name="ota_progress_failed_reason">Échec du téléchargement (%1$s). Vous pouvez le relancer.</string>
     <string name="ota_progress_unavailable">La progression du téléchargement n’est pas disponible sur ce système.</string>
@@ -233,7 +234,8 @@
     <string name="ota_action_close">Fermer</string>
     <string name="ota_action_download_anyway">Télécharger quand même</string>
     <string name="ota_action_retry_download">Relancer le téléchargement</string>
-    <string name="ota_action_install_update">Ouvrir Téléchargements</string>
+    <string name="ota_action_install_update">Installer</string>
+    <string name="ota_action_open_folder">Ouvrir le dossier</string>
     <string name="ota_toast_checking">Recherche de mises à jour…</string>
     <string name="ota_error_no_apk">La dernière version ne contient pas de fichier APK</string>
     <string name="ota_update_hint">Utilisez le badge de mise à jour en bas pour actualiser ou démarrer le téléchargement.</string>
