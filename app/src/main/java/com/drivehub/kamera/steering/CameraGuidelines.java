@@ -11,23 +11,31 @@ public final class CameraGuidelines {
     /** Tyre-like visual band, inset so its outside edge marks body width at straight. */
     public static final float BODY_BAND_WIDTH_MM=215, MIRROR_LINE_WIDTH_MM=25;
     public static final double BUMPER_GAP_MM=100;
-    /** Rear-axle travel the R bands preview: they end 5 m behind the bumper when straight. */
-    public static final double REVERSE_PREVIEW_MM=5000;
+    /** Rear-axle travel the R bands preview, in metres: straight, they end that far behind the bumper. */
+    public static final int DEFAULT_REVERSE_REACH_M=3,MIN_REVERSE_REACH_M=2,MAX_REVERSE_REACH_M=8;
+    public static int clampReverseReachM(int metres) {
+        return Math.max(MIN_REVERSE_REACH_M,Math.min(MAX_REVERSE_REACH_M,metres));
+    }
     private final WheelGuides guides=new WheelGuides();
 
     public List<PdcBars.Bar> lines(SteeringModel.Solution pose,double centerX,double centerY,
                                    WheelGuides.Direction direction,WheelGuides.Geometry geometry) {
+        return lines(pose,centerX,centerY,direction,geometry,DEFAULT_REVERSE_REACH_M);
+    }
+    public List<PdcBars.Bar> lines(SteeringModel.Solution pose,double centerX,double centerY,
+                                   WheelGuides.Direction direction,WheelGuides.Geometry geometry,int reverseReachM) {
         List<PdcBars.Bar> result=new ArrayList<>(4);
+        double reachMm=clampReverseReachM(reverseReachM)*1000.0;
         addLines(result,pose,centerX,centerY,(int)(VehicleGeometry.MG4.widthMm-BODY_BAND_WIDTH_MM),
-                BODY_COLOR,BODY_BAND_WIDTH_MM,direction,geometry);
+                BODY_COLOR,BODY_BAND_WIDTH_MM,direction,geometry,reachMm);
         addLines(result,pose,centerX,centerY,(int)VehicleGeometry.MG4.widthWithMirrorsMm,
-                MIRROR_COLOR,MIRROR_LINE_WIDTH_MM,direction,geometry);
+                MIRROR_COLOR,MIRROR_LINE_WIDTH_MM,direction,geometry,reachMm);
         return result;
     }
 
     private void addLines(List<PdcBars.Bar> result,SteeringModel.Solution pose,double centerX,double centerY,
                           int widthMm,int color,float lineWidthMm,WheelGuides.Direction direction,
-                          WheelGuides.Geometry geometry) {
+                          WheelGuides.Geometry geometry,double reverseReachMm) {
         boolean forward=direction==WheelGuides.Direction.FORWARD;
         int sign=forward?-1:1;
         double nearY=centerY+sign*(VehicleGeometry.MG4.lengthMm/2+BUMPER_GAP_MM);
@@ -37,7 +45,7 @@ public final class CameraGuidelines {
         // widened the band on the rear camera as soon as the wheels turned (owner, 2026-12-14).
         List<PdcBars.Bar> source=forward
                 ?guides.clearanceLines(pose,centerX,centerY,direction,widthMm,geometry)
-                :guides.rearLines(pose,centerX,centerY,widthMm,REVERSE_PREVIEW_MM);
+                :guides.rearLines(pose,centerX,centerY,widthMm,reverseReachMm);
         for(int side=0;side<Math.min(2,source.size());side++) {
             double[] xy=source.get(side).xy,clipped=new double[xy.length+4];
             int count=0;
