@@ -29,4 +29,7 @@
     <string name="guidelines_width_custom_value">Benutzerdefiniert (%1$d mm)</string>
     <string name="guidelines_reverse_bumper_horizon">Rückwärts: %1$d mm Gesamtbreite · 3 m Weg der Hinterachse, inklusive Ausschwenken der Front.</string>
     <string name="guidelines_style_outer_lines">Außenlinien</string>
+    <string name="guidelines_reverse_reach">Reichweite der Rückfahrkamera-Linien</string>
+    <string name="guidelines_reverse_reach_value">%1$d m</string>
+    <string name="guidelines_reverse_reach_hint">Wie weit die Rückfahrlinien auf der Rückfahrkamera reichen, in Metern Weg der Hinterachse. Standard 3 m.</string>
 </resources>

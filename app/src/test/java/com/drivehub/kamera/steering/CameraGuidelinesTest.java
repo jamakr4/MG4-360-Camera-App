@@ -24,7 +24,7 @@ public class CameraGuidelinesTest {
                     for(int pair=0;pair<2;pair++) {
                         List<PdcBars.Bar> source=direction==WheelGuides.Direction.FORWARD
                                 ?guides.clearanceLines(pose,125,-300,direction,widths[pair],type)
-                                :guides.rearLines(pose,125,-300,widths[pair],CameraGuidelines.REVERSE_PREVIEW_MM);
+                                :guides.rearLines(pose,125,-300,widths[pair],CameraGuidelines.DEFAULT_REVERSE_REACH_M*1000.0);
                         for(int side=0;side<2;side++) {
                             PdcBars.Bar line=actual.get(pair*2+side);
                             assertEquals(pair==0?0x66FFFFFF:0xFFFFFFFF,line.color);
@@ -62,7 +62,7 @@ public class CameraGuidelinesTest {
                 List<PdcBars.Bar> straight=camera.lines(model.solve(0),125,-300,direction,type);
                 assertEquals(4,straight.size());
                 double farY=-300+(direction==WheelGuides.Direction.REVERSE
-                        ?VehicleGeometry.MG4.lengthMm/2+CameraGuidelines.REVERSE_PREVIEW_MM
+                        ?VehicleGeometry.MG4.lengthMm/2+CameraGuidelines.DEFAULT_REVERSE_REACH_M*1000.0
                         :-(type==WheelGuides.Geometry.FRONT_BUMPER?5143.5:5243.5));
                 for(int side=0;side<2;side++) {
                     int sign=side==0?-1:1;
@@ -89,6 +89,19 @@ public class CameraGuidelinesTest {
                             java.util.Arrays.equals(axles.get(i).xy,bumper.get(i).xy));
             }
     }
+    /** Upstream #199: the R reach is a setting, 3 m by default, clamped to 2–8 m. */
+    @Test public void reverseReachFollowsTheSettingWithinItsBounds() {
+        assertEquals(3,CameraGuidelines.DEFAULT_REVERSE_REACH_M);
+        for(int[] c:new int[][]{{5,5},{3,3},{0,2},{-4,2},{20,8}}) {
+            double farY=-300+VehicleGeometry.MG4.lengthMm/2+c[1]*1000.0;
+            for(PdcBars.Bar line:camera.lines(model.solve(0),125,-300,WheelGuides.Direction.REVERSE,
+                    WheelGuides.Geometry.FRONT_BUMPER,c[0]))
+                assertEquals(c[0]+" m",farY,line.xy[line.xy.length-1],1e-8);
+        }
+        List<PdcBars.Bar> forward=camera.lines(model.solve(0),125,-300,WheelGuides.Direction.FORWARD,WheelGuides.Geometry.AXLES);
+        List<PdcBars.Bar> forwardFar=camera.lines(model.solve(0),125,-300,WheelGuides.Direction.FORWARD,WheelGuides.Geometry.AXLES,8);
+        for(int i=0;i<forward.size();i++)assertArrayEquals(forward.get(i).xy,forwardFar.get(i).xy,0);
+    }
     /** Owner, 2026-12-14: the R band widened as soon as the wheels turned. */
     @Test public void reverseBandsKeepTheirWidthAtEveryLock() {
         for(float raw:new float[]{-540,-199.3f,0,199.3f,516.95f}) {
@@ -97,7 +110,7 @@ public class CameraGuidelinesTest {
             for(int pair=0;pair<2;pair++) {
                 // Unclipped: the bumper clip is a straight cut, the traces' ends are radial.
                 List<PdcBars.Bar> lines=new WheelGuides().rearLines(model.solve(raw),125,-300,
-                        (int)widths[pair],CameraGuidelines.REVERSE_PREVIEW_MM);
+                        (int)widths[pair],CameraGuidelines.MAX_REVERSE_REACH_M*1000.0);
                 double[] left=lines.get(0).xy,right=lines.get(1).xy;
                 // Each side ends on its own bumper crossing, a few percent apart in arc: skip the tail.
                 for(int i=0;i<left.length/2*8/10*2;i+=2)

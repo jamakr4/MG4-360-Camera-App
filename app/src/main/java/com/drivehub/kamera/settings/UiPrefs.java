@@ -26,6 +26,11 @@ public final class UiPrefs {
     public static com.drivehub.kamera.steering.WheelGuides.Geometry getParkingGuideGeometry(SharedPreferences prefs) {
         return com.drivehub.kamera.steering.WheelGuides.Geometry.fromId(prefs.getString(KEY_PARKING_GUIDE_GEOMETRY,"front_bumper"));
     }
+    public static final String KEY_PARKING_GUIDE_REVERSE_REACH_M = "parkingGuideReverseReachM";
+    public static int getParkingGuideReverseReachM(SharedPreferences prefs) {
+        return com.drivehub.kamera.steering.CameraGuidelines.clampReverseReachM(prefs.getInt(KEY_PARKING_GUIDE_REVERSE_REACH_M,
+                com.drivehub.kamera.steering.CameraGuidelines.DEFAULT_REVERSE_REACH_M));
+    }
     public static final String KEY_PARKING_GUIDE_WIDTH_MODE = "parkingGuideWidthMode";
     public static final String KEY_PARKING_GUIDE_CUSTOM_WIDTH_MM = "parkingGuideCustomWidthMm";
     public static GuidelineWidth.Mode getParkingGuideWidthMode(SharedPreferences prefs) {

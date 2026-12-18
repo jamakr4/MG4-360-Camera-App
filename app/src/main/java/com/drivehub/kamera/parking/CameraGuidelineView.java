@@ -37,6 +37,7 @@ public final class CameraGuidelineView extends View {
     private CameraIndex cachedCamera;
     private double cachedCurvature=Double.NaN;
     private WheelGuides.Geometry cachedGeometry;
+    private int cachedReachM;
     private int cachedViewWidth,cachedViewHeight;
     private final Runnable tick=new Runnable() {
         @Override public void run() {
@@ -75,10 +76,11 @@ public final class CameraGuidelineView extends View {
         SteeringGuidance.Frame frame=guidance.apply(SystemClock.elapsedRealtime());
         if(frame==null||!frame.guidanceAvailable||frame.direction!=direction)return;
         WheelGuides.Geometry type=UiPrefs.getParkingGuideGeometry(prefs);
+        int reachM=UiPrefs.getParkingGuideReverseReachM(prefs);
         if(scene!=cachedScene||camera!=cachedCamera||frame.wheels.curvaturePerMm!=cachedCurvature
-                ||type!=cachedGeometry||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
+                ||type!=cachedGeometry||reachM!=cachedReachM||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
             paths.clear();colors.clear();
-            for(PdcBars.Bar line:geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY,direction,type)) {
+            for(PdcBars.Bar line:geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY,direction,type,reachM)) {
                 for(float[] polygon:GroundProjector.band(scene.camera(camera==CameraIndex.FRONT?2:3),line.xy,line.widthMm)) {
                     Path path=new Path();
                     for(int i=0;i<polygon.length;i+=2) {
@@ -90,7 +92,7 @@ public final class CameraGuidelineView extends View {
             }
             cachedScene=scene;cachedCurvature=frame.wheels.curvaturePerMm;
             cachedCamera=camera;
-            cachedGeometry=type;
+            cachedGeometry=type;cachedReachM=reachM;
             cachedViewWidth=getWidth();cachedViewHeight=getHeight();
         }
         for(int i=0;i<paths.size();i++) {
