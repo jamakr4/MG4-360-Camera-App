@@ -470,6 +470,7 @@ public final class GuidedParkingView extends FrameLayout {
             buildGrid();
         });
         work.post(this::cycle);
+        guideGear = 0;
         post(motion);
         DevRuntimeLog.add("Guide", "on");
     }
@@ -484,12 +485,36 @@ public final class GuidedParkingView extends FrameLayout {
             if (!active)
                 return;
             long now = SystemClock.elapsedRealtime();
-            scene.move(now, VehicleSpeedReader.readSpeedKmhOrNaN(), steeringDegrees(now), reverse());
+            float speed = VehicleSpeedReader.readSpeedKmhOrNaN();
+            // The manoeuvre is over: the target, path and remembered obstacles leave the top view.
+            int gear = com.drivehub.kamera.signal.SignalService.guidanceGear().gear;
+            boolean over = finished(guideGear, gear, speed);
+            if (gear != 0)
+                guideGear = gear;
+            if (over) {
+                DevRuntimeLog.add("Guide", "off: manoeuvre finished, gear=" + gear);
+                setActive(false);
+                return;
+            }
+            scene.move(now, speed, steeringDegrees(now), reverse());
             invalidate();
             postDelayed(this, MOTION_MS);
         }
     };
     private static final long MOTION_MS = 100;
+    /** Above this in D the car is driving off, not making a reprise move. */
+    static final float DRIVE_OFF_KMH = 15;
+
+    /** The last gear read while the guide is on, 0 before any: the guide may start in P. */
+    private int guideGear;
+
+    /**
+     * A shift into P ends a manoeuvre, and so does driving off in D. Already in P is not an end:
+     * the guide may be switched on there. An unread gear (0) or speed (NaN) ends nothing.
+     */
+    static boolean finished(int lastGear, int gear, float speedKmh) {
+        return gear == 1 && lastGear > 1 || gear == 4 && speedKmh > DRIVE_OFF_KMH;
+    }
 
     private void stop() {
         removeCallbacks(motion);
