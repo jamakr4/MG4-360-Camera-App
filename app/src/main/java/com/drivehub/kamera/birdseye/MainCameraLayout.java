@@ -33,8 +33,9 @@ public final class MainCameraLayout extends ViewGroup {
         ImageButton tow=center.findViewById(R.id.btnTowZoom);
         if(tow!=null) {
             float density=getResources().getDisplayMetrics().density;
+            // Same height and corner style as the dashcam button row below.
             int size=Math.max(Math.round(64*scale),Math.round(48*density));
-            int icon=Math.min(size,Math.max(Math.round(32*scale),Math.round(24*density)));
+            int icon=Math.min(size,Math.max(Math.round(36*scale),Math.round(24*density)));
             int padding=(size-icon)/2;
             tow.setPadding(padding,padding,padding,padding);
             ConstraintLayout.LayoutParams lp=(ConstraintLayout.LayoutParams)tow.getLayoutParams();
@@ -56,6 +57,27 @@ public final class MainCameraLayout extends ViewGroup {
                 lp.goneEndMargin = Math.round(16 * scale);
             }
         }
+        sizeTrailerReset(center, dashcam, scale);
+    }
+    /** Flush above the dashcam button: same left edge, width, height and text size. */
+    private void sizeTrailerReset(View center, Button dashcam, float scale) {
+        Button reset = center.findViewById(R.id.btnTrailerReset);
+        if (reset == null) return;
+        ConstraintLayout.LayoutParams dash = (ConstraintLayout.LayoutParams) dashcam.getLayoutParams();
+        int padding = Math.round(22 * scale);
+        reset.setPadding(padding, 0, padding, 0);
+        float text = 26 * scale, min = 20 * scale;
+        reset.setTextSize(TypedValue.COMPLEX_UNIT_PX, text);
+        String label = reset.getText().toString();
+        while (text > min && reset.getPaint().measureText(label) + padding * 2 > dash.width) {
+            text -= scale;
+            reset.setTextSize(TypedValue.COMPLEX_UNIT_PX, text);
+        }
+        ConstraintLayout.LayoutParams lp = (ConstraintLayout.LayoutParams) reset.getLayoutParams();
+        lp.width = dash.width;
+        lp.height = dash.height;
+        lp.setMarginStart(dash.getMarginStart());
+        lp.bottomMargin = Math.round(16 * scale);
     }
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         MainCameraGeometry g = geometry(r-l, b-t);

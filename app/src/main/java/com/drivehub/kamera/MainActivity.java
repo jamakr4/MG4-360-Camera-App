@@ -363,7 +363,9 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex, CameraProbe.MAIN_ACTIVITY_SINK):-1);
         cameraGuidelines=findViewById(R.id.cameraGuidelines);
         cameraGuidelines.bind(birdseyeView::scene,birdseyeView::cameraGuidanceFrame,
-                ()->CameraIndex.fromVideoIndex(currentVideoIndex),
+                // Tow-bar zoom shows only the hitch area; active guidelines are meaningless there.
+                ()->{CameraIndex camera=CameraIndex.fromVideoIndex(currentVideoIndex);
+                    return camera==CameraIndex.REAR&&towCrop==com.drivehub.kamera.tow.TowModeGeometry.FOCUSED?null:camera;},
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==currentVideoIndex
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1);
         pdcReader=new com.drivehub.kamera.parking.PdcReader(this,birdseyeView::setPdcSnapshot);
@@ -726,7 +728,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                 &&com.drivehub.kamera.tow.TowMode.active(mode,oemTowMode);
         towZoomButton.setVisibility(towAvailable&&!UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(this))
                 ?View.VISIBLE:View.GONE);
-        towZoomButton.setImageResource(towZoomEnabled?R.drawable.ic_zoom_out_map_material:R.drawable.ic_zoom_in_material);
+        towZoomButton.setImageResource(towZoomEnabled?R.drawable.ic_zoom_out_material:R.drawable.ic_zoom_in_material);
         String zoomAction=getString(towZoomEnabled?R.string.tow_mode_normal_view:R.string.tow_mode_zoom_view);
         towZoomButton.setContentDescription(zoomAction);
         towZoomButton.setTooltipText(zoomAction);
