@@ -436,4 +436,17 @@
     <string name="guide_wheel_more_left">více doleva</string>
     <string name="guide_wheel_more_right">více doprava</string>
     <string name="guide_moves">%1$d tahy</string>
+    <string name="guide_pick_left_description">Vybrat místo na levé kameře</string>
+    <string name="guide_pick_right_description">Vybrat místo na pravé kameře</string>
+    <string name="guide_pick_hint_left">Levá kamera: přejeďte prstem středem místa</string>
+    <string name="guide_pick_hint_right">Pravá kamera: přejeďte prstem středem místa</string>
+    <string name="guide_pick_correct">Pro opravu přejeďte znovu, pak potvrďte</string>
+    <string name="guide_pick_choose">Vyberte manévr</string>
+    <string name="guide_pick_confirm">Potvrdit</string>
+    <string name="guide_pick_cancel">Zrušit</string>
+    <string name="guide_pick_stop">Pro výběr místa zastavte</string>
+    <string name="guide_pick_no_calibration">Kalibrace kamer ještě není načtena</string>
+    <string name="guide_unavailable">Navádění nedostupné: poloha místa je nejistá</string>
+    <string name="guide_unavailable_detail">Zastavte a vyberte místo znovu</string>
+    <string name="guide_target_away">Místo uloženo · %1$s m</string>
 </resources>

@@ -190,5 +190,12 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toEndOf="@id/btnTriggerEventSave" />
 
+        <!-- Guided parking: the space picked on the side camera shown here. Last, so it is on top. -->
+        <com.drivehub.kamera.parking.SpotPickerView
+            android:id="@+id/spotPicker"
+            android:layout_width="0dp" android:layout_height="0dp"
+            app:layout_constraintStart_toStartOf="@id/surfaceView" app:layout_constraintEnd_toEndOf="@id/surfaceView"
+            app:layout_constraintTop_toTopOf="@id/surfaceView" app:layout_constraintBottom_toBottomOf="@id/surfaceView" />
+
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.drivehub.kamera.birdseye.MainCameraLayout>

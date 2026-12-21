@@ -435,4 +435,17 @@
     <string name="guide_wheel_more_left">mehr links</string>
     <string name="guide_wheel_more_right">mehr rechts</string>
     <string name="guide_moves">%1$d Züge</string>
+    <string name="guide_pick_left_description">Parklücke auf der linken Kamera wählen</string>
+    <string name="guide_pick_right_description">Parklücke auf der rechten Kamera wählen</string>
+    <string name="guide_pick_hint_left">Linke Kamera: entlang der Mitte der Lücke wischen</string>
+    <string name="guide_pick_hint_right">Rechte Kamera: entlang der Mitte der Lücke wischen</string>
+    <string name="guide_pick_correct">Zum Korrigieren erneut wischen, dann bestätigen</string>
+    <string name="guide_pick_choose">Manöver wählen</string>
+    <string name="guide_pick_confirm">Bestätigen</string>
+    <string name="guide_pick_cancel">Abbrechen</string>
+    <string name="guide_pick_stop">Zum Wählen einer Lücke anhalten</string>
+    <string name="guide_pick_no_calibration">Kamerakalibrierung noch nicht geladen</string>
+    <string name="guide_unavailable">Führung nicht verfügbar: Lage der Lücke unsicher</string>
+    <string name="guide_unavailable_detail">Anhalten und die Lücke neu wählen</string>
+    <string name="guide_target_away">Lücke gemerkt · %1$s m</string>
 </resources>

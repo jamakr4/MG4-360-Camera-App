@@ -60,7 +60,7 @@ public final class GuidedParkingView extends FrameLayout {
             text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final DashPathEffect dashes;
     private final float d;
-    private final TextView toggle;
+    private final TextView toggle, pickLeft, pickRight;
     private final LinearLayout menu;
     private final TextView[] manoeuvreButtons = new TextView[GuideTarget.Manoeuvre.values().length];
 
@@ -109,6 +109,11 @@ public final class GuidedParkingView extends FrameLayout {
     private List<double[]> raisedStart = new ArrayList<>();
     private double[][] kerbStart;
     private long nextVisionMs, nextLogMs, requestedMs;
+    /** How far off the locked target may be (worker), and the last camera measurement of the motion. */
+    private final TargetConfidence confidence = new TargetConfidence();
+    private long confidenceMs, lastSeenMs;
+    /** A camera measurement this recent counts as having checked a 0 km/h reading. */
+    private static final long SEEN_MS = 3000;
     private long cycleNs, cycles, visionCycles;
     private double planMs;
 
@@ -135,6 +140,8 @@ public final class GuidedParkingView extends FrameLayout {
         double[] pose;
         double[][] corners;
         boolean fits, onKerb, clear, arrived, hasTarget;
+        /** The target can no longer be placed on the ground (TargetConfidence): nothing is drawn for it. */
+        boolean lost;
         List<double[]> axle = new ArrayList<>(), dirs = new ArrayList<>();
         /** Each wheel's path, as REAR_LEFT, REAR_RIGHT, FRONT_LEFT, FRONT_RIGHT in {@link #WHEELS}. */
         List<List<double[]>> wheels = new ArrayList<>();
@@ -166,6 +173,21 @@ public final class GuidedParkingView extends FrameLayout {
         LayoutParams toggleParams = new LayoutParams(Math.round(56 * d), Math.round(48 * d), Gravity.TOP | Gravity.START);
         toggleParams.leftMargin = toggleParams.topMargin = Math.round(8 * d);
         addView(toggle, toggleParams);
+        // The side cameras: where the space is picked; the top view only follows the manoeuvre.
+        pickLeft = button(context.getString(R.string.guide_pick_left));
+        pickRight = button(context.getString(R.string.guide_pick_right));
+        pickLeft.setContentDescription(context.getString(R.string.guide_pick_left_description));
+        pickRight.setContentDescription(context.getString(R.string.guide_pick_right_description));
+        pickLeft.setOnClickListener(v -> pickSide(true));
+        pickRight.setOnClickListener(v -> pickSide(false));
+        TextView[] picks = { pickLeft, pickRight };
+        for (int i = 0; i < picks.length; i++) {
+            LayoutParams p = new LayoutParams(Math.round(56 * d), Math.round(48 * d), Gravity.TOP | Gravity.START);
+            p.leftMargin = Math.round((8 + 64 * (i + 1)) * d);
+            p.topMargin = toggleParams.topMargin;
+            addView(picks[i], p);
+            style(picks[i], false);
+        }
         menu = new LinearLayout(context);
         menu.setOrientation(LinearLayout.VERTICAL);
         int[] labels = { R.string.guide_parallel, R.string.guide_perpendicular, R.string.guide_angled,
@@ -283,12 +305,38 @@ public final class GuidedParkingView extends FrameLayout {
         invalidate();
         boolean guide = available && UiPrefs.isDevGuidedParkingEnabled(prefs);
         toggle.setVisibility(guide ? VISIBLE : GONE);
+        pickLeft.setVisibility(guide ? VISIBLE : GONE);
+        pickRight.setVisibility(guide ? VISIBLE : GONE);
         if (!guide)
             setActive(false);
     }
 
     public void pause() {
         setActive(false);
+    }
+
+    /** Told which side's camera the driver wants to pick a space on (true: left), main thread. */
+    public java.util.function.Consumer<Boolean> onPickSide;
+
+    private void pickSide(boolean left) {
+        if (onPickSide != null)
+            onPickSide.accept(left);
+    }
+
+    /** The calibration the ground is read with, or null before it loaded. */
+    public BirdseyeCalibration calibration() {
+        return calibration;
+    }
+
+    /**
+     * A space picked elsewhere (the side cameras), in the plan frame of the car now: the guide comes
+     * on with it, unlocked, so the magnet settles it and the first move locks it on the ground.
+     */
+    void startWithTarget(GuideTarget.Manoeuvre m, double[] planPose) {
+        setActive(true);
+        choose(m);
+        setTarget(planPose);
+        invalidate();
     }
 
     // --- GL thread ----------------------------------------------------------------------------
@@ -541,10 +589,21 @@ public final class GuidedParkingView extends FrameLayout {
         }
         if (!locked)
             pdcGaps = null;
+        long seen0 = voHits + anchorHits, anchors0 = anchorHits;
         vision(now, driver);
         // After the camera correction: everything below is in the car frame of this pose.
         double[] pose = scene.pose();
         driver = targetPose();
+        if (voHits + anchorHits > seen0)
+            lastSeenMs = now;
+        if (locked) {
+            confidence.move(pose, speed, now - lastSeenMs <= SEEN_MS, confidenceMs == 0 ? 0 : now - confidenceMs);
+            if (anchorHits > anchors0)
+                confidence.fix(TargetConfidence.ANCHOR_MM);
+        } else {
+            confidence.reset();
+        }
+        confidenceMs = now;
         trace.row(now, reverse(), speed, steeringDegrees(now), locked, pose, driver, voHits, voMisses,
                 lastCorrectionMm, kerbStart != null);
         lastCorrectionMm = Double.NaN;
@@ -578,8 +637,10 @@ public final class GuidedParkingView extends FrameLayout {
             } else {
                 r.fits = true;
                 double[] held = anchored ? GuideTarget.reanchor(manoeuvre, driver, kerb) : null;
-                if (held != null)
+                if (held != null) {
                     goal = held;
+                    confidence.fix(TargetConfidence.LINE_MM);
+                }
                 r.onKerb = held != null;
                 // The sensors' gap to the obstacle at the target's end, taken once at the lock.
                 List<double[]> memory = new ArrayList<>();
@@ -595,6 +656,7 @@ public final class GuidedParkingView extends FrameLayout {
                 if (sensed != null) {
                     goal = sensed;
                     pdcHits++;
+                    confidence.fix(TargetConfidence.SENSORS_MM);
                 }
                 if ((held != null || sensed != null) && locked)
                     target = startPoints(goal);
@@ -604,6 +666,7 @@ public final class GuidedParkingView extends FrameLayout {
             GuidePlanner.Plan plan = GuidePlanner.plan(goal[0], goal[1], goal[2], obstacles);
             planMs = (System.nanoTime() - t) / 1e6;
             r.hasTarget = true;
+            r.lost = locked && confidence.lost();
             r.held = GuideTarget.heldEdges(goal, kerb, planObstacles);
             r.corners = new double[4][];
             double[][] corners = GuideTarget.corners(goal);
@@ -638,11 +701,12 @@ public final class GuidedParkingView extends FrameLayout {
         if (now >= nextLogMs) {
             DevRuntimeLog.add("Guide", String.format(Locale.US,
                     "cpu %.1f%% of a core (worker %.1f ms/cycle), vision every %d ms, stereo %s, cycles %d/%d, "
-                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d, anchor %d (%d grids), sensors %d",
+                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d, anchor %d (%d grids), sensors %d, target ±%.0f mm%s",
                     budget.share() * 100, cycleNs / 1e6 / Math.max(1, cycles), budget.periodMs(),
                     budget.stereoAllowed() ? "on" : "off", visionCycles, cycles, planMs, kerbStart != null ? "yes" : "no",
                     raisedNow.size(), r.memory.size(), GuideBudget.loadAverage(), pose[0], pose[1], voHits,
-                    voHits + voMisses, anchorHits, vo == null ? 0 : vo.anchorCount(), pdcHits));
+                    voHits + voMisses, anchorHits, vo == null ? 0 : vo.anchorCount(), pdcHits, confidence.mm(),
+                    r.lost ? " (lost)" : ""));
             nextLogMs = now + LOG_MS;
             cycleNs = 0;
             cycles = 0;
@@ -811,9 +875,12 @@ public final class GuidedParkingView extends FrameLayout {
         if (r != null) {
             canvas.save();
             followGround(canvas, r, s);
-            fill.setColor(0xFFB0B8C2);
+            // Remembered, not live: hollow rings, so they do not read as what the cameras show now.
+            line.setPathEffect(null);
+            line.setColor(0xFFB0B8C2);
+            line.setStrokeWidth(1.5f * d);
             for (double[] p : r.memory)
-                canvas.drawCircle(px(p[0], s), py(p[1], s), 3 * d, fill);
+                canvas.drawCircle(px(p[0], s), py(p[1], s), 3.5f * d, line);
             fill.setColor(0xFFE040FB);
             for (double[] p : r.raised)
                 canvas.drawCircle(px(p[0], s), py(p[1], s), 4 * d, fill);
@@ -823,9 +890,11 @@ public final class GuidedParkingView extends FrameLayout {
                 line.setStrokeWidth(4 * d);
                 canvas.drawLine(px(r.kerb[0][0], s), py(r.kerb[0][1], s), px(r.kerb[1][0], s), py(r.kerb[1][1], s), line);
             }
-            if (r.hasTarget)
+            if (r.hasTarget && !r.lost)
                 drawTarget(canvas, r, s);
             canvas.restore();
+            if (r.hasTarget && !r.lost)
+                drawAway(canvas, r, s);
         }
         if (downCar != null && moveCar != null && !dragging) {
             line.setPathEffect(null);
@@ -838,6 +907,50 @@ public final class GuidedParkingView extends FrameLayout {
     }
 
     private final Matrix sinceCycle = new Matrix();
+    private final float[] away = new float[2];
+
+    /**
+     * The target out of the view (the car drove past it): an arrow on the view's edge toward it and
+     * how far its middle is, so the driver knows it is still held where it was placed.
+     */
+    private void drawAway(Canvas canvas, Result r, float[] s) {
+        double x = 0, y = 0;
+        for (double[] c : r.corners) {
+            x += c[0] / 4;
+            y += c[1] / 4;
+        }
+        away[0] = px(x, s);
+        away[1] = py(y, s);
+        sinceCycle.mapPoints(away);
+        float w = getWidth(), h = getHeight(), m = 28 * d, bottom = h - 100 * d; // above the instruction box
+        if (away[0] >= 0 && away[0] <= w && away[1] >= 0 && away[1] <= h)
+            return;
+        double[] car = toCar(away[0], away[1]);
+        float cx = w / 2, cy = (m + bottom) / 2, dx = away[0] - cx, dy = away[1] - cy;
+        // Along the ray from the middle of the free area to the target, stopped at its margin.
+        float k = Math.min(Math.abs((w / 2 - m) / (dx == 0 ? 1e-3f : dx)), Math.abs((bottom - cy) / (dy == 0 ? 1e-3f : dy)));
+        float ex = cx + dx * k, ey = cy + dy * k, n = (float) Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
+        Path arrow = new Path();
+        arrow.moveTo(ex + ux * 18 * d, ey + uy * 18 * d);
+        arrow.lineTo(ex - uy * 12 * d, ey + ux * 12 * d);
+        arrow.lineTo(ex + uy * 12 * d, ey - ux * 12 * d);
+        arrow.close();
+        fill.setColor(0xFF4FC3F7);
+        canvas.drawPath(arrow, fill);
+        if (car == null)
+            return;
+        String label = getContext().getString(R.string.guide_target_away,
+                String.format(Locale.getDefault(), "%.1f", Math.hypot(car[0], car[1]) / 1000));
+        text.setTextSize(14 * d);
+        float tw = text.measureText(label) / 2 + 8 * d;
+        float lx = Math.max(tw + 4 * d, Math.min(w - tw - 4 * d, ex - ux * 40 * d)), ly = Math.max(24 * d,
+                Math.min(bottom, ey - uy * 40 * d));
+        fill.setColor(0xE010151C);
+        canvas.drawRoundRect(lx - tw, ly - 16 * d, lx + tw, ly + 8 * d, 8 * d, 8 * d, fill);
+        text.setColor(0xFF4FC3F7);
+        canvas.drawText(label, lx, ly, text);
+        text.setColor(Color.WHITE);
+    }
 
     /**
      * The worker's points are in the car frame of its last cycle, up to 2 s old: the canvas moves
@@ -1067,6 +1180,10 @@ public final class GuidedParkingView extends FrameLayout {
         if (r == null || !r.hasTarget) {
             main = getContext().getString(R.string.guide_place_hint);
             detail = getContext().getString(R.string.guide_place_hint_draw);
+        } else if (r.lost) {
+            main = getContext().getString(R.string.guide_unavailable);
+            detail = getContext().getString(R.string.guide_unavailable_detail);
+            colour = 0xFFFF9800;
         } else if (r.arrived) {
             main = getContext().getString(R.string.guide_arrived);
             colour = 0xFF66BB6A;
