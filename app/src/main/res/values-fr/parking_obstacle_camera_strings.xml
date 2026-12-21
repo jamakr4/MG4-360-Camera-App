@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parking_obstacle_camera">Afficher la caméra face à l\'obstacle le plus proche</string>
+    <string name="parking_obstacle_camera_hint">En R ou sous 10 km/h, la vue principale passe sur la caméra face au secteur radar le plus proche dès qu\'il se maintient 0,3 s, puis revient quand tous les secteurs sont libres. Un balayage reste prioritaire jusque-là.</string>
+</resources>
