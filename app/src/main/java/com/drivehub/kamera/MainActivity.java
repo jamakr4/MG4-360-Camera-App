@@ -280,7 +280,8 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     /** Side camera on the main view, the picker over it. Refused, visibly, unless the car is stopped. */
     private void pickSpot(boolean left, String from) {
         SharedPreferences prefs = UiPrefs.getPrefs(this);
-        if (!UiPrefs.isDevGuidedParkingEnabled(prefs)) return;
+        // Not under the settings dialog, nor while another window covers the view.
+        if (!UiPrefs.isDevGuidedParkingEnabled(prefs) || !previewResumed || isSettingsDialogOpen()) return;
         float speed = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
         if (!(speed <= SPOT_PICK_MAX_KMH)) {
             Toast.makeText(this, R.string.guide_pick_stop, Toast.LENGTH_SHORT).show();
