@@ -43,6 +43,8 @@ public final class CameraProbe {
 
     // IPK cycles through 0..31. The activity uses its own output across camera switches.
     public static final int MAIN_ACTIVITY_SINK = 32;
+    /** Normalized raw-image crop, applied only to the rear MAIN_ACTIVITY_SINK before mirroring. */
+    public static native void setMainRearPreviewCrop(float left, float top, float width, float height);
     // External preview tiles never share the overlay/tile view main-preview output.
     public static final int PREVIEW_TILE_SINK = 33;
     /** Capture age of the last frame actually presented by this sink, or -1 if unavailable. */
