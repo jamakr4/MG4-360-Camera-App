@@ -723,17 +723,24 @@ public final class SettingsDialogController {
     }
 
     private void wireReverseCompanion(SharedPreferences prefs) {
-        Switch toggle = dialog.findViewById(R.id.switchDevReverseCompanion);
-        if (toggle == null) return;
-        toggle.setChecked(UiPrefs.isDevReverseCompanionEnabled(prefs));
-        // SignalService listens to this key and shows the companion on the next R with Allow OEM.
-        toggle.setOnCheckedChangeListener((button, enabled) ->
-                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
+        Switch toggle = dialog.findViewById(R.id.switchParkingReverseCompanion);
+        if (toggle != null) {
+            toggle.setChecked(UiPrefs.isReverseCompanionEnabled(prefs));
+            // SignalService listens to this key and shows the companion on the next R with Allow OEM.
+            toggle.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_REVERSE_COMPANION, enabled).apply());
+        }
         Switch guided = dialog.findViewById(R.id.switchDevGuidedParking);
         if (guided != null) {
             guided.setChecked(UiPrefs.isDevGuidedParkingEnabled(prefs));
             guided.setOnCheckedChangeListener((button, enabled) ->
                     prefs.edit().putBoolean(UiPrefs.KEY_DEV_GUIDED_PARKING, enabled).apply());
+        }
+        Switch aids = dialog.findViewById(R.id.switchDevReversingAids);
+        if (aids != null) {
+            aids.setChecked(UiPrefs.isDevReversingAidsEnabled(prefs));
+            aids.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSING_AIDS, enabled).apply());
         }
         Switch cluster = dialog.findViewById(R.id.switchDevReverseCompanionCluster);
         if (cluster == null) return;
@@ -760,7 +767,7 @@ public final class SettingsDialogController {
             if (views.tvDevStatusEventLog != null) {
                 views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
                 TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
+                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
                 refreshSteeringStatus();
             }
         });
@@ -926,10 +933,8 @@ public final class SettingsDialogController {
         views.tvDevStatusRecordsPath.setText(recordsDir.getAbsolutePath());
         views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
         refreshSteeringStatus();
-        if (views.sectionDevStatus != null && views.sectionDevStatus.getVisibility() == View.VISIBLE)
-            com.drivehub.kamera.parking.ParkingSignalProbe.refresh(activity);
         TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result()+"\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
+        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
     }
 
     private void refreshSteeringStatus() {

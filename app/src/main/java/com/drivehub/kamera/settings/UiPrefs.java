@@ -26,6 +26,11 @@ public final class UiPrefs {
     public static com.drivehub.kamera.steering.WheelGuides.Geometry getParkingGuideGeometry(SharedPreferences prefs) {
         return com.drivehub.kamera.steering.WheelGuides.Geometry.fromId(prefs.getString(KEY_PARKING_GUIDE_GEOMETRY,"front_bumper"));
     }
+    public static final String KEY_PARKING_GUIDE_REVERSE_REACH_M = "parkingGuideReverseReachM";
+    public static int getParkingGuideReverseReachM(SharedPreferences prefs) {
+        return com.drivehub.kamera.steering.CameraGuidelines.clampReverseReachM(prefs.getInt(KEY_PARKING_GUIDE_REVERSE_REACH_M,
+                com.drivehub.kamera.steering.CameraGuidelines.DEFAULT_REVERSE_REACH_M));
+    }
     public static final String KEY_PARKING_GUIDE_WIDTH_MODE = "parkingGuideWidthMode";
     public static final String KEY_PARKING_GUIDE_CUSTOM_WIDTH_MM = "parkingGuideCustomWidthMm";
     public static GuidelineWidth.Mode getParkingGuideWidthMode(SharedPreferences prefs) {
@@ -510,10 +515,11 @@ public final class UiPrefs {
     }
 
     /** Dev: PDC companion drawn above the OEM rear view while Allow OEM holds the cameras. */
-    public static final String KEY_DEV_REVERSE_COMPANION = "devReverseCompanion";
+    /** Parking setting, on by default: the top view beside the OEM rear view in R (was a Dev switch). */
+    public static final String KEY_REVERSE_COMPANION = "reverseCompanion";
 
-    public static boolean isDevReverseCompanionEnabled(SharedPreferences prefs) {
-        return prefs.getBoolean(KEY_DEV_REVERSE_COMPANION, false);
+    public static boolean isReverseCompanionEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_REVERSE_COMPANION, true);
     }
 
     /**
@@ -525,6 +531,16 @@ public final class UiPrefs {
 
     public static boolean isDevGuidedParkingEnabled(SharedPreferences prefs) {
         return prefs.getBoolean(KEY_DEV_GUIDED_PARKING, false);
+    }
+
+    /**
+     * Dev: reversing aids (path corridor, a mark every metre, nose swing, distance to contact) on
+     * the 2D top view in R. Off by default: on top of the wheel guides they crowd the small view.
+     */
+    public static final String KEY_DEV_REVERSING_AIDS = "devReversingAids";
+
+    public static boolean isDevReversingAidsEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_REVERSING_AIDS, false);
     }
 
     /** Dev: the companion's top view on the driver's cluster screen instead of the centre screen. */

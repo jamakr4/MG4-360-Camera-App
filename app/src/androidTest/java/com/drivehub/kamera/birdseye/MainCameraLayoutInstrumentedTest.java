@@ -67,7 +67,9 @@ public class MainCameraLayoutInstrumentedTest {
                 MainCameraLayout root=new MainCameraLayout(a,null);
                 FrameLayout side=new FrameLayout(a);side.setId(R.id.sideCameraPanel);root.addView(side);
                 View button=new View(a);button.setClickable(true);side.addView(button,new FrameLayout.LayoutParams(100,100));
-                for(int id:new int[]{R.id.mainCameraPanel,R.id.birdseyeView}){View v=new View(a);v.setId(id);root.addView(v);}
+                FrameLayout main=new FrameLayout(a);main.setId(R.id.mainCameraPanel);root.addView(main);
+                android.view.SurfaceView rear=new android.view.SurfaceView(a);main.addView(rear);
+                View top=new View(a);top.setId(R.id.birdseyeView);root.addView(top);
                 Runnable layout=()->{root.measure(View.MeasureSpec.makeMeasureSpec(1920,View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(720,View.MeasureSpec.EXACTLY));root.layout(0,0,1920,720);};
                 layout.run();
@@ -77,9 +79,16 @@ public class MainCameraLayoutInstrumentedTest {
                 assertEquals(437,center.getLeft());assertEquals(1046,center.getWidth());assertEquals(720,center.getHeight());
                 assertEquals(View.INVISIBLE,side.getVisibility());
                 assertEquals(View.INVISIBLE,root.findViewById(R.id.birdseyeView).getVisibility());
-                doubleTap(root,200,300);layout.run();
+                assertEquals(View.VISIBLE,rear.getVisibility());
+                // Restored by a double tap on the enlarged panel: the margins beside it hold no panel.
+                doubleTap(root,1000,300);layout.run();
                 assertPanels(root);
                 for(int i=0;i<3;i++)assertEquals(View.VISIBLE,root.getChildAt(i).getVisibility());
+                // The side panel enlarged: the rear surface is hidden itself, its parent's state is not enough on API 28.
+                doubleTap(root,200,300);layout.run();
+                assertEquals(View.INVISIBLE,rear.getVisibility());
+                doubleTap(root,1000,300);layout.run();
+                assertEquals(View.VISIBLE,rear.getVisibility());
                 // A double tap on a button inside a panel stays the button's.
                 doubleTap(root,50,50);layout.run();
                 assertPanels(root);assertEquals(View.VISIBLE,center.getVisibility());

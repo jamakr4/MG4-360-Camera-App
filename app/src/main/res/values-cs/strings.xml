@@ -278,6 +278,7 @@
     <string name="ota_progress_verifying">Ověřuji integritu staženého souboru…</string>
     <string name="ota_progress_verified">Kontrola integrity proběhla úspěšně. Aktualizace je připravena ve složce Stažené.</string>
     <string name="ota_progress_integrity_failed">Kontrola integrity selhala (%1$s).</string>
+    <string name="ota_progress_install_failed">Instalace selhala (%1$s).</string>
     <string name="ota_progress_failed">Stahování selhalo. Aktualizaci OTA lze stáhnout znovu.</string>
     <string name="ota_progress_failed_reason">Stahování selhalo (%1$s). Aktualizaci OTA lze stáhnout znovu.</string>
     <string name="ota_progress_unavailable">Průběh stahování není v tomto systému dostupný.</string>
@@ -368,6 +369,7 @@
     <string name="side_camera_not_selected">Nevybráno</string>
     <string name="shortcut_release_cameras">Uvolnit kamery</string>
     <string name="shortcut_resume_cameras">Znovu aktivovat kamery</string>
+    <string name="shortcut_set_oem_exclusive">Převzít kamery od obrazovky OEM 360</string>
     <string name="remote_start_continuous">Spustit dohledový záznam</string>
     <string name="remote_stop_continuous">Zastavit dohledový záznam</string>
     <string name="remote_query_state">Zjistit stav dohledového záznamu</string>
@@ -410,6 +412,7 @@
     <string name="settings_dev_reverse_companion_hint">V R s povolenou kamerou OEM zobrazí vlevo nahoře nad původním zadním pohledem pohled shora: dráhu, kterou auto při couvání projede podle natočení volantu, a oblouky PDC v jejich vzdálenosti. Dotyky procházejí na obrazovku OEM.</string>
     <string name="settings_dev_reverse_companion_cluster">Pohled shora na displeji řidiče (za volantem); tlačítka parkování zůstávají na středovém displeji</string>
     <string name="settings_dev_guided_parking">Navádění k cíli ve 2D pohledu (experimentální: kamery drží cíl na zemi)</string>
+    <string name="settings_dev_reversing_aids">Pomůcky pro couvání ve 2D pohledu při R (koridor jízdy, značky po metru, vybočení přídě)</string>
     <string name="settings_dev_manoeuvre_replay">Přehrávání manévru</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Přehrát manévr</string>
     <string name="settings_dev_manoeuvre_replay_hint">Ve smyčce přehrává Download/evsuite-replay.csv, jinak nejnovější záznam, jinak přiložený vzorek, místo zdrojů PDC. Jen v P se stojícím autem: nikdy v R, N, D ani za jízdy. Zobrazuje se v doprovodu při couvání.</string>
@@ -433,4 +436,17 @@
     <string name="guide_wheel_more_left">více doleva</string>
     <string name="guide_wheel_more_right">více doprava</string>
     <string name="guide_moves">%1$d tahy</string>
+    <string name="guide_pick_left_description">Vybrat místo na levé kameře</string>
+    <string name="guide_pick_right_description">Vybrat místo na pravé kameře</string>
+    <string name="guide_pick_hint_left">Levá kamera: přejeďte prstem středem místa</string>
+    <string name="guide_pick_hint_right">Pravá kamera: přejeďte prstem středem místa</string>
+    <string name="guide_pick_correct">Pro opravu přejeďte znovu, pak potvrďte</string>
+    <string name="guide_pick_choose">Vyberte manévr</string>
+    <string name="guide_pick_confirm">Potvrdit</string>
+    <string name="guide_pick_cancel">Zrušit</string>
+    <string name="guide_pick_stop">Pro výběr místa zastavte</string>
+    <string name="guide_pick_no_calibration">Kalibrace kamer ještě není načtena</string>
+    <string name="guide_unavailable">Navádění nedostupné: poloha místa je nejistá</string>
+    <string name="guide_unavailable_detail">Zastavte a vyberte místo znovu</string>
+    <string name="guide_target_away">Místo uloženo · %1$s m</string>
 </resources>

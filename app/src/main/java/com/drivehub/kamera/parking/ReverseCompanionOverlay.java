@@ -67,6 +67,16 @@ public final class ReverseCompanionOverlay {
             hide();
     }
 
+    /** After entering R the MG4 rear PDC reads 0 for ~0.8-1.0 s even with an obstacle (2026-12-09). */
+    static final long PDC_SETTLE_MS = 1200;
+
+    /** True while R is younger than [PDC_SETTLE_MS] and no rear sector has reported anything yet. */
+    static boolean pdcSettling(long reverseSinceMs, long nowMs, int[] rearLevels) {
+        if (reverseSinceMs < 0 || nowMs - reverseSinceMs >= PDC_SETTLE_MS) return false;
+        for (int level : rearLevels) if (level > 0) return false;
+        return true;
+    }
+
     private void show() {
         if (windowManager == null)
             return;
@@ -100,8 +110,6 @@ public final class ReverseCompanionOverlay {
         reader.start();
         steering = new SteeringReader(context, created::setSteering);
         steering.start();
-        // Each reverse refreshes the read-only parking survey that goes into the OEM export.
-        ParkingSignalProbe.refresh(context);
     }
 
     private boolean addWindows(CompanionView created) {
@@ -208,8 +216,11 @@ public final class ReverseCompanionOverlay {
             snapshot = value;
             boolean replay = ManoeuvreReplay.active();
             float speed = replay ? ManoeuvreReplay.speedKmh() : VehicleSpeedReader.readSpeedKmhOrNaN();
+            boolean wasReverse = reverse;
             reverse = replay ? ManoeuvreReplay.gear() == ManoeuvreOdometry.REVERSE_GEAR
                     : com.drivehub.kamera.signal.SignalService.isReverseActive();
+            if (!reverse) reverseSinceMs = -1;
+            else if (!wasReverse || reverseSinceMs < 0) reverseSinceMs = android.os.SystemClock.elapsedRealtime();
             scene.move(android.os.SystemClock.elapsedRealtime(), speed, steeringDegrees(replay), reverse);
             scene.sense(ParkingScene.pdcPoints(value.spatialLevels(), value.closestCm, false));
             scene.sense(ParkingScene.pdcPoints(value.frontSpatialLevels(), value.frontClosestCm, true));
@@ -221,7 +232,9 @@ public final class ReverseCompanionOverlay {
                     : wheel.fresh(android.os.SystemClock.elapsedRealtime()) ? wheel.rawDegrees : Float.NaN;
         }
 
-        private boolean reverse = true;
+        private boolean reverse = false;
+        /** When R began, or -1 outside R: the rear sensors read 0 for about a second after. */
+        private long reverseSinceMs = -1;
         void setSteering(SteeringSnapshot value) {
             wheel = value;
             invalidate();
@@ -251,9 +264,10 @@ public final class ReverseCompanionOverlay {
             for (double[] p : obstacles)
                 canvas.drawCircle(x(p[0]), y(p[1]), 2.5f * d, fill);
             double contact = pose.valid ? ParkingScene.contactMm(pose.curvaturePerMm, obstacles, PATH_MM) : Double.NaN;
-            if (pose.valid)
-                drawPath(canvas, pose.curvaturePerMm, contact, d);
             PdcSnapshot s = snapshot;
+            boolean settling = pdcSettling(reverseSinceMs, android.os.SystemClock.elapsedRealtime(), s.spatialLevels());
+            if (pose.valid)
+                drawPath(canvas, pose.curvaturePerMm, contact, settling, d);
             drawBars(canvas, s.frontSpatialLevels(), s.frontClosestCm, true);
             drawBars(canvas, s.spatialLevels(), s.closestCm, false);
             drawCar(canvas, pose, d);
@@ -280,7 +294,7 @@ public final class ReverseCompanionOverlay {
                 canvas.drawText("steering unavailable", w / 2, h - 10 * d, text);
         }
 
-        private void drawPath(Canvas canvas, double curvaturePerMm, double contactMm, float d) {
+        private void drawPath(Canvas canvas, double curvaturePerMm, double contactMm, boolean settling, float d) {
             int n = 24;
             double y = frame.rear(), half = CAR.widthMm / 2, axleY = CAR.rearAxleY(0);
             double[] left = reverseSweep(curvaturePerMm, -half, y, axleY, PATH_MM, n);
@@ -293,7 +307,8 @@ public final class ReverseCompanionOverlay {
                 path.lineTo(x(right[2 * i]), y(right[2 * i + 1]));
             path.close();
             boolean hit = !Double.isNaN(contactMm);
-            int colour = hit ? 0xFFFF3B30 : 0xFF34C759;
+            // Not green while the sensors are still waking: 0 then means "not read yet", not "clear".
+            int colour = hit ? 0xFFFF3B30 : settling ? 0xFF9AA0A6 : 0xFF34C759;
             float near = y(frame.rear()), far = y(frame.rear() + PATH_MM);
             fill.setShader(new LinearGradient(0, near, 0, far, colour & 0x66FFFFFF, colour & 0x00FFFFFF,
                     Shader.TileMode.CLAMP));

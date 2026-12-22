@@ -97,9 +97,19 @@ public final class MainCameraLayout extends ViewGroup {
         // Hidden panels lose their surfaces, which stops their camera previews until restored.
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
-            child.setVisibility(expanded < 0 || panel(child) == expanded ? VISIBLE : INVISIBLE);
+            int visibility = expanded < 0 || panel(child) == expanded ? VISIBLE : INVISIBLE;
+            child.setVisibility(visibility);
+            showSurfaces(child, visibility);
         }
         requestLayout();
+    }
+    /** On API 28 a SurfaceView follows only its own visibility, not its parent's: a hidden panel
+     *  kept its camera surface on screen, and the rear image showed through the enlarged panel. */
+    private static void showSurfaces(View view, int visibility) {
+        if (view instanceof SurfaceView) { view.setVisibility(visibility); return; }
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) showSurfaces(group.getChildAt(i), visibility);
     }
     /** Buttons and an active parking guide keep their own taps. */
     private static boolean ownsTaps(View view, float x, float y) {

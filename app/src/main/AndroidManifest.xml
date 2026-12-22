@@ -37,6 +37,12 @@
         android:name="com.drivehub.kamera.permission.PREVIEW_TILE"
         android:protectionLevel="signature" />
 
+    <!-- SystemUI's hard-key broadcast is unprotected: any app could forge a wheel-pad press.
+         The receiver requires this from the sender, which admits the platform-signed SystemUI only. -->
+    <permission
+        android:name="com.drivehub.kamera.permission.RECEIVE_HARDKEY"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".camera.CameraHandoffApplication"
         android:allowBackup="false"
@@ -211,6 +217,14 @@
             <intent-filter>
                 <action android:name="com.drivehub.kamera.action.RESUME_CAMERAS" />
                 <action android:name="com.mg4.control.action.SHORTCUT" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".signal.OemExclusiveTriggerReceiver"
+            android:exported="true"
+            android:label="@string/shortcut_set_oem_exclusive">
+            <intent-filter>
+                <action android:name="com.drivehub.kamera.action.SET_OEM_EXCLUSIVE" />
             </intent-filter>
         </receiver>
     </application>

@@ -225,6 +225,7 @@
     <string name="ota_progress_verifying">Vérification de l’intégrité du téléchargement…</string>
     <string name="ota_progress_verified">Intégrité vérifiée. La mise à jour est prête dans Téléchargements.</string>
     <string name="ota_progress_integrity_failed">Échec de la vérification d’intégrité (%1$s).</string>
+    <string name="ota_progress_install_failed">Échec de l’installation (%1$s).</string>
     <string name="ota_progress_failed">Échec du téléchargement. Vous pouvez le relancer.</string>
     <string name="ota_progress_failed_reason">Échec du téléchargement (%1$s). Vous pouvez le relancer.</string>
     <string name="ota_progress_unavailable">La progression du téléchargement n’est pas disponible sur ce système.</string>
@@ -334,6 +335,7 @@
     <string name="settings_dev_reverse_companion_hint">En R avec la caméra OEM autorisée, affiche en haut à gauche, par-dessus la vue arrière d\'origine, une vue de dessus : la trajectoire que prendra la voiture en reculant selon l\'angle du volant, et les arcs PDC à leur distance. Les appuis passent à l\'écran d\'origine.</string>
     <string name="settings_dev_reverse_companion_cluster">Vue de dessus sur l\'écran conducteur (derrière le volant) ; les boutons Créneau restent sur l\'écran central</string>
     <string name="settings_dev_guided_parking">Guidage avec cible sur la vue 2D (expérimental : les caméras tiennent la cible au sol)</string>
+    <string name="settings_dev_reversing_aids">Aides au recul sur la vue 2D en R (couloir de trajectoire, repères au mètre, débord de l’avant)</string>
     <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P, voiture à l\'arrêt : jamais en R, N, D ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>
@@ -357,4 +359,17 @@
     <string name="guide_wheel_more_left">encore à gauche</string>
     <string name="guide_wheel_more_right">encore à droite</string>
     <string name="guide_moves">%1$d manœuvres</string>
+    <string name="guide_pick_left_description">Choisir la place sur la caméra gauche</string>
+    <string name="guide_pick_right_description">Choisir la place sur la caméra droite</string>
+    <string name="guide_pick_hint_left">Caméra gauche : glissez le long du milieu de la place</string>
+    <string name="guide_pick_hint_right">Caméra droite : glissez le long du milieu de la place</string>
+    <string name="guide_pick_correct">Glissez à nouveau pour corriger, puis validez</string>
+    <string name="guide_pick_choose">Choisissez la manœuvre</string>
+    <string name="guide_pick_confirm">Valider</string>
+    <string name="guide_pick_cancel">Annuler</string>
+    <string name="guide_pick_stop">Arrêtez la voiture pour choisir une place</string>
+    <string name="guide_pick_no_calibration">Calibrage des caméras pas encore chargé</string>
+    <string name="guide_unavailable">Guidage indisponible : position de la place incertaine</string>
+    <string name="guide_unavailable_detail">Arrêtez-vous et choisissez à nouveau la place</string>
+    <string name="guide_target_away">Place mémorisée · %1$s m</string>
 </resources>

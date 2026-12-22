@@ -29,4 +29,7 @@
     <string name="guidelines_width_custom_value">Custom (%1$d mm)</string>
     <string name="guidelines_reverse_bumper_horizon">Reverse: %1$d mm overall width · 3 m rear-axle travel, including front swing.</string>
     <string name="guidelines_style_outer_lines">Outer lines</string>
+    <string name="guidelines_reverse_reach">Rear camera guide reach</string>
+    <string name="guidelines_reverse_reach_value">%1$d m</string>
+    <string name="guidelines_reverse_reach_hint">How far the reverse guides reach on the rear camera, in metres of rear-axle travel. Default 3 m.</string>
 </resources>

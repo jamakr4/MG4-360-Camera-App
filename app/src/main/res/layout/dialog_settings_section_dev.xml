@@ -305,10 +305,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/settings_dev_reverse_companion_enabled" />
+                android:text="@string/settings_dev_guided_parking" />
 
             <Switch
-                android:id="@+id/switchDevReverseCompanion"
+                android:id="@+id/switchDevGuidedParking"
                 style="@style/DrivehubSettingsSwitch" />
 
         </LinearLayout>
@@ -325,10 +325,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/settings_dev_guided_parking" />
+                android:text="@string/settings_dev_reversing_aids" />
 
             <Switch
-                android:id="@+id/switchDevGuidedParking"
+                android:id="@+id/switchDevReversingAids"
                 style="@style/DrivehubSettingsSwitch" />
 
         </LinearLayout>

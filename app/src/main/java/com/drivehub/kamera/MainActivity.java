@@ -228,6 +228,8 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
             if (!SignalService.ACTION_ROUTE_CAMERA.equals(intent.getAction())) return;
+            // The side camera stays while the driver picks a space on it.
+            if (spotPicker != null && spotPicker.isOpen()) return;
             routeMainCamera(intent.getIntExtra(SignalService.EXTRA_CAMERA_INDEX, currentVideoIndex));
         }
     };
@@ -241,6 +243,100 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         startPreviewIfReady();
     }
 
+    // --- Guided parking: the space picked on a side camera, then the gear's camera ---------------
+
+    private com.drivehub.kamera.parking.SpotPickerView spotPicker;
+    private final com.drivehub.kamera.parking.WheelPad wheelPad = new com.drivehub.kamera.parking.WheelPad();
+    /** The picker is for a stopped car: above this, or with no speed reading, it does not open and closes. */
+    private static final float SPOT_PICK_MAX_KMH = 10;
+    private static final long SPOT_CHECK_MS = 500, GUIDE_FOLLOW_MS = 250;
+    private static final String RECEIVE_HARDKEY = "com.drivehub.kamera.permission.RECEIVE_HARDKEY";
+    private boolean guideReverse;
+
+    /** The left wheel pad's left/right opens that side's camera on the picker (foreground only). */
+    private final BroadcastReceiver wheelPadReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent == null || !com.drivehub.kamera.parking.WheelPad.ACTION.equals(intent.getAction())) return;
+            if (!UiPrefs.isDevGuidedParkingEnabled(UiPrefs.getPrefs(context))) return;
+            int code = hardKeyCode(intent);
+            int side = wheelPad.accept(code, SystemClock.elapsedRealtime());
+            // Until the car confirms what the pad sends, every key is written down with its extras.
+            android.os.Bundle extras = intent.getExtras();
+            DevRuntimeLog.add("WheelPad", "key " + code + " extras " + (extras == null ? "[]" : extras.keySet())
+                    + (side < 0 ? " -> left camera" : side > 0 ? " -> right camera" : ""));
+            if (side != 0) pickSpot(side < 0, "wheel");
+        }
+    };
+
+    /** The extras the R69 OEM apps read for this broadcast, as EVHardware decodes them. */
+    private static int hardKeyCode(Intent intent) {
+        for (String key : new String[]{"android.intent.extra.hardkey.keycode", "KEY_CODE", "keycode", "keyCode"}) {
+            int code = intent.getIntExtra(key, -1);
+            if (code >= 0) return code;
+        }
+        return -1;
+    }
+
+    /** Side camera on the main view, the picker over it. Refused, visibly, unless the car is stopped. */
+    private void pickSpot(boolean left, String from) {
+        SharedPreferences prefs = UiPrefs.getPrefs(this);
+        // Not under the settings dialog, nor while another window covers the view.
+        if (!UiPrefs.isDevGuidedParkingEnabled(prefs) || !previewResumed || isSettingsDialogOpen()) return;
+        float speed = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
+        if (!(speed <= SPOT_PICK_MAX_KMH)) {
+            Toast.makeText(this, R.string.guide_pick_stop, Toast.LENGTH_SHORT).show();
+            DevRuntimeLog.add("Guide", "spot pick refused (" + from + "), speed " + speed);
+            return;
+        }
+        // The guide lives on the 2D top view.
+        if (prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D, false))
+            prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D, false).commit();
+        if (!spotPicker.open(left, birdseyeView.guide(), this::spotPicked)) {
+            Toast.makeText(this, R.string.guide_pick_no_calibration, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        routeMainCamera((left ? CameraIndex.LEFT : CameraIndex.RIGHT).getVideoIndex());
+        previewRetryHandler.removeCallbacks(spotSpeedCheck);
+        previewRetryHandler.postDelayed(spotSpeedCheck, SPOT_CHECK_MS);
+        DevRuntimeLog.add("Guide", "spot pick " + (left ? "left" : "right") + " (" + from + ")");
+    }
+
+    private final Runnable spotSpeedCheck = new Runnable() {
+        @Override public void run() {
+            if (!spotPicker.isOpen()) return;
+            float speed = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
+            if (!(speed <= SPOT_PICK_MAX_KMH)) {
+                Toast.makeText(MainActivity.this, R.string.guide_pick_stop, Toast.LENGTH_SHORT).show();
+                spotPicker.close(false);
+                return;
+            }
+            previewRetryHandler.postDelayed(this, SPOT_CHECK_MS);
+        }
+    };
+
+    /** Picked or cancelled: back to the gear's camera; picked, the camera then follows the gear. */
+    private void spotPicked(boolean confirmed) {
+        previewRetryHandler.removeCallbacks(spotSpeedCheck);
+        guideReverse = com.drivehub.kamera.parking.GuidedParkingView.reverse();
+        routeMainCamera((guideReverse ? CameraIndex.REAR : CameraIndex.FRONT).getVideoIndex());
+        DevRuntimeLog.add("Guide", confirmed ? "spot confirmed" : "spot pick cancelled");
+        previewRetryHandler.removeCallbacks(guideFollow);
+        if (confirmed) previewRetryHandler.postDelayed(guideFollow, GUIDE_FOLLOW_MS);
+    }
+
+    /** While guided: R shows the rear camera, any other gear the front one, on each change of gear. */
+    private final Runnable guideFollow = new Runnable() {
+        @Override public void run() {
+            if (!previewResumed || !birdseyeView.guide().isGuiding()) return;
+            boolean reverse = com.drivehub.kamera.parking.GuidedParkingView.reverse();
+            if (reverse != guideReverse) {
+                guideReverse = reverse;
+                routeMainCamera((reverse ? CameraIndex.REAR : CameraIndex.FRONT).getVideoIndex());
+            }
+            previewRetryHandler.postDelayed(this, GUIDE_FOLLOW_MS);
+        }
+    };
+
     private final com.drivehub.kamera.parking.ObstacleCameraPolicy obstacleCamera =
             new com.drivehub.kamera.parking.ObstacleCameraPolicy();
 
@@ -248,6 +344,8 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     private void onPdcSnapshot(com.drivehub.kamera.parking.PdcSnapshot snapshot) {
         birdseyeView.setPdcSnapshot(snapshot);
         if (!UiPrefs.isParkingObstacleCameraEnabled(UiPrefs.getPrefs(this))) return;
+        // Picking a space, or guided to it: the camera is the side picked, then the gear's.
+        if (spotPicker.isOpen() || birdseyeView.guide().isGuiding()) return;
         int target = obstacleCamera.decide(snapshot, SystemClock.elapsedRealtime(), currentVideoIndex);
         if (target != com.drivehub.kamera.parking.ObstacleCameraPolicy.NONE) routeMainCamera(target);
     }
@@ -353,6 +451,9 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                 ()->CameraIndex.fromVideoIndex(currentVideoIndex),
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==currentVideoIndex
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1);
+        sideCameraPanel.bindGuides(birdseyeView::scene,birdseyeView::cameraGuidanceFrame);
+        spotPicker=findViewById(R.id.spotPicker);
+        birdseyeView.guide().onPickSide=left->pickSpot(left,"touch");
         pdcReader=new com.drivehub.kamera.parking.PdcReader(this,this::onPdcSnapshot);
         steeringReader=new com.drivehub.kamera.steering.SteeringReader(this,birdseyeView::setSteeringSnapshot);
         SurfaceView surfaceView = findViewById(R.id.surfaceView);
@@ -500,6 +601,9 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         try {
             ContextCompat.registerReceiver(this,hardKeyCloseReceiver,new IntentFilter(ACTION_HARD_KEY_CLOSE),
                     ContextCompat.RECEIVER_EXPORTED);
+            ContextCompat.registerReceiver(this,wheelPadReceiver,
+                    new IntentFilter(com.drivehub.kamera.parking.WheelPad.ACTION),RECEIVE_HARDKEY,null,
+                    ContextCompat.RECEIVER_EXPORTED);
             ContextCompat.registerReceiver(this, parkingCloseReceiver,
                     new IntentFilter(SignalService.ACTION_CLOSE_PARKING), ContextCompat.RECEIVER_NOT_EXPORTED);
             ContextCompat.registerReceiver(this, parkCloseReceiver,
@@ -540,6 +644,9 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         SignalService.requestRecheck();
         otaController.stop();
         try { unregisterReceiver(hardKeyCloseReceiver); } catch (IllegalArgumentException ignored) { }
+        try { unregisterReceiver(wheelPadReceiver); } catch (IllegalArgumentException ignored) { }
+        spotPicker.close(false);
+        previewRetryHandler.removeCallbacks(guideFollow);
         try { unregisterReceiver(parkingCloseReceiver); } catch (IllegalArgumentException ignored) { }
         try { unregisterReceiver(parkCloseReceiver); } catch (IllegalArgumentException ignored) { }
         try {

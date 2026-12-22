@@ -80,6 +80,8 @@ public final class BirdseyeView extends FrameLayout {
     private final java.util.concurrent.atomic.AtomicBoolean preparing3d=new java.util.concurrent.atomic.AtomicBoolean();
     public PdcGeometry pdcGeometry() { return pdc; }
     public RivelaScene scene() { return scene; }
+    /** The parking guide on the 2D view: the side-camera spot picker hands it the space. */
+    public com.drivehub.kamera.parking.GuidedParkingView guide() { return guide; }
     public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); guide.setPdcSnapshot(snapshot); }
     public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; guide.setSteering(snapshot); }
     /** UI thread: share the filtered pose, but gate on the displayed main output in its overlay.
@@ -296,7 +298,7 @@ public final class BirdseyeView extends FrameLayout {
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences = this::onPreferenceChanged;
     private void onPreferenceChanged(SharedPreferences p, String key) {
         if(UiPrefs.KEY_PARKING_SURROUND_3D.equals(key)||UiPrefs.KEY_PARKING_SURROUND_WIDE.equals(key)
-                ||UiPrefs.KEY_DEV_GUIDED_PARKING.equals(key))applyMode();
+                ||UiPrefs.KEY_DEV_GUIDED_PARKING.equals(key)||UiPrefs.KEY_DEV_REVERSING_AIDS.equals(key))applyMode();
         if(UiPrefs.KEY_PARKING_SURROUND_WIDE_ZOOM.equals(key)) {
             renderer.setWideZoom(p.getFloat(key,1));gl.requestRender();
         }

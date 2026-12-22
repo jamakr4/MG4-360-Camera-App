@@ -277,6 +277,7 @@
     <string name="ota_progress_verifying">Prüfe Download-Integrität…</string>
     <string name="ota_progress_verified">Integritätsprüfung bestanden. Das Update liegt jetzt im Download-Ordner bereit.</string>
     <string name="ota_progress_integrity_failed">Integritätsprüfung fehlgeschlagen (%1$s).</string>
+    <string name="ota_progress_install_failed">Installation fehlgeschlagen (%1$s).</string>
     <string name="ota_progress_failed">Download fehlgeschlagen. Du kannst den OTA-Download erneut starten.</string>
     <string name="ota_progress_failed_reason">Download fehlgeschlagen (%1$s). Du kannst den OTA-Download erneut starten.</string>
     <string name="ota_progress_unavailable">Der Download-Fortschritt ist auf diesem System nicht verfügbar.</string>
@@ -367,6 +368,7 @@
     <string name="side_camera_not_selected">Nicht ausgewählt</string>
     <string name="shortcut_release_cameras">Kameras freigeben</string>
     <string name="shortcut_resume_cameras">Kameras reaktivieren</string>
+    <string name="shortcut_set_oem_exclusive">Kameras vom OEM-360-Bildschirm übernehmen</string>
     <string name="remote_start_continuous">Überwachungsaufnahme starten</string>
     <string name="remote_stop_continuous">Überwachungsaufnahme beenden</string>
     <string name="remote_query_state">Status der Überwachungsaufnahme abfragen</string>
@@ -409,6 +411,7 @@
     <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App oben links über der Original-Rückansicht eine Draufsicht: den Weg, den das Auto beim aktuellen Lenkwinkel rückwärts fährt, und die PDC-Bögen in ihrem Abstand. Berührungen gehen an den OEM-Bildschirm.</string>
     <string name="settings_dev_reverse_companion_cluster">Draufsicht auf dem Fahrerdisplay (hinter dem Lenkrad); die Einparktasten bleiben auf dem Mitteldisplay</string>
     <string name="settings_dev_guided_parking">Einparkführung mit Ziel in der 2D-Ansicht (experimentell: die Kameras halten das Ziel am Boden)</string>
+    <string name="settings_dev_reversing_aids">Rückfahrhilfen in der 2D-Ansicht bei R (Fahrschlauch, Meterstriche, Ausschwenken der Front)</string>
     <string name="settings_dev_manoeuvre_replay">Manöver-Wiedergabe</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Manöver wiedergeben</string>
     <string name="settings_dev_manoeuvre_replay_hint">Spielt Download/evsuite-replay.csv, sonst die neueste Aufzeichnung, sonst ein mitgeliefertes Beispiel in Schleife anstelle der PDC-Quellen ab. Nur in P bei stehendem Auto: nie in R, N, D oder während der Fahrt. Erscheint im Rückfahr-Begleiter.</string>
@@ -432,4 +435,17 @@
     <string name="guide_wheel_more_left">mehr links</string>
     <string name="guide_wheel_more_right">mehr rechts</string>
     <string name="guide_moves">%1$d Züge</string>
+    <string name="guide_pick_left_description">Parklücke auf der linken Kamera wählen</string>
+    <string name="guide_pick_right_description">Parklücke auf der rechten Kamera wählen</string>
+    <string name="guide_pick_hint_left">Linke Kamera: entlang der Mitte der Lücke wischen</string>
+    <string name="guide_pick_hint_right">Rechte Kamera: entlang der Mitte der Lücke wischen</string>
+    <string name="guide_pick_correct">Zum Korrigieren erneut wischen, dann bestätigen</string>
+    <string name="guide_pick_choose">Manöver wählen</string>
+    <string name="guide_pick_confirm">Bestätigen</string>
+    <string name="guide_pick_cancel">Abbrechen</string>
+    <string name="guide_pick_stop">Zum Wählen einer Lücke anhalten</string>
+    <string name="guide_pick_no_calibration">Kamerakalibrierung noch nicht geladen</string>
+    <string name="guide_unavailable">Führung nicht verfügbar: Lage der Lücke unsicher</string>
+    <string name="guide_unavailable_detail">Anhalten und die Lücke neu wählen</string>
+    <string name="guide_target_away">Lücke gemerkt · %1$s m</string>
 </resources>

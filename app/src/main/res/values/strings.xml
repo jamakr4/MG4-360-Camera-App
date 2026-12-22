@@ -277,6 +277,7 @@
     <string name="ota_progress_verifying">Verifying download integrity…</string>
     <string name="ota_progress_verified">Integrity check passed. The update is ready in Downloads.</string>
     <string name="ota_progress_integrity_failed">Integrity check failed (%1$s).</string>
+    <string name="ota_progress_install_failed">Install failed (%1$s).</string>
     <string name="ota_progress_failed">Download failed. You can retry the OTA download.</string>
     <string name="ota_progress_failed_reason">Download failed (%1$s). You can retry the OTA download.</string>
     <string name="ota_progress_unavailable">Download progress is unavailable on this system.</string>
@@ -367,6 +368,7 @@
     <string name="side_camera_not_selected">Not selected</string>
     <string name="shortcut_release_cameras">Release cameras</string>
     <string name="shortcut_resume_cameras">Resume cameras</string>
+    <string name="shortcut_set_oem_exclusive">Take the cameras from the OEM 360 screen</string>
     <string name="remote_start_continuous">Start surveillance recording</string>
     <string name="remote_stop_continuous">Stop surveillance recording</string>
     <string name="remote_query_state">Query surveillance recording state</string>
@@ -411,6 +413,7 @@
     <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws a top view in the top-left corner above the stock rear view: the path the steering will take the car along in reverse, and the PDC arcs at their distance. Touches pass through to the OEM screen.</string>
     <string name="settings_dev_reverse_companion_cluster">Top view on the driver\'s screen (behind the wheel); the Parallel park buttons stay on the centre screen</string>
     <string name="settings_dev_guided_parking">Guided parking with a target on the 2D view (experimental: the cameras hold the target on the ground)</string>
+    <string name="settings_dev_reversing_aids">Reversing aids on the 2D view in R (path corridor, metre marks, nose swing)</string>
     <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P with the car still: never in R, N, D or while moving. Shows in the reverse companion.</string>
@@ -435,4 +438,19 @@
     <string name="guide_wheel_more_left">more left</string>
     <string name="guide_wheel_more_right">more right</string>
     <string name="guide_moves">%1$d moves</string>
+    <string name="guide_pick_left" translatable="false">◀ P</string>
+    <string name="guide_pick_right" translatable="false">P ▶</string>
+    <string name="guide_pick_left_description">Pick the space on the left camera</string>
+    <string name="guide_pick_right_description">Pick the space on the right camera</string>
+    <string name="guide_pick_hint_left">Left camera: swipe along the middle of the space</string>
+    <string name="guide_pick_hint_right">Right camera: swipe along the middle of the space</string>
+    <string name="guide_pick_correct">Swipe again to correct, then confirm</string>
+    <string name="guide_pick_choose">Choose the manoeuvre</string>
+    <string name="guide_pick_confirm">Confirm</string>
+    <string name="guide_pick_cancel">Cancel</string>
+    <string name="guide_pick_stop">Stop the car to pick a space</string>
+    <string name="guide_pick_no_calibration">Camera calibration not loaded yet</string>
+    <string name="guide_unavailable">Guidance unavailable: space position uncertain</string>
+    <string name="guide_unavailable_detail">Stop and pick the space again</string>
+    <string name="guide_target_away">Space held · %1$s m</string>
 </resources>

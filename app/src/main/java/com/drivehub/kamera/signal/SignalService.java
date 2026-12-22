@@ -703,7 +703,7 @@ public class SignalService extends Service {
             manoeuvreRecorder.update(UiPrefs.isDevManoeuvreRecorderEnabled(UiPrefs.getPrefs(this)));
     }
 
-    /** Only while the OEM rear view owns the cameras: R with Allow OEM, and the Dev switch on. */
+    /** Only while the OEM rear view owns the cameras: R with Allow OEM, and the Parking setting on. */
     private void syncReverseCompanion() {
         if (reverseCompanion == null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
@@ -713,7 +713,7 @@ public class SignalService extends Service {
         // with the next R; P ends it, and driving off ends it in the view itself.
         // The car always publishes its AVM gear; currentGear alone is 0 until the first gear change.
         boolean emulator = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarGear", -1) < 0;
-        boolean enabled = UiPrefs.isDevReverseCompanionEnabled(prefs);
+        boolean enabled = UiPrefs.isReverseCompanionEnabled(prefs);
         boolean reverse = currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs);
         boolean replay = emulator && com.drivehub.kamera.parking.ManoeuvreReplay.active();
         boolean show = enabled && (reverse || replay);
@@ -738,7 +738,7 @@ public class SignalService extends Service {
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         oemCoexistPrefListener = (sp, key) -> {
             if (UiPrefs.KEY_DEV_MANOEUVRE_RECORDER.equals(key)) mainHandler.post(this::syncManoeuvreRecorder);
-            if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
+            if (UiPrefs.KEY_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
             if (UiPrefs.KEY_DEV_REVERSE_COMPANION_CLUSTER.equals(key)) mainHandler.post(() -> {
                 // The screen is chosen when the windows are added: close them, then reopen if still in R.
                 if (reverseCompanion != null) reverseCompanion.update(false);
