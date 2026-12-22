@@ -80,6 +80,8 @@ public final class BirdseyeView extends FrameLayout {
     private final java.util.concurrent.atomic.AtomicBoolean preparing3d=new java.util.concurrent.atomic.AtomicBoolean();
     public PdcGeometry pdcGeometry() { return pdc; }
     public RivelaScene scene() { return scene; }
+    /** The parking guide on the 2D view: the side-camera spot picker hands it the space. */
+    public com.drivehub.kamera.parking.GuidedParkingView guide() { return guide; }
     public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); guide.setPdcSnapshot(snapshot); }
     public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; guide.setSteering(snapshot); }
     /** UI thread: share the filtered pose, but gate on the displayed main output in its overlay.

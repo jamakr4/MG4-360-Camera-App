@@ -359,4 +359,17 @@
     <string name="guide_wheel_more_left">encore à gauche</string>
     <string name="guide_wheel_more_right">encore à droite</string>
     <string name="guide_moves">%1$d manœuvres</string>
+    <string name="guide_pick_left_description">Choisir la place sur la caméra gauche</string>
+    <string name="guide_pick_right_description">Choisir la place sur la caméra droite</string>
+    <string name="guide_pick_hint_left">Caméra gauche : glissez le long du milieu de la place</string>
+    <string name="guide_pick_hint_right">Caméra droite : glissez le long du milieu de la place</string>
+    <string name="guide_pick_correct">Glissez à nouveau pour corriger, puis validez</string>
+    <string name="guide_pick_choose">Choisissez la manœuvre</string>
+    <string name="guide_pick_confirm">Valider</string>
+    <string name="guide_pick_cancel">Annuler</string>
+    <string name="guide_pick_stop">Arrêtez la voiture pour choisir une place</string>
+    <string name="guide_pick_no_calibration">Calibrage des caméras pas encore chargé</string>
+    <string name="guide_unavailable">Guidage indisponible : position de la place incertaine</string>
+    <string name="guide_unavailable_detail">Arrêtez-vous et choisissez à nouveau la place</string>
+    <string name="guide_target_away">Place mémorisée · %1$s m</string>
 </resources>

@@ -438,4 +438,19 @@
     <string name="guide_wheel_more_left">more left</string>
     <string name="guide_wheel_more_right">more right</string>
     <string name="guide_moves">%1$d moves</string>
+    <string name="guide_pick_left" translatable="false">◀ P</string>
+    <string name="guide_pick_right" translatable="false">P ▶</string>
+    <string name="guide_pick_left_description">Pick the space on the left camera</string>
+    <string name="guide_pick_right_description">Pick the space on the right camera</string>
+    <string name="guide_pick_hint_left">Left camera: swipe along the middle of the space</string>
+    <string name="guide_pick_hint_right">Right camera: swipe along the middle of the space</string>
+    <string name="guide_pick_correct">Swipe again to correct, then confirm</string>
+    <string name="guide_pick_choose">Choose the manoeuvre</string>
+    <string name="guide_pick_confirm">Confirm</string>
+    <string name="guide_pick_cancel">Cancel</string>
+    <string name="guide_pick_stop">Stop the car to pick a space</string>
+    <string name="guide_pick_no_calibration">Camera calibration not loaded yet</string>
+    <string name="guide_unavailable">Guidance unavailable: space position uncertain</string>
+    <string name="guide_unavailable_detail">Stop and pick the space again</string>
+    <string name="guide_target_away">Space held · %1$s m</string>
 </resources>
