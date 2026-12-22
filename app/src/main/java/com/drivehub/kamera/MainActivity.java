@@ -250,20 +250,24 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     /** The picker is for a stopped car: above this, or with no speed reading, it does not open and closes. */
     private static final float SPOT_PICK_MAX_KMH = 10;
     private static final long SPOT_CHECK_MS = 500, GUIDE_FOLLOW_MS = 250;
-    private static final String RECEIVE_HARDKEY = "com.drivehub.kamera.permission.RECEIVE_HARDKEY";
     private boolean guideReverse;
 
-    /** The left wheel pad's left/right opens that side's camera on the picker (foreground only). */
+    /**
+     * The left wheel pad's left/right opens that side's camera on the picker (foreground only).
+     * No sender permission, like {@link #hardKeyCloseReceiver}: SystemUI does not hold one of ours,
+     * so requiring it dropped every press. A forged press can only open the picker on a stopped car
+     * with the Dev option on; nothing is guided until the driver confirms on the screen.
+     */
     private final BroadcastReceiver wheelPadReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent == null || !com.drivehub.kamera.parking.WheelPad.ACTION.equals(intent.getAction())) return;
-            if (!UiPrefs.isDevGuidedParkingEnabled(UiPrefs.getPrefs(context))) return;
             int code = hardKeyCode(intent);
-            int side = wheelPad.accept(code, SystemClock.elapsedRealtime());
+            boolean on = UiPrefs.isDevGuidedParkingEnabled(UiPrefs.getPrefs(context));
+            int side = on ? wheelPad.accept(code, SystemClock.elapsedRealtime()) : 0;
             // Until the car confirms what the pad sends, every key is written down with its extras.
             android.os.Bundle extras = intent.getExtras();
             DevRuntimeLog.add("WheelPad", "key " + code + " extras " + (extras == null ? "[]" : extras.keySet())
-                    + (side < 0 ? " -> left camera" : side > 0 ? " -> right camera" : ""));
+                    + (!on ? " (guided parking off)" : side < 0 ? " -> left camera" : side > 0 ? " -> right camera" : ""));
             if (side != 0) pickSpot(side < 0, "wheel");
         }
     };
@@ -602,8 +606,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
             ContextCompat.registerReceiver(this,hardKeyCloseReceiver,new IntentFilter(ACTION_HARD_KEY_CLOSE),
                     ContextCompat.RECEIVER_EXPORTED);
             ContextCompat.registerReceiver(this,wheelPadReceiver,
-                    new IntentFilter(com.drivehub.kamera.parking.WheelPad.ACTION),RECEIVE_HARDKEY,null,
-                    ContextCompat.RECEIVER_EXPORTED);
+                    new IntentFilter(com.drivehub.kamera.parking.WheelPad.ACTION),ContextCompat.RECEIVER_EXPORTED);
             ContextCompat.registerReceiver(this, parkingCloseReceiver,
                     new IntentFilter(SignalService.ACTION_CLOSE_PARKING), ContextCompat.RECEIVER_NOT_EXPORTED);
             ContextCompat.registerReceiver(this, parkCloseReceiver,

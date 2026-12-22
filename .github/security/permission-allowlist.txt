@@ -34,9 +34,6 @@ android.permission.ACCESS_FINE_LOCATION
 # --- Signature-level API permissions declared for other platform-signed apps ---
 # Exported PreviewTileService: one side-camera preview for a dashboard/card consumer.
 com.drivehub.kamera.permission.PREVIEW_TILE
-# Required from the sender of SystemUI's hard-key broadcast (wheel pad -> side camera spot pick):
-# the action is unprotected, so only a platform-signed sender is admitted.
-com.drivehub.kamera.permission.RECEIVE_HARDKEY
 
 # --- System-user capabilities (signature|privileged; granted by the platform key) ---
 # Vehicle signals (gear, lamps) read through the car service.
