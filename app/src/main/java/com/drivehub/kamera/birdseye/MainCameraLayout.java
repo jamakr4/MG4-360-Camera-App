@@ -17,6 +17,7 @@ import androidx.constraintlayout.widget.ConstraintLayout;
 import com.drivehub.kamera.R;
 import com.drivehub.kamera.parking.GuidedParkingView;
 import com.drivehub.kamera.parking.PdcOverlayView;
+import com.drivehub.kamera.parking.SpotPickerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,7 +26,9 @@ import java.util.Map;
 /** 540px wheelcam + 930px single camera + 450px birdseye, uniformly fitted.
  *  A double tap on a panel enlarges it over the whole window; another restores all three.
  *  While enlarged, two fingers zoom the image and one finger then moves it (not the 3D view,
- *  which has its own pinch, nor an active parking guide, which owns its touches). */
+ *  which has its own pinch, nor an active parking guide, which owns its touches).
+ *  With guided parking, a double tap on a side camera tile opens that side's space picker
+ *  instead ({@link #onSidePick}), which enlarges the main camera panel. */
 public final class MainCameraLayout extends ViewGroup {
     /** Panel filling the box, or -1 when all three are shown. */
     private int expanded = -1;
@@ -38,6 +41,8 @@ public final class MainCameraLayout extends ViewGroup {
     /** Unzoomed frame each zoomed view had from its own parent, and the zoomed one set here. */
     private final Map<View, int[]> baseFrames = new HashMap<>(), zoomedFrames = new HashMap<>();
     private final Map<ViewGroup, Boolean> clipping = new HashMap<>();
+    /** Left (true) or right tile double-tapped; returns true when it took the tap (picker opened or refused). */
+    public java.util.function.Predicate<Boolean> onSidePick;
 
     public MainCameraLayout(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -92,7 +97,19 @@ public final class MainCameraLayout extends ViewGroup {
     private void toggle(float x, float y) {
         View target = hit(this, x, y);
         if (target == null || ownsTaps(target, x - target.getLeft(), y - target.getTop())) return;
-        expanded = expanded >= 0 ? -1 : panel(target);
+        // The side panel's two tiles split at its middle (SideCameraPanel: 12-266 and 274-528 of 540).
+        if (expanded < 0 && panel(target) == 0 && onSidePick != null
+                && onSidePick.test(x - target.getLeft() < target.getWidth() / 2f)) return;
+        show(expanded >= 0 ? -1 : panel(target));
+    }
+    /** Enlarges the panel with this id over the whole window. */
+    public void enlarge(int id) {
+        for (int i = 0; i < getChildCount(); i++) if (getChildAt(i).getId() == id) show(panel(getChildAt(i)));
+    }
+    /** All three panels again. */
+    public void restore() { if (expanded >= 0) show(-1); }
+    private void show(int panel) {
+        expanded = panel;
         zoom.reset();
         // Hidden panels lose their surfaces, which stops their camera previews until restored.
         for (int i = 0; i < getChildCount(); i++) {
@@ -114,6 +131,7 @@ public final class MainCameraLayout extends ViewGroup {
     /** Buttons and an active parking guide keep their own taps. */
     private static boolean ownsTaps(View view, float x, float y) {
         if (view.isClickable() || view instanceof GuidedParkingView && ((GuidedParkingView) view).isGuiding()
+                || view instanceof SpotPickerView && ((SpotPickerView) view).isOpen()
                 || view instanceof BirdseyeView && ((BirdseyeView) view).ownsDoubleTap()) return true;
         if (!(view instanceof ViewGroup)) return false;
         ViewGroup group = (ViewGroup) view;
@@ -182,6 +200,7 @@ public final class MainCameraLayout extends ViewGroup {
     }
     private static boolean guiding(View view) {
         if (view instanceof GuidedParkingView) return ((GuidedParkingView) view).isGuiding();
+        if (view instanceof SpotPickerView) return ((SpotPickerView) view).isOpen();
         if (!(view instanceof ViewGroup)) return false;
         ViewGroup group = (ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) if (guiding(group.getChildAt(i))) return true;
