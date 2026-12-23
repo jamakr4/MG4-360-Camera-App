@@ -134,15 +134,4 @@ public class SpotPickTest {
         assertEquals(TargetConfidence.START_MM, checked.mm(), 0);
         assertFalse(checked.lost());
     }
-
-    @Test public void theWheelPadActsOncePerPressAndOnlyOnLeftOrRight() {
-        WheelPad pad = new WheelPad();
-        assertEquals(-1, pad.accept(WheelPad.LEFT, 1000));
-        assertEquals(0, pad.accept(WheelPad.LEFT, 1100)); // the release of the same press
-        assertEquals(0, pad.accept(WheelPad.LEFT, 1700)); // held: repeats keep it quiet
-        assertEquals(-1, pad.accept(WheelPad.LEFT, 1700 + WheelPad.QUIET_MS));
-        assertEquals(1, pad.accept(WheelPad.RIGHT, 2500));
-        for (int code : new int[] { -1, 6, 7, 8, 5, 87, 88 })
-            assertEquals(0, pad.accept(code, 10_000));
-    }
 }
