@@ -69,9 +69,10 @@ public final class ManoeuvreOdometry {
         } else if (!Float.isNaN(speedKmh)) {
             // shortcut: vehicle speed comes in whole km/h, so slow creeping is coarse; wheel speeds fix it if SAIC publishes them.
             v = Math.abs(speedKmh) / 3.6 * sign;
-            SteeringModel.Solution pose = steering.solve(steerDeg);
+            // How the car turns, not the OEM guideline radius (which under-turned by about 10 %).
+            double k = steering.motionCurvature(steerDeg);
             // Curvature is positive right per millimetre; heading is positive left.
-            yawRate = pose.valid ? -v * pose.curvaturePerMm * 1000 : 0;
+            yawRate = Double.isNaN(k) ? 0 : -v * k * 1000;
             if (v != 0)
                 source = "speed+steering";
         } else {

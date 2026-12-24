@@ -89,7 +89,8 @@ public class GuidedParkingTest {
 
     @Test public void aWallAcrossThePathLeavesNoClearPlan() {
         List<double[]> wall = new ArrayList<>();
-        for (double y = -6000; y <= 6000; y += 100)
+        // Long enough that no loop at the car's real radius (about 4 m) goes round its ends.
+        for (double y = -15000; y <= 15000; y += 100)
             wall.add(GuidePlanner.toCar(-1500, y));
         GuidePlanner.Plan plan = GuidePlanner.plan(-6000, 0, 0, wall);
         assertFalse(plan.clear);
