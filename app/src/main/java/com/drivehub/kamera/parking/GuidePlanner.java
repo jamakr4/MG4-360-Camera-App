@@ -18,13 +18,13 @@ import java.util.List;
 final class GuidePlanner {
     static final VehicleGeometry CAR = VehicleGeometry.MG4;
     static final double AXLE_Y = CAR.rearAxleY(0);
-    /** Rear-axle turning radius at 95 % of full lock: the driver never quite reaches the stop. */
-    static final double RADIUS_MM;
-    static {
-        SteeringModel model = new SteeringModel();
-        double k = Math.abs(model.solve(OemSteeringCurve.MAX_INPUT_DEGREES).curvaturePerMm);
-        RADIUS_MM = (1 / k - CAR.oemRadiusOffsetMm()) / 0.95;
-    }
+    /**
+     * Rear-axle turning radius at 95 % of full lock: the driver never quite reaches the stop. From
+     * the car's motion model (3.88 m at full lock, MG's published 10.6 m circle), not the OEM
+     * guideline radius: the earlier 3.27 m planned turns the car cannot make.
+     */
+    static final double RADIUS_MM =
+            1 / Math.abs(new SteeringModel().motionCurvature(OemSteeringCurve.MAX_INPUT_DEGREES)) / 0.95;
     /** Body clearance kept from every obstacle point. */
     static final double MARGIN_MM = 100;
     static final double STEP_MM = 100, CUSP_COST_MM = 1500, MAX_CANDIDATES = 24;
