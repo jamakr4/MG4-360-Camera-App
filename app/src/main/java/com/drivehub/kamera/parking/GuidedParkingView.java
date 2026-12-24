@@ -51,7 +51,6 @@ public final class GuidedParkingView extends FrameLayout {
     private static final double MAX_WORKER_SHARE = 0.10;
     /** Below this ground distance, a touch is a tap; above, a drawn space. */
     private static final double TAP_MM = 400;
-    private static final double ROTATE_STEP = Math.toRadians(5);
 
     private final Supplier<float[]> span;
     private final ParkingScene scene = new ParkingScene();
@@ -60,9 +59,10 @@ public final class GuidedParkingView extends FrameLayout {
             text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final DashPathEffect dashes;
     private final float d;
-    private final TextView toggle, pickLeft, pickRight;
-    private final LinearLayout menu;
-    private final TextView[] manoeuvreButtons = new TextView[GuideTarget.Manoeuvre.values().length];
+    private final TextView pickLeft, pickRight, stop;
+    private final LinearLayout picks;
+    /** Guided parking on in the options and the 2D view shown: the pick buttons are offered. */
+    private boolean offered;
 
     // Main thread.
     private boolean active, aids;
@@ -167,58 +167,31 @@ public final class GuidedParkingView extends FrameLayout {
         text.setColor(Color.WHITE);
         text.setTypeface(Typeface.DEFAULT_BOLD);
         text.setTextAlign(Paint.Align.CENTER);
-        toggle = button(context.getString(R.string.guide_toggle));
-        toggle.setContentDescription(context.getString(R.string.guide_toggle_description));
-        toggle.setOnClickListener(v -> setActive(!active));
-        LayoutParams toggleParams = new LayoutParams(Math.round(56 * d), Math.round(48 * d), Gravity.TOP | Gravity.START);
-        toggleParams.leftMargin = toggleParams.topMargin = Math.round(8 * d);
-        addView(toggle, toggleParams);
-        // The side cameras: where the space is picked; the top view only follows the manoeuvre.
+        // The side cameras are where the space is picked; the top view follows the manoeuvre.
+        // Driver-sized: two half-width buttons at the bottom, one stop button while guiding.
         pickLeft = button(context.getString(R.string.guide_pick_left));
         pickRight = button(context.getString(R.string.guide_pick_right));
         pickLeft.setContentDescription(context.getString(R.string.guide_pick_left_description));
         pickRight.setContentDescription(context.getString(R.string.guide_pick_right_description));
         pickLeft.setOnClickListener(v -> pickSide(true));
         pickRight.setOnClickListener(v -> pickSide(false));
-        TextView[] picks = { pickLeft, pickRight };
-        for (int i = 0; i < picks.length; i++) {
-            LayoutParams p = new LayoutParams(Math.round(56 * d), Math.round(48 * d), Gravity.TOP | Gravity.START);
-            p.leftMargin = Math.round((8 + 64 * (i + 1)) * d);
-            p.topMargin = toggleParams.topMargin;
-            addView(picks[i], p);
-            style(picks[i], false);
+        picks = new LinearLayout(context);
+        for (TextView b : new TextView[] { pickLeft, pickRight }) {
+            LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
+            half.leftMargin = half.rightMargin = Math.round(4 * d);
+            picks.addView(b, half);
         }
-        menu = new LinearLayout(context);
-        menu.setOrientation(LinearLayout.VERTICAL);
-        int[] labels = { R.string.guide_parallel, R.string.guide_perpendicular, R.string.guide_angled,
-                R.string.guide_u_turn };
-        for (GuideTarget.Manoeuvre m : GuideTarget.Manoeuvre.values()) {
-            TextView b = button(context.getString(labels[m.ordinal()]));
-            b.setOnClickListener(v -> choose(m));
-            manoeuvreButtons[m.ordinal()] = b;
-            menu.addView(b, item());
-        }
-        TextView left = button("⟲"), right = button("⟳");
-        left.setContentDescription(context.getString(R.string.guide_rotate_left));
-        right.setContentDescription(context.getString(R.string.guide_rotate_right));
-        left.setOnClickListener(v -> rotate(ROTATE_STEP));
-        right.setOnClickListener(v -> rotate(-ROTATE_STEP));
-        LinearLayout rotation = new LinearLayout(context);
-        rotation.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
-        rotation.addView(right, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
-        menu.addView(rotation, item());
-        LayoutParams menuParams = new LayoutParams(Math.round(112 * d), LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-        menuParams.leftMargin = Math.round(8 * d);
-        menuParams.topMargin = Math.round(64 * d);
-        addView(menu, menuParams);
-        menu.setVisibility(GONE);
+        LayoutParams picksParams = new LayoutParams(LayoutParams.MATCH_PARENT, Math.round(80 * d), Gravity.BOTTOM);
+        picksParams.leftMargin = picksParams.rightMargin = picksParams.bottomMargin = Math.round(4 * d);
+        addView(picks, picksParams);
+        picks.setVisibility(GONE);
+        stop = button(context.getString(R.string.guide_stop));
+        stop.setOnClickListener(v -> setActive(false));
+        LayoutParams stopParams = new LayoutParams(Math.round(240 * d), Math.round(72 * d), Gravity.TOP | Gravity.START);
+        stopParams.leftMargin = stopParams.topMargin = Math.round(8 * d);
+        addView(stop, stopParams);
+        stop.setVisibility(GONE);
         styleButtons();
-    }
-
-    private LinearLayout.LayoutParams item() {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(44 * d));
-        p.bottomMargin = Math.round(6 * d);
-        return p;
     }
 
     private TextView button(String label) {
@@ -226,16 +199,22 @@ public final class GuidedParkingView extends FrameLayout {
         b.setText(label);
         b.setGravity(Gravity.CENTER);
         b.setTextColor(Color.WHITE);
-        b.setTextSize(16);
+        b.setTextSize(20);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setSingleLine(true);
         return b;
     }
 
     private void styleButtons() {
-        style(toggle, active);
-        for (GuideTarget.Manoeuvre m : GuideTarget.Manoeuvre.values())
-            style(manoeuvreButtons[m.ordinal()], m == manoeuvre);
+        style(pickLeft, false);
+        style(pickRight, false);
+        style(stop, false);
+    }
+
+    /** The pick buttons before a manoeuvre, the stop button during one. */
+    private void showButtons() {
+        picks.setVisibility(offered && !active ? VISIBLE : GONE);
+        stop.setVisibility(offered && active ? VISIBLE : GONE);
     }
 
     private void style(TextView b, boolean selected) {
@@ -304,11 +283,10 @@ public final class GuidedParkingView extends FrameLayout {
         aids = UiPrefs.isDevReversingAidsEnabled(prefs);
         invalidate();
         boolean guide = available && UiPrefs.isDevGuidedParkingEnabled(prefs);
-        toggle.setVisibility(guide ? VISIBLE : GONE);
-        pickLeft.setVisibility(guide ? VISIBLE : GONE);
-        pickRight.setVisibility(guide ? VISIBLE : GONE);
+        offered = guide;
         if (!guide)
             setActive(false);
+        showButtons();
     }
 
     public void pause() {
@@ -375,8 +353,7 @@ public final class GuidedParkingView extends FrameLayout {
         active = value;
         if (onActiveChanged != null)
             onActiveChanged.accept(value);
-        menu.setVisibility(value ? VISIBLE : GONE);
-        styleButtons();
+        showButtons();
         if (value)
             start();
         else
@@ -388,19 +365,7 @@ public final class GuidedParkingView extends FrameLayout {
         manoeuvre = m;
         target = null;
         locked = false;
-        styleButtons();
         invalidate();
-    }
-
-    private void rotate(double by) {
-        double[] pose = targetPose();
-        if (pose == null)
-            return;
-        // Turn about the body centre, as the driver sees the box turn.
-        double[] c = GuideTarget.centre(pose);
-        double h = pose[2] + by, back = GuideTarget.centre(new double[] { 0, 0, h })[0],
-                side = GuideTarget.centre(new double[] { 0, 0, h })[1];
-        setTarget(new double[] { c[0] - back, c[1] - side, h });
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {

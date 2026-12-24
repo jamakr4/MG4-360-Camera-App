@@ -58,21 +58,21 @@ public final class SpotPickerView extends FrameLayout {
             TextView b = button(context.getString(labels[m.ordinal()]));
             b.setOnClickListener(v -> choose(m));
             manoeuvreButtons[m.ordinal()] = b;
-            bar.addView(b, item(104));
+            bar.addView(b, item(160));
         }
         TextView turnLeft = button("⟲"), turnRight = button("⟳");
         turnLeft.setContentDescription(context.getString(R.string.guide_rotate_left));
         turnRight.setContentDescription(context.getString(R.string.guide_rotate_right));
         turnLeft.setOnClickListener(v -> rotate(ROTATE_STEP));
         turnRight.setOnClickListener(v -> rotate(-ROTATE_STEP));
-        bar.addView(turnLeft, item(56));
-        bar.addView(turnRight, item(56));
+        bar.addView(turnLeft, item(80));
+        bar.addView(turnRight, item(80));
         TextView cancel = button(context.getString(R.string.guide_pick_cancel));
         cancel.setOnClickListener(v -> close(false));
-        bar.addView(cancel, item(104));
+        bar.addView(cancel, item(140));
         confirm = button(context.getString(R.string.guide_pick_confirm));
         confirm.setOnClickListener(v -> confirm());
-        bar.addView(confirm, item(150));
+        bar.addView(confirm, item(200));
         LayoutParams barParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         barParams.bottomMargin = Math.round(12 * d);
@@ -81,7 +81,7 @@ public final class SpotPickerView extends FrameLayout {
     }
 
     private LinearLayout.LayoutParams item(int widthDp) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.round(widthDp * d), Math.round(52 * d));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.round(widthDp * d), Math.round(80 * d));
         p.leftMargin = p.rightMargin = Math.round(3 * d);
         return p;
     }
@@ -91,7 +91,7 @@ public final class SpotPickerView extends FrameLayout {
         b.setText(label);
         b.setGravity(Gravity.CENTER);
         b.setTextColor(Color.WHITE);
-        b.setTextSize(16);
+        b.setTextSize(20);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setSingleLine(true);
         return b;
