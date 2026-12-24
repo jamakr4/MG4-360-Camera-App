@@ -417,8 +417,6 @@
     <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Loops Download/evsuite-replay.csv, else the newest recording, else a bundled sample, in place of the PDC sources. Only in P with the car still: never in R, N, D or while moving. Shows in the reverse companion.</string>
-    <string name="guide_toggle" translatable="false">P</string>
-    <string name="guide_toggle_description">Parking guide</string>
     <string name="guide_parallel">Parallel</string>
     <string name="guide_perpendicular">Bay</string>
     <string name="guide_angled">Angled</string>
@@ -438,8 +436,9 @@
     <string name="guide_wheel_more_left">more left</string>
     <string name="guide_wheel_more_right">more right</string>
     <string name="guide_moves">%1$d moves</string>
-    <string name="guide_pick_left" translatable="false">◀ P</string>
-    <string name="guide_pick_right" translatable="false">P ▶</string>
+    <string name="guide_pick_left">◀ Left space</string>
+    <string name="guide_pick_right">Right space ▶</string>
+    <string name="guide_stop">Stop guiding</string>
     <string name="guide_pick_left_description">Pick the space on the left camera</string>
     <string name="guide_pick_right_description">Pick the space on the right camera</string>
     <string name="guide_pick_hint_left">Left camera: swipe along the middle of the space</string>

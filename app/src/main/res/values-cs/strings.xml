@@ -416,7 +416,6 @@
     <string name="settings_dev_manoeuvre_replay">Přehrávání manévru</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Přehrát manévr</string>
     <string name="settings_dev_manoeuvre_replay_hint">Ve smyčce přehrává Download/evsuite-replay.csv, jinak nejnovější záznam, jinak přiložený vzorek, místo zdrojů PDC. Jen v P se stojícím autem: nikdy v R, N, D ani za jízdy. Zobrazuje se v doprovodu při couvání.</string>
-    <string name="guide_toggle_description">Parkovací asistent</string>
     <string name="guide_parallel">Podélné</string>
     <string name="guide_perpendicular">Kolmé</string>
     <string name="guide_angled">Šikmé</string>
@@ -436,6 +435,9 @@
     <string name="guide_wheel_more_left">více doleva</string>
     <string name="guide_wheel_more_right">více doprava</string>
     <string name="guide_moves">%1$d tahy</string>
+    <string name="guide_pick_left">◀ Místo vlevo</string>
+    <string name="guide_pick_right">Místo vpravo ▶</string>
+    <string name="guide_stop">Ukončit navádění</string>
     <string name="guide_pick_left_description">Vybrat místo na levé kameře</string>
     <string name="guide_pick_right_description">Vybrat místo na pravé kameře</string>
     <string name="guide_pick_hint_left">Levá kamera: přejeďte prstem středem místa</string>

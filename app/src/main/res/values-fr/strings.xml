@@ -339,7 +339,6 @@
     <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_hint">Rejoue en boucle Download/evsuite-replay.csv, sinon le dernier enregistrement, sinon un exemple fourni, à la place des radars. Seulement en P, voiture à l\'arrêt : jamais en R, N, D ni en mouvement. S\'affiche dans le compagnon de marche arrière.</string>
-    <string name="guide_toggle_description">Guidage de stationnement</string>
     <string name="guide_parallel">Créneau</string>
     <string name="guide_perpendicular">Bataille</string>
     <string name="guide_angled">Épi</string>
@@ -359,6 +358,9 @@
     <string name="guide_wheel_more_left">encore à gauche</string>
     <string name="guide_wheel_more_right">encore à droite</string>
     <string name="guide_moves">%1$d manœuvres</string>
+    <string name="guide_pick_left">◀ Place gauche</string>
+    <string name="guide_pick_right">Place droite ▶</string>
+    <string name="guide_stop">Arrêter le guidage</string>
     <string name="guide_pick_left_description">Choisir la place sur la caméra gauche</string>
     <string name="guide_pick_right_description">Choisir la place sur la caméra droite</string>
     <string name="guide_pick_hint_left">Caméra gauche : glissez le long du milieu de la place</string>
