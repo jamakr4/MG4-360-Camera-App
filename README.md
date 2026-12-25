@@ -146,6 +146,8 @@ A community camera mod for the MG4 EV (AAOS 9, pre-2026 facelift), featuring liv
 
 ## Installation Instructions
 
+Each release has two APKs. `…-release.apk` checks for updates and can install them from the Update tab. `…-stable.apk` has no updater at all: it only changes when you install a new APK yourself. Both are signed with the same key, so you can switch from one to the other with `adb install -r`.
+
 <details>
 <summary><strong>Install via ADB</strong></summary>
 
