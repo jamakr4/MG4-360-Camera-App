@@ -705,12 +705,12 @@ public class SignalService extends Service {
         syncReverseCompanion();
     }
 
-    /** Only while the OEM rear view owns the cameras: R with Allow OEM, and the Dev switch on. */
+    /** Only while the OEM rear view owns the cameras: R with Allow OEM, and the Parking setting on. */
     private void syncReverseCompanion() {
         if (reverseCompanion == null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         reverseCompanion.update(currentGear == REVERSE_GEAR_VALUE && UiPrefs.shouldYieldToOem(prefs)
-                && UiPrefs.isDevReverseCompanionEnabled(prefs));
+                && UiPrefs.isReverseCompanionEnabled(prefs));
     }
 
     private boolean isOemCoexistActive() {
@@ -725,11 +725,11 @@ public class SignalService extends Service {
         if (oemCoexistPrefListener != null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         oemCoexistPrefListener = (sp, key) -> {
+            if (UiPrefs.KEY_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
             if (UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED.equals(key)) {
                 if (Looper.myLooper() == mainHandler.getLooper()) maintainCarApiListener();
                 else mainHandler.post(carConnectionRunnable);
             }
-            if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
             if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key)
                     || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) {
                 mainHandler.post(this::applyOemCoexistState);
