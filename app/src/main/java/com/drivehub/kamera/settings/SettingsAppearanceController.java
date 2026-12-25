@@ -20,6 +20,7 @@ import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -53,6 +54,8 @@ public final class SettingsAppearanceController {
         int accentColor = UiPrefs.getAccentColorInt(UiPrefs.getPrefs(activity));
         styleMainActionButton(activity.findViewById(R.id.btnTriggerEventSave), accentColor);
         styleMainActionButton(activity.findViewById(R.id.btnRecordTestClip), accentColor);
+        styleMainActionButton(activity.findViewById(R.id.btnTrailerReset), accentColor);
+        styleMainActionButton(activity.findViewById(R.id.btnTowZoom), accentColor);
     }
 
     void bindSettingsAppearance(
@@ -325,7 +328,7 @@ public final class SettingsAppearanceController {
         );
     }
 
-    private void styleMainActionButton(Button button, int accentColor) {
+    private void styleMainActionButton(View button, int accentColor) {
         if (button == null) {
             return;
         }
@@ -354,7 +357,11 @@ public final class SettingsAppearanceController {
                 }
         );
         button.setBackgroundTintList(tint);
-        button.setTextColor(textTint);
+        if (button instanceof TextView) {
+            ((TextView) button).setTextColor(textTint);
+        } else if (button instanceof ImageView) {
+            ((ImageView) button).setImageTintList(textTint);
+        }
     }
 
     private int blendWithBlack(int color, float amount) {

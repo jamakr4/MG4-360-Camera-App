@@ -18,6 +18,8 @@ import com.drivehub.kamera.dev.DevRuntimeLog;
 import com.drivehub.kamera.dev.SystemPerformanceOverlay;
 import com.drivehub.kamera.helper.app.NotificationChannelHelper;
 import com.drivehub.kamera.helper.vehiclesensors.SystemPropertiesHelper;
+import com.drivehub.kamera.helper.vehiclesensors.CarApiFactory;
+import com.drivehub.kamera.helper.vehiclesensors.CarServiceConnection;
 import com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader;
 import com.drivehub.kamera.settings.UiPrefs;
 
@@ -25,6 +27,8 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -40,9 +44,7 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 
 /**
  * Observes gear and turn-signal state independently:
@@ -61,7 +63,7 @@ public class SignalService extends Service {
     private static final long HAZARD_TRIGGER_COOLDOWN_MS = 30_000L;
     private static final long LANE_CHANGE_SPEED_POLL_MS = 250L;
 
-    private static final int TURN_PROP_ID = 0x21409326;
+    private static final long CAR_CONNECTION_CHECK_MS = 2_000L;
     private static final int HAZARD_LIGHTS_STATE_PROP_ID = 0x11400e03;
     private static final int HAZARD_LIGHTS_SWITCH_PROP_ID = 0x11400e13;
     /** Gear value reported by {@code arcsoft.avm.mCurCarGear} when reverse is engaged. */
@@ -91,6 +93,7 @@ public class SignalService extends Service {
 
     private static volatile SignalService sInstance;
 
+    private com.drivehub.kamera.tow.TrailerRuntime trailerRuntime;
     private IpkCameraOverlay ipkRearview;
 
     private void hideCameraOverlays() {
@@ -100,13 +103,15 @@ public class SignalService extends Service {
 
     private Object car;
     private AmbientBrightnessService ambientBrightness;
-    private Object lampManager;
-    private Object lampCallbackProxy;
+    private CarTurnSignalSource turnLampSource;
+    private String lastTurnLampSourceState = "";
+    private final Runnable carConnectionRunnable = this::maintainCarApiListener;
     private android.content.BroadcastReceiver debugBroadcastReceiver;
 
     private HandlerThread pollThread;
     private Handler pollHandler;
     private volatile boolean polling;
+    private volatile int pollGeneration;
     private HandlerThread oemLifecycleThread;
     private Handler oemLifecycleHandler;
     private volatile boolean oemLifecycleMonitoring;
@@ -167,7 +172,7 @@ public class SignalService extends Service {
                 currentMode = -1;
                 // CarLampManager may only send changes. Read a fresh sample ourselves
                 // so a stationary car does not need another indicator or gear event.
-                int lamp = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarTurnLamp", 0);
+                int lamp = readTurnLampNow();
                 onVehicleStateSample(lamp, gear, SystemClock.elapsedRealtime());
                 DevRuntimeLog.add("SignalService", "OEM closed => display decision restored with fresh vehicle state");
                 return;
@@ -520,6 +525,7 @@ public class SignalService extends Service {
     public void onCreate() {
         super.onCreate();
         sInstance = this;
+        trailerRuntime=new com.drivehub.kamera.tow.TrailerRuntime(this);
         reverseForeground=new ReverseForegroundController(this,mainHandler,
                 ()->!UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(this))&&!CameraProbe.isOemCameraAccessBlocked(),
                 job->{Handler worker=oemLifecycleHandler;return worker!=null&&worker.post(job);},
@@ -569,11 +575,7 @@ public class SignalService extends Service {
 
         syncPerformanceOverlayState();
 
-        boolean carOk = tryStartCarApiListener();
-        if (!carOk) {
-            Log.w(TAG, "Car API listener unavailable, falling back to system property polling.");
-            startPropertyPollingFallback();
-        }
+        startCarApiListener();
         updateOverlayDecision();
         if (externalSnapshot) parkingSnapshot.startExternal(getApplicationContext());
         return START_STICKY;
@@ -588,78 +590,95 @@ public class SignalService extends Service {
         }
     }
 
-    private boolean tryStartCarApiListener() {
-        try {
-            Class<?> carClass = Class.forName("android.car.Car");
-            Method createCar = carClass.getMethod("createCar", Context.class);
-            car = createCar.invoke(null, this);
-            if (car == null) return false;
-
-            Method connect = carClass.getMethod("connect");
-            connect.invoke(car);
-
-            Method getCarManager = carClass.getMethod("getCarManager", String.class);
-            lampManager = getCarManager.invoke(car, "lamp");
-            if (lampManager == null) return false;
-
-            Class<?> cbInterface = Class.forName("android.car.hardware.CarLampManager$CarLampEventCallback");
-            lampCallbackProxy = Proxy.newProxyInstance(
-                    cbInterface.getClassLoader(),
-                    new Class[]{cbInterface},
-                    new LampCallbackHandler()
-            );
-
-            Method register = lampManager.getClass().getMethod("registerCallback", cbInterface);
-            register.invoke(lampManager, lampCallbackProxy);
-            Log.i(TAG, "CarLampManager callback registered.");
-            return true;
-        } catch (Throwable t) {
-            Log.w(TAG, "tryStartCarApiListener failed: " + t);
-            return false;
-        }
+    private void startCarApiListener() {
+        if (turnLampSource != null) return;
+        ServiceConnection observer = new ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName name, IBinder service) {
+                mainHandler.post(carConnectionRunnable);
+            }
+            @Override public void onServiceDisconnected(ComponentName name) {
+                mainHandler.post(carConnectionRunnable);
+            }
+        };
+        CarServiceConnection connection = new CarServiceConnection(() -> {
+            car = CarApiFactory.create(this, observer);
+            return car;
+        }, SystemClock::elapsedRealtime);
+        turnLampSource = new CarTurnSignalSource(connection, mainHandler::post, (lamp, sampledAt) -> {
+            int gear = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarGear", currentGear);
+            onVehicleStateSample(lamp, gear, sampledAt);
+        }, SystemClock::elapsedRealtime, this::maintainCarApiListener);
+        maintainCarApiListener();
     }
 
-    private class LampCallbackHandler implements InvocationHandler {
-        @Override
-        public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-            if (method == null) return null;
-            String name = method.getName();
-            if (!"onChangeEvent".equals(name) || args == null || args.length < 1 || args[0] == null) {
-                return null;
-            }
-            Object carPropertyValue = args[0];
-            int propId = readIntMethod(carPropertyValue, "getPropertyId", Integer.MIN_VALUE);
-            if (propId != TURN_PROP_ID) return null;
-
-            Object valueObj = carPropertyValue.getClass().getMethod("getValue").invoke(carPropertyValue);
-            int lamp = (valueObj instanceof Integer) ? (Integer) valueObj : Integer.MIN_VALUE;
-            final int gear = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarGear", 0);
-            final long sampledAtMs = SystemClock.elapsedRealtime();
-            mainHandler.post(() -> onVehicleStateSample(lamp, gear, sampledAtMs));
-            return null;
+    private void maintainCarApiListener() {
+        mainHandler.removeCallbacks(carConnectionRunnable);
+        if (turnLampSource == null) return;
+        boolean subscribed = turnLampSource.refresh();
+        boolean allowPolling = UiPrefs.isDevSignalPollingEnabled(UiPrefs.getPrefs(this));
+        if (subscribed || !allowPolling) stopPropertyPollingFallback();
+        else startPropertyPollingFallback();
+        if (!subscribed && !allowPolling && currentLamp != TurnSignal.OFF.getValue()) {
+            // No active source: clear a previously polled/callback signal instead of retaining it forever.
+            onVehicleStateSample(TurnSignal.OFF.getValue(), currentGear, SystemClock.elapsedRealtime());
         }
+        String state = subscribed ? "CarLampManager callback"
+                : (allowPolling ? "System property fallback: " : "Polling disabled; callback unavailable: ")
+                        + turnLampSource.state();
+        if (!state.equals(lastTurnLampSourceState)) {
+            lastTurnLampSourceState = state;
+            Log.i(TAG, "Turn signal source: " + state);
+            DevRuntimeLog.add(TAG, "Turn signal source: " + state);
+        }
+        // Connection watchdog only: a healthy subscription does not reread the lamp value.
+        mainHandler.postDelayed(carConnectionRunnable, CAR_CONNECTION_CHECK_MS);
+    }
+
+    private int readTurnLampNow() {
+        Integer direct = turnLampSource == null ? null : turnLampSource.readCurrent();
+        if (direct != null) return direct;
+        return UiPrefs.isDevSignalPollingEnabled(UiPrefs.getPrefs(this))
+                ? SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarTurnLamp", currentLamp) : currentLamp;
     }
 
     private void startPropertyPollingFallback() {
+        if (!UiPrefs.isDevSignalPollingEnabled(UiPrefs.getPrefs(this))) return;
         if (pollThread != null) return;
         pollThread = new HandlerThread("SignalPollThread");
         pollThread.start();
         pollHandler = new Handler(pollThread.getLooper());
+        final Handler worker = pollHandler;
+        final int token = ++pollGeneration;
         polling = true;
-        pollHandler.post(new Runnable() {
+        worker.post(new Runnable() {
             @Override
             public void run() {
-                if (!polling) return;
+                if (!polling || token != pollGeneration
+                        || !UiPrefs.isDevSignalPollingEnabled(UiPrefs.getPrefs(SignalService.this))) return;
                 final int lamp = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarTurnLamp", 0);
                 final int gear = SystemPropertiesHelper.getInt("arcsoft.avm.mCurCarGear", 0);
                 final long sampledAtMs = SystemClock.elapsedRealtime();
                 mainHandler.post(() -> {
-                    if (!polling) return;
+                    if (!polling || token != pollGeneration
+                            || !UiPrefs.isDevSignalPollingEnabled(UiPrefs.getPrefs(SignalService.this))) return;
                     onVehicleStateSample(lamp, gear, sampledAtMs);
                 });
-                pollHandler.postDelayed(this, readNextPollingDelayMs(lamp));
+                if (polling && token == pollGeneration) worker.postDelayed(this, readNextPollingDelayMs(lamp));
             }
         });
+    }
+
+    private void stopPropertyPollingFallback() {
+        polling = false;
+        ++pollGeneration;
+        if (pollHandler != null) {
+            pollHandler.removeCallbacksAndMessages(null);
+            pollHandler = null;
+        }
+        if (pollThread != null) {
+            pollThread.quitSafely();
+            pollThread = null;
+        }
     }
 
     private void onVehicleStateSample(int lamp, int gear, long sampledAtMs) {
@@ -706,6 +725,10 @@ public class SignalService extends Service {
         if (oemCoexistPrefListener != null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         oemCoexistPrefListener = (sp, key) -> {
+            if (UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED.equals(key)) {
+                if (Looper.myLooper() == mainHandler.getLooper()) maintainCarApiListener();
+                else mainHandler.post(carConnectionRunnable);
+            }
             if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
             if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key)
                     || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) {
@@ -851,15 +874,6 @@ public class SignalService extends Service {
             setOemAvmActive(this, false);
             RecordingService.resumeAfterOemRequest(this);
         }
-    }
-
-    private int readIntMethod(Object target, String methodName, int def) {
-        try {
-            Object o = target.getClass().getMethod(methodName).invoke(target);
-            if (o instanceof Integer) return (Integer) o;
-        } catch (Throwable ignored) {
-        }
-        return def;
     }
 
     private String readHazardDebugText() {
@@ -1474,6 +1488,7 @@ public class SignalService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if(trailerRuntime!=null){trailerRuntime.close();trailerRuntime=null;}
         if (ambientBrightness != null) ambientBrightness.close();
         if (systemPerformanceOverlay != null) {
             systemPerformanceOverlay.stop();
@@ -1490,31 +1505,13 @@ public class SignalService extends Service {
             }
             debugBroadcastReceiver = null;
         }
-        try {
-            if (lampManager != null && lampCallbackProxy != null) {
-                Method unregister = lampManager.getClass()
-                        .getMethod("unregisterCallback", lampCallbackProxy.getClass().getInterfaces()[0]);
-                unregister.invoke(lampManager, lampCallbackProxy);
-            }
-        } catch (Throwable ignored) {
+        if (turnLampSource != null) {
+            turnLampSource.close();
+            turnLampSource = null;
         }
-
-        try {
-            if (car != null) {
-                Method disconnect = car.getClass().getMethod("disconnect");
-                disconnect.invoke(car);
-            }
-        } catch (Throwable ignored) {
-        }
-
-        polling = false;
-        if (pollHandler != null) {
-            pollHandler.removeCallbacksAndMessages(null);
-        }
-        if (pollThread != null) {
-            pollThread.quitSafely();
-            pollThread = null;
-        }
+        car = null;
+        mainHandler.removeCallbacks(carConnectionRunnable);
+        stopPropertyPollingFallback();
         stopOemLifecycleMonitor();
         if(reverseForeground!=null){reverseForeground.close();reverseForeground=null;}
         if (takeoverManager != null) { takeoverManager.close(); takeoverManager = null; }

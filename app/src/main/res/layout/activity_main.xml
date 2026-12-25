@@ -44,6 +44,18 @@
             app:layout_constraintStart_toStartOf="@id/surfaceView" app:layout_constraintEnd_toEndOf="@id/surfaceView"
             app:layout_constraintTop_toTopOf="@id/surfaceView" app:layout_constraintBottom_toBottomOf="@id/surfaceView" />
 
+        <com.drivehub.kamera.tow.TrailerOverlayView android:id="@+id/trailerOverlay"
+            android:layout_width="0dp" android:layout_height="0dp"
+            app:layout_constraintStart_toStartOf="@id/surfaceView" app:layout_constraintEnd_toEndOf="@id/surfaceView"
+            app:layout_constraintTop_toTopOf="@id/surfaceView" app:layout_constraintBottom_toBottomOf="@id/surfaceView" />
+        <Button android:id="@+id/btnTrailerReset" style="@style/SideCameraModeButton"
+            android:layout_width="0dp" android:layout_height="0dp"
+            android:text="@string/trailer_reset" android:textColor="@android:color/white"
+            android:background="@drawable/bg_recording_test_button"
+            android:ellipsize="end" android:visibility="gone"
+            android:layout_marginStart="16dp" android:layout_marginBottom="16dp"
+            app:layout_constraintStart_toStartOf="parent" app:layout_constraintBottom_toTopOf="@id/btnTriggerEventSave" />
+
         <TextView android:id="@+id/pdcStatus" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:background="@drawable/bg_pdc_status" android:textColor="#FFFFFF" android:textSize="18sp"
             android:gravity="center" app:layout_constrainedWidth="true"
@@ -157,6 +169,30 @@
                 android:singleLine="true" />
 
         </RelativeLayout>
+
+        <TextView android:id="@+id/trailerStatus" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:background="@drawable/bg_pdc_status" android:textColor="#FFFFFF" android:textSize="18sp"
+            android:gravity="center" app:layout_constrainedWidth="true"
+            android:paddingStart="14dp" android:paddingEnd="14dp"
+            android:paddingTop="8dp" android:paddingBottom="8dp"
+            android:maxLines="2" android:ellipsize="end" android:visibility="gone"
+            android:layout_marginTop="12dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
+            app:layout_goneMarginTop="16dp"
+            android:accessibilityLiveRegion="polite"
+            app:layout_constraintTop_toBottomOf="@id/bg_tishi"
+            app:layout_constraintStart_toStartOf="@id/surfaceView" app:layout_constraintEnd_toEndOf="@id/surfaceView" />
+
+        <ImageButton
+            android:id="@+id/btnTowZoom"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:layout_marginEnd="16dp" android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_recording_test_button"
+            android:contentDescription="@string/tow_mode_normal_view"
+            android:src="@drawable/ic_zoom_out_material"
+            android:scaleType="fitCenter" android:padding="12dp"
+            android:visibility="gone" app:tint="@android:color/white"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintBottom_toTopOf="@id/btnTriggerEventSave" />
 
         <Button
             android:id="@+id/btnTriggerEventSave"
