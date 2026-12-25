@@ -730,7 +730,6 @@ public class SignalService extends Service {
                 if (Looper.myLooper() == mainHandler.getLooper()) maintainCarApiListener();
                 else mainHandler.post(carConnectionRunnable);
             }
-            if (UiPrefs.KEY_DEV_REVERSE_COMPANION.equals(key)) mainHandler.post(this::syncReverseCompanion);
             if (UiPrefs.KEY_OEM_TAKEOVER_YIELD.equals(key) || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key)
                     || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) {
                 mainHandler.post(this::applyOemCoexistState);
