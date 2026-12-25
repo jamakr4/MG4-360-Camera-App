@@ -280,6 +280,8 @@ public final class MainCameraLayout extends ViewGroup {
         if (panel != expanded) return g.panels[panel];
         int w = getMeasuredWidth() - getPaddingLeft() - getPaddingRight(), h = getMeasuredHeight() - getPaddingTop() - getPaddingBottom();
         if (child instanceof BirdseyeView) return new int[]{0, 0, w, h};
+        // The space picker keeps the image's shape (the surface's own ratio) and puts its buttons beside it.
+        if (child.getId() == R.id.mainCameraPanel && guiding(child)) return new int[]{0, 0, w, h};
         double s = Math.min(w / (double) REFERENCE_WIDTH[panel], h / 640.0);
         int pw = (int) Math.round(REFERENCE_WIDTH[panel] * s), ph = (int) Math.round(640 * s);
         return new int[]{(w - pw) / 2, (h - ph) / 2, (w - pw) / 2 + pw, (h - ph) / 2 + ph};
