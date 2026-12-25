@@ -123,6 +123,7 @@ A community camera mod for the MG4 EV (AAOS 9, pre-2026 facelift), featuring liv
 
 <h2 align="center">Many other cool features!</h2>
 
+- **TowMode**: zoom in on the tow-bar area with the rear camera. Choose **On / Off / Auto**; Auto follows the MG towing mode. An on-screen button switches between the hitching zoom and normal rear view. PDC polling and overlays pause while the MG towing mode is active. Trailer guidance adds a shared axle-centre path in the rear camera, 2D and 3D, with adjustable geometry, an aligned reset and a model-based articulation warning.
 - **OEM 360 AVM coexistence**: can briefly yield camera access so the stock reverse/360 view still opens when needed.
 - **Full Screen**: the app hides the (side) navigationbar and also the top bar on demand to get extra space.
 - **External trigger support**: send `com.drivehub.kamera.action.TRIGGER_DASHCAM_EVENT` from ADB or another app to save an event clip. Compatible [MG4Control](https://github.com/SliDeeN/MG4Control) versions also support direct `App function` shortcuts for **Save dashcam event**, **Save parking snapshot**, **Toggle digital rearview**, and **Toggle IPK rearview Wide/Normal**.
@@ -226,7 +227,22 @@ The app uses the full screen width, with the SAIC side navigation hidden in the 
 
 The main screen has a left camera panel, the single-camera preview in the center, and an experimental **2D/3D surround view** on the right. Select **Wheels** for four wheel close-ups (front wheels above, rear wheels below), or **Sides** for two tall side views. The selected mode is saved.
 
+**Parking → Main view → TowMode** offers **On / Off / Auto**, saved with **Auto** as the default. On enlarges the lower middle of the rear main-camera image by 2× to show the tow-bar area, including when the rear camera is selected manually outside reverse. Auto reads the MG towing mode; if its status is unavailable or stale, the normal camera view returns. This setting only changes our camera view and never switches the vehicle towing mode. Rear PDC graphics follow the zoom; recordings, Digital Rearview and surround/side views keep their existing framing. Tow-ball visibility still needs validation on a vehicle with a fitted tow bar.
+
 In reverse, rear PDC reads all four sectors together from the OEM system property `arcsoft.avm.mPdcBackObsShow`, with minimum distance from `arcsoft.avm.mBackObsClosestDistance` and status from `arcsoft.avm.ID_PDC_FRONT_REAR_STS`. An unknown or invalid sector hides only its own bar; valid sectors remain visible. Missing minimum distance retains the existing estimated level positions. These properties depend on the stock `CarManagerServer` publishing vehicle data.
+
+While TowMode is active in the rear main view, a Material Symbols button above the recording buttons switches between the hitching zoom and the normal view. The choice is retained through backgrounding and screen rotation for the current camera session. Opening a new camera session, changing On/Off/Auto, or switching the MG towing mode from on to off restores the initial zoom choice. The button changes neither the saved TowMode selection nor the MG towing/PDC state.
+
+Trailer guidance activates automatically with TowMode and draws a single predicted trailer-axle centreline in the rear main image and both surround views. **Trailer geometry** expands to two measurements: bumper to hitch-ball centre (default **90 mm**) and hitch socket to trailer axle (default **2150 mm**). The fixed **741 mm** MG4 rear overhang is always added to the first measurement, giving `a = 831 mm` by default. Only measure and enter the extra hitch overhang. The MG4 wheelbase is 2705 mm. This is a centreline, not a trailer-width or body-clearance envelope. TowMode temporarily uses the wide 2D field of view so the trailer axle is visible; the saved normal/wide preference is preserved. The 3D orbit initially frames the car and predicted path together, while retaining manual orbit and zoom. Portions outside the current view are clipped.
+
+Straighten the car and trailer, stop, and press **Reset trailer angle** in the image. This declares the current hitch angle to be zero. The shared estimator continues in `SignalService` while the camera is closed and through forward/reverse changes. Restarting the process, losing motion coverage, changing dimensions, or deactivating TowMode invalidates the estimate; the line and warning stay hidden until fresh data and another aligned reset. Stale camera frames also suppress the line. The hitching zoom button remains independent of the estimate.
+
+Motion reuses the existing Dashcam integration: `SignalService` samples `arcsoft.avm.mCurCarSpeed` together with gear through `VehicleSpeedReader.readSpeedKmhOrNaN()`. The nonnegative km/h value is converted to m/s, with D positive and R negative. No additional speed permission or sensor subscription is needed. Missing or stale worker samples, unknown gear, and nonzero speed in P/N invalidate the estimate; unavailable speed is never treated as zero. The OEM may truncate the property to whole km/h, so very slow creeping can be missed and increase drift. Sample age describes our property read, not an OEM sensor timestamp, so a stopped publisher cannot be detected from age alone. The developer status includes the source speed, gear, signed speed and read age.
+
+The single-trailer model integrates `dφ/ds = -sin(φ)/b - κ(1 + a cos(φ)/b)` from signed travel and the existing MG4 steering curvature, then predicts four metres at the current curvature. The on-screen warning uses configured dimensions and the steering model’s actual curvature limits: it warns in reverse when even the best permitted countersteer still increases the estimated absolute hitch angle. Without a hitch-angle sensor the estimate drifts; neither the line nor the warning detects the real physical collision boundary.
+
+The **Birdseye debug activity** includes trailer activation, aligned reset, deterministic 0.5 m steps, a simulated data gap, the same geometry editor and rear/2D/3D previews. Private recorded camera sets use their matching calibration; synthetic previews remain labelled as synthetic. Manual simulation does not alter the live estimator. Switching to live inputs reads the service snapshot and exposes sensor diagnostics.
+
 
 Under **Parking → MG4 vehicle color**, eight color circles select the pre-rendered vehicle graphic (white, grey, black, red, orange, blue, silver or matte Hunter Green). The selection is saved and applies immediately to the Birdseye view.
 
@@ -305,6 +321,8 @@ Version 0.8.22 also repairs an orphaned disabled OEM receiver when Allow OEM is 
 <summary><strong>Indicator Cam</strong></summary>
 
 The indicator camera opens automatically when you activate the left or right turn signal.
+
+On SAIC firmware, the service subscribes to `CarLampManager` after the asynchronous Car connection is ready and reads `ID_DIRCN_IND_LAMP` (`0x21409326`) once to initialize its cached state. Subsequent signal changes arrive through callbacks; no periodic turn-signal reads run while this subscription is healthy. A connection watchdog retries unavailable/disconnected APIs, using the existing system-property polling only as a fallback. Gear, OEM lifecycle and speed monitoring remain independent. Reverse retains priority, and the configured speed rule and hide timing apply to callback events too; the OEM app's fixed below-15 km/h launch rule is not applied to our lane-change camera.
 
 To use it:
 
@@ -649,7 +667,7 @@ A hidden Dev tab exposes lower-level tuning knobs. To unlock it, open Settings a
 - **Parking: wheel alignment** provides a separate **basic** angle field for each axle, from −180° to +180°. The value applies to the left wheel view; the right view uses the opposite angle. Decimal points and commas are accepted. Each adjacent **Reset** button restores only that axle's default (+16.5° front, −45° rear). Choose **none**, **basic** or **advanced** independently for each axle under `Parking`; these custom angles affect basic and the fallback when advanced is unavailable.
 - **Performance overlay** shows system and app CPU and RAM usage, system load, and temperature in the top-left corner until disabled.
 - **Factory camera recordings** lists and exports existing captures from the SAIC 360 camera app to the `avm/` folder in the selected dashcam storage location. The factory app's hidden recorder can produce raw camera images and H.264 video; this tool only reads and exports existing files and does not start the recorder.
-- **Polling rates** for idle, turn-signal-active, and Android Auto / CarPlay foreground scenarios.
+- **Polling rates** for the turn-signal fallback (idle and signal-active), and Android Auto / CarPlay foreground scenarios. **Turn-signal polling (fallback)** can disable the fallback completely for callback-only operation; the saved switch takes effect immediately, including while the service is running. It is enabled by default and restored by **Reset defaults**. When off, an unavailable callback leaves signal-camera automation inactive and clears the previous signal state; callback reconnection continues. Gear, speed and OEM monitoring remain independent. Turn-signal rates do not apply while the CarLampManager callback is connected.
 - **OEM 360 speed limit** controls above which speed OEM camera launch requests are ignored; `0` limits coexistence to standstill.
 - **Overlay safe area** so the tile overlay cannot be dragged into the top system region.
 - **Dashcam retention** for rolling clips and saved event counts.

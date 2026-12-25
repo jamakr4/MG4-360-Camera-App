@@ -24,7 +24,9 @@ public class CameraGuidelinesTest {
                     for(int pair=0;pair<2;pair++) {
                         List<PdcBars.Bar> source=direction==WheelGuides.Direction.FORWARD
                                 ?guides.clearanceLines(pose,125,-300,direction,widths[pair],type)
-                                :guides.rearLines(pose,125,-300,widths[pair],CameraGuidelines.DEFAULT_REVERSE_REACH_M*1000.0);
+                                :type==WheelGuides.Geometry.AXLES
+                                        ?guides.rearLines(pose,125,-300,widths[pair],CameraGuidelines.DEFAULT_REVERSE_REACH_M*1000.0)
+                                        :guides.outerLines(pose,125,-300,direction,widths[pair],type);
                         for(int side=0;side<2;side++) {
                             PdcBars.Bar line=actual.get(pair*2+side);
                             assertEquals(pair==0?0x66FFFFFF:0xFFFFFFFF,line.color);
@@ -61,9 +63,9 @@ public class CameraGuidelinesTest {
             for(WheelGuides.Geometry type:WheelGuides.Geometry.values()) {
                 List<PdcBars.Bar> straight=camera.lines(model.solve(0),125,-300,direction,type);
                 assertEquals(4,straight.size());
-                double farY=-300+(direction==WheelGuides.Direction.REVERSE
+                double farY=-300+(direction==WheelGuides.Direction.REVERSE&&type==WheelGuides.Geometry.AXLES
                         ?VehicleGeometry.MG4.lengthMm/2+CameraGuidelines.DEFAULT_REVERSE_REACH_M*1000.0
-                        :-(type==WheelGuides.Geometry.FRONT_BUMPER?5143.5:5243.5));
+                        :(direction==WheelGuides.Direction.FORWARD?-1:1)*(type==WheelGuides.Geometry.FRONT_BUMPER?5143.5:5243.5));
                 for(int side=0;side<2;side++) {
                     int sign=side==0?-1:1;
                     PdcBars.Bar body=straight.get(side),mirror=straight.get(side+2);
@@ -78,15 +80,19 @@ public class CameraGuidelinesTest {
                 }
             }
     }
-    @Test public void geometrySelectionChangesTheForwardPairsOnlyAtBothLocks() {
+    /** Body mode follows the body envelope in R too (as on main); only axle mode uses the rear-axle traces. */
+    @Test public void geometrySelectionChangesBothPairsAtBothLocksAndInBothDirections() {
         for(WheelGuides.Direction direction:WheelGuides.Direction.values())
             for(float angle:new float[]{-516.95f,516.95f}) {
                 SteeringModel.Solution pose=model.solve(angle);
                 List<PdcBars.Bar> axles=camera.lines(pose,0,0,direction,WheelGuides.Geometry.AXLES);
                 List<PdcBars.Bar> bumper=camera.lines(pose,0,0,direction,WheelGuides.Geometry.FRONT_BUMPER);
+                // In R the inside trace is the rear-axle inside corner in both modes; the outside
+                // body edge (front-corner swing) is what tells them apart.
+                int outside=angle>0?1:0;
                 for(int i=0;i<4;i++)
-                    assertEquals(direction==WheelGuides.Direction.REVERSE,
-                            java.util.Arrays.equals(axles.get(i).xy,bumper.get(i).xy));
+                    if(direction==WheelGuides.Direction.FORWARD||i%2==outside)
+                        assertFalse(direction+" / "+angle+" / "+i,java.util.Arrays.equals(axles.get(i).xy,bumper.get(i).xy));
             }
     }
     /** Upstream #199: the R reach is a setting, 3 m by default, clamped to 2–8 m. */
@@ -95,9 +101,13 @@ public class CameraGuidelinesTest {
         for(int[] c:new int[][]{{5,5},{3,3},{0,2},{-4,2},{20,8}}) {
             double farY=-300+VehicleGeometry.MG4.lengthMm/2+c[1]*1000.0;
             for(PdcBars.Bar line:camera.lines(model.solve(0),125,-300,WheelGuides.Direction.REVERSE,
-                    WheelGuides.Geometry.FRONT_BUMPER,c[0]))
+                    WheelGuides.Geometry.AXLES,c[0]))
                 assertEquals(c[0]+" m",farY,line.xy[line.xy.length-1],1e-8);
         }
+        // Body mode in R keeps the body envelope, so the axle-mode reach does not apply.
+        List<PdcBars.Bar> body=camera.lines(model.solve(0),125,-300,WheelGuides.Direction.REVERSE,WheelGuides.Geometry.FRONT_BUMPER);
+        List<PdcBars.Bar> bodyFar=camera.lines(model.solve(0),125,-300,WheelGuides.Direction.REVERSE,WheelGuides.Geometry.FRONT_BUMPER,8);
+        for(int i=0;i<body.size();i++)assertArrayEquals(body.get(i).xy,bodyFar.get(i).xy,0);
         List<PdcBars.Bar> forward=camera.lines(model.solve(0),125,-300,WheelGuides.Direction.FORWARD,WheelGuides.Geometry.AXLES);
         List<PdcBars.Bar> forwardFar=camera.lines(model.solve(0),125,-300,WheelGuides.Direction.FORWARD,WheelGuides.Geometry.AXLES,8);
         for(int i=0;i<forward.size();i++)assertArrayEquals(forward.get(i).xy,forwardFar.get(i).xy,0);

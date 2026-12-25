@@ -155,10 +155,12 @@
     <string name="performance_thermal_emergency">Thermik Notfall</string>
     <string name="performance_thermal_shutdown">Thermik Abschaltung</string>
     <string name="settings_dev_polling_rates">Polling-Raten</string>
+    <string name="settings_dev_signal_polling_enabled">Blinker-Polling (Fallback)</string>
+    <string name="settings_dev_signal_polling_enabled_hint">Aus: Blinker werden nur per Fahrzeug-Callback erkannt. Ist dieser nicht verfügbar, wird die Blinkerkamera nicht aktiviert. Wirkt sofort und bleibt gespeichert. Gang-, Geschwindigkeits- und OEM-Überwachung laufen unabhängig weiter.</string>
     <string name="settings_dev_default_poll">Default-Polling (ms)</string>
     <string name="settings_dev_signal_off_poll">Blinker-Aus-Erkennung (ms)</string>
     <string name="settings_dev_oem_avm_max_speed">OEM-AVM-Maximalgeschwindigkeit (km/h)</string>
-    <string name="settings_dev_polling_rates_hint">Default-Polling läuft, solange kein Blinker aktiv ist. Die Blinker-Aus-Erkennung wird nur bei aktivem Blinker genutzt. Werte werden auf 20..5000 ms begrenzt.</string>
+    <string name="settings_dev_polling_rates_hint">Fallback, wenn der Fahrzeug-Callback nicht verfügbar ist. Default-Polling läuft ohne aktiven Blinker; die Blinker-Aus-Erkennung bei aktivem Blinker. Werte werden auf 20..5000 ms begrenzt.</string>
     <string name="settings_dev_oem_avm_max_speed_hint">OEM-AVM-Start-/Launch-Broadcasts oberhalb dieser Geschwindigkeit ignorieren. Standard ist 20 km/h. Mit 0 nur im Stand erlauben.</string>
     <string name="settings_dev_reset_defaults">Dev-Defaults zurücksetzen</string>
     <string name="settings_dev_defaults_reset">Dev-Defaults zurückgesetzt</string>
@@ -275,7 +277,7 @@
     <string name="ota_progress_paused_reason">Download pausiert bei %1$d%% (%2$s)</string>
     <string name="ota_progress_complete">Download abgeschlossen. Paketintegrität wird geprüft…</string>
     <string name="ota_progress_verifying">Prüfe Download-Integrität…</string>
-    <string name="ota_progress_verified">Integritätsprüfung bestanden. Das Update liegt jetzt im Download-Ordner bereit.</string>
+    <string name="ota_progress_verified">Integritätsprüfung bestanden. Bereit zur Installation.</string>
     <string name="ota_progress_integrity_failed">Integritätsprüfung fehlgeschlagen (%1$s).</string>
     <string name="ota_progress_install_failed">Installation fehlgeschlagen (%1$s).</string>
     <string name="ota_progress_failed">Download fehlgeschlagen. Du kannst den OTA-Download erneut starten.</string>
@@ -286,7 +288,8 @@
     <string name="ota_action_close">Schließen</string>
     <string name="ota_action_download_anyway">Fortfahren</string>
     <string name="ota_action_retry_download">Download erneut</string>
-    <string name="ota_action_install_update">Downloads öffnen</string>
+    <string name="ota_action_install_update">Installieren</string>
+    <string name="ota_action_open_folder">Ordner öffnen</string>
     <string name="ota_toast_checking">Suche nach Updates…</string>
     <string name="ota_error_no_apk">Im neuesten Release wurde kein APK-Asset gefunden</string>
     <string name="ota_update_hint">Über das Update-Badge unten kannst du Updates direkt installieren.</string>
@@ -406,6 +409,23 @@
     <string name="settings_dev_manoeuvre_recorder">Manöver-Aufzeichnung</string>
     <string name="settings_dev_manoeuvre_recorder_enabled">Manöver aufzeichnen</string>
     <string name="settings_dev_manoeuvre_recorder_hint">In R oder unter 10 km/h werden alle 100 ms Gang, Geschwindigkeit, Lenkung, Radgeschwindigkeiten und beide PDC-Reihen aufgezeichnet. Die zehn neuesten Manöver gehen mit dem OEM-Diagnoseexport hinaus, für Entwicklung und Wiedergabe außerhalb des Autos.</string>
+    <string name="trailer_geometry_title">Anhängergeometrie</string>
+    <string name="trailer_hitch_label">Stoßstange bis Kugelmitte (mm)</string>
+    <string name="trailer_hitch_hint">Nur den zusätzlichen Abstand von der Stoßstange bis zur Kugelmitte messen (Standard 90 mm). Der feste MG4-Hecküberhang von 741 mm wird automatisch addiert: a = 831 mm als Standard. Nach Maßänderungen Gespann gerade ausrichten und zurücksetzen.</string>
+    <string name="trailer_drawbar_label">Kugelaufnahme bis Anhängerachse (mm)</string>
+    <string name="trailer_geometry_save">Maße übernehmen</string>
+    <string name="trailer_hitch_range">0–1000 mm eingeben</string>
+    <string name="trailer_drawbar_range">500–12000 mm eingeben</string>
+    <string name="trailer_reset">Anhängerwinkel zurücksetzen</string>
+    <string name="trailer_align_reset">Gespann gerade ausrichten, anhalten und zurücksetzen</string>
+    <string name="trailer_input_missing">Anhänger: Warte auf aktuelle Bewegungs- und Lenkdaten</string>
+    <string name="trailer_warning">Knickwinkel wächst trotz vollem Gegenlenken (Schätzung)</string>
+    <string name="trailer_tracking">Geschätzter Winkel: %1$.1f°</string>
+    <string name="trailer_debug">Anhängerführung</string>
+    <string name="trailer_debug_step">0,5 m fahren</string>
+    <string name="trailer_debug_status">Geschätzter Winkel: %1$.1f° · %2$s</string>
+    <string name="trailer_debug_rear">Rückkamera</string>
+    <string name="trailer_debug_gap">Verpasste Bewegung simulieren</string>
     <string name="settings_dev_reverse_companion">Rückfahr-Begleiter</string>
     <string name="settings_dev_reverse_companion_enabled">Rückfahrweg über der OEM-Rückansicht anzeigen</string>
     <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App oben links über der Original-Rückansicht eine Draufsicht: den Weg, den das Auto beim aktuellen Lenkwinkel rückwärts fährt, und die PDC-Bögen in ihrem Abstand. Berührungen gehen an den OEM-Bildschirm.</string>
