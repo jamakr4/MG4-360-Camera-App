@@ -155,6 +155,8 @@ public final class SettingsDialogController {
         wireAmbientBrightness(prefs);
         wireDevLogControls();
         wireReverseCompanion(prefs);
+        wireManoeuvreRecorder(prefs);
+        wireManoeuvreReplay(prefs);
         wireDashcamAdvancedNavigation();
         wireTabs();
         wireDevUnlock();
@@ -225,7 +227,6 @@ public final class SettingsDialogController {
     private Views bindViews(SharedPreferences prefs) {
         Views v = new Views();
         v.swOverlay = dialog.findViewById(R.id.switchOverlayOnSignal);
-        v.segSignalPreviewQuality = dialog.findViewById(R.id.segSignalPreviewQuality);
         v.swLaneChangesOnly = dialog.findViewById(R.id.switchLaneChangesOnly);
         v.seekLaneChangeMinSpeed = dialog.findViewById(R.id.seekLaneChangeMinSpeed);
         v.etLaneChangeMinSpeedValue = dialog.findViewById(R.id.etLaneChangeMinSpeedValue);
@@ -556,7 +557,6 @@ public final class SettingsDialogController {
         signalCam.bind(
                 prefs,
                 views.swOverlay,
-                views.segSignalPreviewQuality,
                 views.swLaneChangesOnly,
                 views.seekLaneChangeMinSpeed,
                 views.etLaneChangeMinSpeedValue,
@@ -715,13 +715,52 @@ public final class SettingsDialogController {
         );
     }
 
-    private void wireReverseCompanion(SharedPreferences prefs) {
-        Switch toggle = dialog.findViewById(R.id.switchDevReverseCompanion);
+    private void wireManoeuvreRecorder(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevManoeuvreRecorder);
         if (toggle == null) return;
-        toggle.setChecked(UiPrefs.isDevReverseCompanionEnabled(prefs));
-        // SignalService listens to this key and shows the companion on the next R with Allow OEM.
-        toggle.setOnCheckedChangeListener((button, enabled) ->
-                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION, enabled).apply());
+        toggle.setChecked(UiPrefs.isDevManoeuvreRecorderEnabled(prefs));
+        // SignalService listens to this key and starts or stops the recorder.
+        toggle.setOnCheckedChangeListener((button, enabled) -> {
+            prefs.edit().putBoolean(UiPrefs.KEY_DEV_MANOEUVRE_RECORDER, enabled).apply();
+            if (enabled && !SignalService.isRunning()) SignalService.start(activity);
+        });
+    }
+
+    private void wireReverseCompanion(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchParkingReverseCompanion);
+        if (toggle != null) {
+            toggle.setChecked(UiPrefs.isReverseCompanionEnabled(prefs));
+            // SignalService listens to this key and shows the companion on the next R with Allow OEM.
+            toggle.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_REVERSE_COMPANION, enabled).apply());
+        }
+        Switch guided = dialog.findViewById(R.id.switchDevGuidedParking);
+        if (guided != null) {
+            guided.setChecked(UiPrefs.isDevGuidedParkingEnabled(prefs));
+            guided.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_DEV_GUIDED_PARKING, enabled).apply());
+        }
+        Switch aids = dialog.findViewById(R.id.switchDevReversingAids);
+        if (aids != null) {
+            aids.setChecked(UiPrefs.isDevReversingAidsEnabled(prefs));
+            aids.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSING_AIDS, enabled).apply());
+        }
+        Switch cluster = dialog.findViewById(R.id.switchDevReverseCompanionCluster);
+        if (cluster == null) return;
+        cluster.setChecked(UiPrefs.isDevReverseCompanionOnCluster(prefs));
+        cluster.setOnCheckedChangeListener((button, enabled) ->
+                prefs.edit().putBoolean(UiPrefs.KEY_DEV_REVERSE_COMPANION_CLUSTER, enabled).apply());
+    }
+
+    private void wireManoeuvreReplay(SharedPreferences prefs) {
+        Switch toggle = dialog.findViewById(R.id.switchDevManoeuvreReplay);
+        if (toggle == null) return;
+        toggle.setChecked(UiPrefs.isDevManoeuvreReplayEnabled(prefs));
+        toggle.setOnCheckedChangeListener((button, enabled) -> {
+            prefs.edit().putBoolean(UiPrefs.KEY_DEV_MANOEUVRE_REPLAY, enabled).apply();
+            if (enabled && !SignalService.isRunning()) SignalService.start(activity);
+        });
     }
 
     private void wireDevLogControls() {
@@ -732,7 +771,7 @@ public final class SettingsDialogController {
             if (views.tvDevStatusEventLog != null) {
                 views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
                 TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
+                if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
                 refreshSteeringStatus();
             }
         });
@@ -898,10 +937,8 @@ public final class SettingsDialogController {
         views.tvDevStatusRecordsPath.setText(recordsDir.getAbsolutePath());
         views.tvDevStatusEventLog.setText(DevRuntimeLog.snapshot());
         refreshSteeringStatus();
-        if (views.sectionDevStatus != null && views.sectionDevStatus.getVisibility() == View.VISIBLE)
-            com.drivehub.kamera.parking.ParkingSignalProbe.refresh(activity);
         TextView pdc=dialog.findViewById(R.id.tvDevStatusPdc);
-        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\n"+com.drivehub.kamera.parking.ParkingSignalProbe.result());
+        if(pdc!=null)pdc.setText(com.drivehub.kamera.parking.PdcReader.diagnostic()+"\n\nManoeuvre recorder: "+com.drivehub.kamera.parking.ManoeuvreRecorder.status()+"\nReplay: "+com.drivehub.kamera.parking.ManoeuvreReplay.source()+"; odometry "+com.drivehub.kamera.parking.ManoeuvreRecorder.odometry().summary());
     }
 
     private void refreshSteeringStatus() {
@@ -941,7 +978,6 @@ public final class SettingsDialogController {
 
     private static final class Views {
         Switch swOverlay;
-        SegmentedControl segSignalPreviewQuality;
         Switch swLaneChangesOnly;
         SeekBar seekLaneChangeMinSpeed;
         EditText etLaneChangeMinSpeedValue;

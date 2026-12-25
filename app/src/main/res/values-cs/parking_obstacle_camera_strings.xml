@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parking_obstacle_camera">Zobrazit kameru u nejbližší překážky</string>
+    <string name="parking_obstacle_camera_hint">V R nebo pod 10 km/h přepne hlavní pohled na kameru u nejbližšího sektoru parkovacích senzorů, jakmile vydrží 0,3 s, a vrátí se, když jsou všechny sektory volné. Do té doby má přednost přejetí prstem.</string>
+</resources>

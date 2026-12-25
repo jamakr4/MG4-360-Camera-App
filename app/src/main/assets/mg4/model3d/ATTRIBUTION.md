@@ -22,7 +22,7 @@ Color and gloss/matte parameters are screen approximations, not measured paint s
 Only the body-paint palette cell changes; glass, trim, lamps and wheels retain their
 original base colors. Palettes decode at 256px in the app (solid cell-center samples).
 
-The local `car.meshbin` is an exact Float32 runtime derivative of the OBJ, including
+The versioned `car.meshbin` is an exact Float32 runtime derivative of the OBJ, including
 body/wheel group ranges and pivots. Both geometry files remain Git-ignored. The
 APK packages the binary and excludes the OBJ/MTL export inputs. The binary format,
 metadata and validation do not change the artwork license.

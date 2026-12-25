@@ -1198,9 +1198,9 @@ namespace camera_stream_manager
                 if(!ipkRearview_||!ipk_rearview::validPacked(packed)) {
                     requestStop();return;
                 }
-                // Same first field as Fast preview, independent of Main/Enhanced consumers.
+                // Both fields, as the OEM rear view shows them, independent of the main preview.
                 // Copy before V4L2 reuses its buffer; conversion belongs to this output's worker.
-                frames_.submit(captured,[&]{return Frame{ipk_rearview::copyFirstField(packed),captured};});
+                frames_.submit(captured,[&]{return Frame{ipk_rearview::copyFrame(packed),captured};});
             }
             void requestStop() override {
                 stopping_.store(true);
@@ -2767,7 +2767,7 @@ namespace camera_stream_manager
                 requestStopAndJoin();
             }
 
-            bool attachPreview(JNIEnv *env, jobject surface, bool enhanced)
+            bool attachPreview(JNIEnv *env, jobject surface)
             {
                 if (surface == nullptr) return false;
                 ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
@@ -2788,7 +2788,6 @@ namespace camera_stream_manager
                     std::lock_guard<std::mutex> lock(mutex_);
                     previous = std::move(mainPreview_);
                     mainPreview_ = preview;
-                    enhancedPreview_ = enhanced;
                     lumaTopPrev_.release();
                     stopRequested_.store(false);
                     started = ensureStartedLocked();
@@ -3597,7 +3596,9 @@ namespace camera_stream_manager
                         if (needRgba)
                         {
                             std::lock_guard<std::mutex> lock(mutex_);
-                            if (hasPreviewLocked() && enhancedPreview_ && packedCrop.rows == fieldHeight_ * 2)
+                            // Both fields whenever the camera sends them: one field alone halves the
+                            // height the OEM screens show.
+                            if (packedCrop.rows == fieldHeight_ * 2)
                             {
                                 deinterlaceLocked(packedCrop);
                             }
@@ -3772,7 +3773,6 @@ namespace camera_stream_manager
             uint32_t fieldOrder_ = V4L2_FIELD_NONE;
             std::vector<MappedBuffer> buffers_;
             std::shared_ptr<ParallelPreviewConsumer> mainPreview_;
-            bool enhancedPreview_ = false;
             std::unordered_map<int, std::shared_ptr<FrameConsumer>> consumers_;
             std::atomic<int64_t> lastValidFrameUs_{0}, validFrames_{0};
             std::atomic<int> lastCaptureError_{0};
@@ -4137,11 +4137,11 @@ namespace camera_stream_manager
         for (int side = 0; side < 2; ++side) detachSideCameraPreviewLocked(side);
     }
 
-    bool attachPreview(JNIEnv *env, int videoIndex, jobject surface, bool enhanced)
+    bool attachPreview(JNIEnv *env, int videoIndex, jobject surface)
     {
         if (gCameraAccess.blocked()) return false;
         auto session = getOrCreateSession(videoIndex);
-        const bool ok = session->attachPreview(env, surface, enhanced);
+        const bool ok = session->attachPreview(env, surface);
         if (!ok)
         {
             eraseSessionIfIdle(videoIndex, session);

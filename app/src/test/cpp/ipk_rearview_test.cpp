@@ -18,9 +18,9 @@ int main() {
         // Padded rows catch accidental assumptions about packed camera strides.
         cv::Mat backing(height,736,CV_8UC2);cv::randu(backing,0,256);
         cv::Mat packed=backing(cv::Rect(0,0,720,height)),original=packed.clone();
-        cv::Mat field=ipk_rearview::copyFirstField(packed);
-        assert(field.rows==240&&field.cols==720&&field.type()==CV_8UC2);
-        assert(cv::norm(field,packed.rowRange(0,240),cv::NORM_INF)==0);
+        cv::Mat frame=ipk_rearview::copyFrame(packed);
+        assert(frame.rows==height&&frame.cols==720&&frame.type()==CV_8UC2);
+        assert(cv::norm(frame,packed,cv::NORM_INF)==0);
         cv::Mat converted,scratch,referenceRgba,referenceScratch;
         for(int footprint:{0,1,2}) {
             ipk_rearview::LensMap map(coordinates(footprint));
@@ -37,12 +37,12 @@ int main() {
         assert(cv::norm(wide,reference,cv::NORM_INF)==0);
         assert(cv::norm(packed,original,cv::NORM_INF)==0);
 
-        // Capture owns the bytes only until QBUF. The queued field survives reuse
-        // and a blocked display without sharing storage with Main/Enhanced output.
+        // Capture owns the bytes only until QBUF. The queued frame survives reuse
+        // and a blocked display without sharing storage with the main preview.
         LatestPreviewFrame<cv::Mat> queue(0);
-        assert(queue.submit(1,[&]{return ipk_rearview::copyFirstField(packed);}));
+        assert(queue.submit(1,[&]{return ipk_rearview::copyFrame(packed);}));
         packed.setTo(cv::Scalar(0,0));cv::Mat delivered;
-        assert(queue.take(delivered));assert(cv::norm(delivered,field,cv::NORM_INF)==0);
+        assert(queue.take(delivered));assert(cv::norm(delivered,frame,cv::NORM_INF)==0);
         queue.stop();
     }
     for(cv::Mat invalid:{cv::Mat(),cv::Mat(240,718,CV_8UC2),cv::Mat(120,720,CV_8UC2),cv::Mat(240,720,CV_8UC4)}) {

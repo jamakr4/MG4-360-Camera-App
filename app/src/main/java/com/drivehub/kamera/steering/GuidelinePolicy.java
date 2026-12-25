@@ -7,7 +7,9 @@ public final class GuidelinePolicy {
     public static int clampSpeedKmh(int speed){return Math.max(0,Math.min(130,speed));}
     public static boolean visible(boolean enabled,boolean limitEnabled,int limitKmh,
                                   VehicleMotionSnapshot motion,long nowMs) {
-        return enabled&&(!limitEnabled||(motion!=null&&motion.fresh(nowMs)
-                &&motion.speedKmh<=clampSpeedKmh(limitKmh)));
+        // Only a known speed above the limit hides them. An unknown speed keeps them: they are a
+        // reversing aid, and a stale motion sample (seen without the OEM view) blanked them in R.
+        return enabled&&(!limitEnabled||motion==null||!motion.fresh(nowMs)
+                ||motion.speedKmh<=clampSpeedKmh(limitKmh));
     }
 }
