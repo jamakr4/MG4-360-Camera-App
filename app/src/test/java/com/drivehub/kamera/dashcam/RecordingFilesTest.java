@@ -42,4 +42,13 @@ public class RecordingFilesTest {
         assertFalse(RecordingFiles.deleteFreeingSpace(directory));
         assertTrue(directory.exists());
     }
+    @Test public void anUnsyncedClockStillNamesAfterTheLastClip() {
+        long synced = 1797000000000L; // 2026-12
+        long unsynced = 1546300835000L; // the head unit's 2019-01-01 boot clock
+        assertEquals(synced, RecordingFiles.nameTime(synced, 0));
+        long first = RecordingFiles.nameTime(unsynced, synced);
+        long second = RecordingFiles.nameTime(unsynced + 60_000, first);
+        assertTrue(first > synced);
+        assertTrue(second > first);
+    }
 }

@@ -73,6 +73,7 @@ public final class BirdseyeView extends FrameLayout {
     private volatile RivelaScene scene;
     private Button modeToggle,wideToggle;
     private ImageButton guidesToggle;
+    private boolean trailerWide;
     private boolean guidesEnabled=true,guideSpeedLimitEnabled;
     private boolean wideZoomDirty;
     private int guideSpeedKmh=com.drivehub.kamera.steering.GuidelinePolicy.DEFAULT_SPEED_KMH;
@@ -81,13 +82,13 @@ public final class BirdseyeView extends FrameLayout {
     public RivelaScene scene() { return scene; }
     public void setPdcSnapshot(PdcSnapshot snapshot) { pdc.set(snapshot); }
     public void setSteeringSnapshot(SteeringSnapshot snapshot) { steeringSnapshot=snapshot; }
-    /** UI thread: share the filtered pose, but gate on the main rear output in its overlay.
+    /** UI thread: share the filtered pose, but gate on the displayed main output in its overlay.
      * A failed surround renderer must not disable guidance over a healthy main camera. */
-    public SteeringGuidance.Frame rearGuidanceFrame(long nowMs) {
-        return rearGuidanceFrame(com.drivehub.kamera.signal.SignalService.guidanceGear(),
+    public SteeringGuidance.Frame cameraGuidanceFrame(long nowMs) {
+        return cameraGuidanceFrame(com.drivehub.kamera.signal.SignalService.guidanceGear(),
                 com.drivehub.kamera.signal.SignalService.vehicleMotion(),nowMs);
     }
-    SteeringGuidance.Frame rearGuidanceFrame(GearSnapshot gear,
+    SteeringGuidance.Frame cameraGuidanceFrame(GearSnapshot gear,
             com.drivehub.kamera.steering.VehicleMotionSnapshot motion,long nowMs) {
         boolean visible=com.drivehub.kamera.steering.GuidelinePolicy.visible(
                 guidesEnabled,guideSpeedLimitEnabled,guideSpeedKmh,motion,nowMs);
@@ -101,6 +102,9 @@ public final class BirdseyeView extends FrameLayout {
         updateSteeringFrame(gear,com.drivehub.kamera.steering.VehicleMotionSnapshot.EMPTY,nowMs);
     }
     void updateSteeringFrame(GearSnapshot gear,com.drivehub.kamera.steering.VehicleMotionSnapshot motion,long nowMs) {
+        com.drivehub.kamera.tow.TrailerEstimate.Frame trailer=com.drivehub.kamera.tow.TrailerRuntime.snapshot();
+        boolean nextTrailerWide=trailer.active&&trailer.fresh(nowMs);
+        if(trailerWide!=nextTrailerWide){trailerWide=nextTrailerWide;applyMode();}
         SteeringGuidance.Frame frame=steeringGuidance.update(steeringSnapshot,gear,resumed&&!blocked&&!renderFailed,nowMs);
         renderer.steering.setSolution(frame.wheels,frame.guidanceAvailable,frame.direction);
         updateGuideVisibility(motion,nowMs);
@@ -119,8 +123,8 @@ public final class BirdseyeView extends FrameLayout {
         boolean wide=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,false);
         renderer.setWide(wide);
         if(wideToggle!=null){
-            wideToggle.setVisibility(mode?GONE:VISIBLE);wideToggle.setSelected(wide);
-            wideToggle.setText(wide?R.string.surround_label_normal:R.string.surround_label_wide);
+            wideToggle.setVisibility(mode?GONE:VISIBLE);wideToggle.setSelected(wide||trailerWide);wideToggle.setEnabled(!trailerWide);
+            wideToggle.setText(!trailerWide&&wide?R.string.surround_label_normal:R.string.surround_label_wide);
             wideToggle.setContentDescription(getContext().getString(wide?R.string.surround_mode_normal:R.string.surround_mode_wide));
         }
         if (modeToggle != null) {

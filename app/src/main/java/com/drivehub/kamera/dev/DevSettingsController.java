@@ -87,6 +87,7 @@ public final class DevSettingsController {
     public void bind(
             SharedPreferences prefs,
             Switch swPerformanceOverlay,
+            Switch swSignalPolling,
             SeekBar seekOverlayTopInsetPx,
             EditText etOverlayTopInsetPx,
             EditText etDefaultPollMs,
@@ -100,6 +101,17 @@ public final class DevSettingsController {
             Button btnResetDefaults
     ) {
         bindPerformanceOverlay(prefs, swPerformanceOverlay);
+        if (swSignalPolling != null) {
+            boolean enabled = UiPrefs.isDevSignalPollingEnabled(prefs);
+            swSignalPolling.setChecked(enabled);
+            if (etDefaultPollMs != null) etDefaultPollMs.setEnabled(enabled);
+            if (etSignalOffPollMs != null) etSignalOffPollMs.setEnabled(enabled);
+            swSignalPolling.setOnCheckedChangeListener((button, checked) -> {
+                prefs.edit().putBoolean(UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED, checked).apply();
+                if (etDefaultPollMs != null) etDefaultPollMs.setEnabled(checked);
+                if (etSignalOffPollMs != null) etSignalOffPollMs.setEnabled(checked);
+            });
+        }
         bindIntSlider(
                 prefs,
                 seekOverlayTopInsetPx,
@@ -146,6 +158,7 @@ public final class DevSettingsController {
         bindDashcamStorageOverride(prefs, etDashcamRecordsPath, tvDashcamRecordsPath, btnBrowseFolder);
         bindResetDefaultsButton(
                 prefs,
+                swSignalPolling,
                 seekOverlayTopInsetPx,
                 etOverlayTopInsetPx,
                 etDefaultPollMs,
@@ -257,6 +270,7 @@ public final class DevSettingsController {
 
     private void bindResetDefaultsButton(
             SharedPreferences prefs,
+            Switch swSignalPolling,
             SeekBar seekOverlayTopInsetPx,
             EditText etOverlayTopInsetPx,
             EditText etDefaultPollMs,
@@ -269,11 +283,13 @@ public final class DevSettingsController {
         if (btnResetDefaults == null) return;
         btnResetDefaults.setOnClickListener(v -> {
             prefs.edit()
+                    .putBoolean(UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED, true)
                     .putInt(UiPrefs.KEY_DEV_OVERLAY_TOP_INSET_PX, UiPrefs.DEFAULT_DEV_OVERLAY_TOP_INSET_PX)
                     .putInt(UiPrefs.KEY_DEV_DEFAULT_POLL_MS, UiPrefs.DEFAULT_DEV_DEFAULT_POLLING_MS)
                     .putInt(UiPrefs.KEY_DEV_SIGNAL_OFF_POLL_MS, UiPrefs.DEFAULT_DEV_SIGNAL_OFF_POLLING_MS)
                     .putInt(UiPrefs.KEY_DEV_OEM_AVM_MAX_SPEED_KMH, UiPrefs.DEFAULT_DEV_OEM_AVM_MAX_SPEED_KMH)
                     .apply();
+            if (swSignalPolling != null) swSignalPolling.setChecked(true);
             DashcamSettingsController.setRetentionClipCount(prefs,
                     DashcamSettingsController.DEFAULT_RETENTION_CLIP_COUNT);
             DashcamSettingsController.setMaxRetainedEventDirs(prefs,

@@ -34,6 +34,8 @@ public final class OtaController {
     private enum VerificationState { IDLE, IN_FLIGHT, PASSED, FAILED }
 
     private long verificationDownloadId = -1L;
+    private TextView progressStatusView;
+    private View openFolderButton;
     private VerificationState verificationState = VerificationState.IDLE;
     private OtaUpdateManager.UpdateInfo activeDownloadInfo;
     private TextView releaseTitleView;
@@ -142,9 +144,12 @@ public final class OtaController {
                 activity,
                 activity.getString(R.string.ota_dialog_download_started_message, info.latestVersion),
                 () -> retryDownload(downloadId),
+                () -> installVerified(downloadId),
                 this::openDownloadsFolder
         );
         progressDialog = handle.dialog;
+        progressStatusView = handle.statusView;
+        openFolderButton = handle.openFolderButton;
         progressDialog.setOnDismissListener(d -> stopProgressWatcher());
         verificationDownloadId = -1L;
         verificationState = VerificationState.IDLE;
@@ -171,7 +176,7 @@ public final class OtaController {
         if (dm == null) {
             if (statusView != null) statusView.setText(R.string.ota_progress_unavailable);
             if (retryButton != null) retryButton.setVisibility(View.GONE);
-            if (installButton != null) installButton.setVisibility(View.GONE);
+            setInstallActionsVisible(installButton, false);
             return false;
         }
 
@@ -179,7 +184,7 @@ public final class OtaController {
             if (cursor == null || !cursor.moveToFirst()) {
                 if (statusView != null) statusView.setText(R.string.ota_progress_missing);
                 if (retryButton != null) retryButton.setVisibility(View.VISIBLE);
-                if (installButton != null) installButton.setVisibility(View.GONE);
+                setInstallActionsVisible(installButton, false);
                 return false;
             }
 
@@ -202,12 +207,10 @@ public final class OtaController {
                     progressBar.setProgress(100);
                 }
                 if (verificationState == VerificationState.PASSED || verificationState == VerificationState.FAILED) {
-                    if (installButton != null) {
-                        installButton.setVisibility(verificationState == VerificationState.PASSED ? View.VISIBLE : View.GONE);
-                    }
+                    setInstallActionsVisible(installButton, verificationState == VerificationState.PASSED);
                     return false;
                 }
-                if (installButton != null) installButton.setVisibility(View.GONE);
+                setInstallActionsVisible(installButton, false);
                 if (verificationState != VerificationState.IN_FLIGHT || verificationDownloadId != downloadId) {
                     startVerification(downloadId, statusView, installButton);
                 } else if (statusView != null) {
@@ -219,7 +222,7 @@ public final class OtaController {
             if (retryButton != null) {
                 retryButton.setVisibility(status == DownloadManager.STATUS_FAILED ? View.VISIBLE : View.GONE);
             }
-            if (installButton != null) installButton.setVisibility(View.GONE);
+            setInstallActionsVisible(installButton, false);
             return status == DownloadManager.STATUS_PENDING
                     || status == DownloadManager.STATUS_RUNNING
                     || status == DownloadManager.STATUS_PAUSED;
@@ -229,7 +232,7 @@ public final class OtaController {
                 statusView.setText(activity.getString(R.string.ota_progress_failed_reason, t.getClass().getSimpleName()));
             }
             if (retryButton != null) retryButton.setVisibility(View.VISIBLE);
-            if (installButton != null) installButton.setVisibility(View.GONE);
+            setInstallActionsVisible(installButton, false);
             return false;
         }
     }
@@ -253,7 +256,7 @@ public final class OtaController {
         if (verificationState == VerificationState.IN_FLIGHT && verificationDownloadId == downloadId) return;
         verificationDownloadId = downloadId;
         verificationState = VerificationState.IN_FLIGHT;
-        if (installButton != null) installButton.setVisibility(View.GONE);
+        setInstallActionsVisible(installButton, false);
         if (statusView != null) statusView.setText(R.string.ota_progress_verifying);
 
         Uri apkUri;
@@ -278,15 +281,40 @@ public final class OtaController {
                     statusView.setText(activity.getString(R.string.ota_progress_integrity_failed, message));
                 }
             }
-            if (installButton != null) {
-                installButton.setVisibility(success ? View.VISIBLE : View.GONE);
-            }
+            setInstallActionsVisible(installButton, success);
         });
     }
 
     // -------------------------------------------------------------------------
     // Install
     // -------------------------------------------------------------------------
+
+    /** Install and its manual fallback (open Downloads) are offered together, only for a verified APK. */
+    private void setInstallActionsVisible(View installButton, boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (installButton != null) installButton.setVisibility(visibility);
+        if (openFolderButton != null) openFolderButton.setVisibility(visibility);
+    }
+
+    private void installVerified(long downloadId) {
+        Uri apkUri;
+        try {
+            apkUri = resolveDownloadedApkUri(downloadId);
+        } catch (Exception e) {
+            showInstallFailure(e.getClass().getSimpleName());
+            return;
+        }
+        OtaUpdateManager.installVerifiedApk(activity, downloadId, apkUri, activeDownloadInfo, (fallback, error) -> {
+            // A build that may not install by itself still offers the APK, as before.
+            if (fallback) openDownloadsFolder();
+            else showInstallFailure(error);
+        });
+    }
+
+    private void showInstallFailure(String reason) {
+        if (progressStatusView != null)
+            progressStatusView.setText(activity.getString(R.string.ota_progress_install_failed, String.valueOf(reason)));
+    }
 
     private void openDownloadsFolder() {
         try {

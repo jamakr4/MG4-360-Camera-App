@@ -401,6 +401,37 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="72dp"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp">
+
+        <TextView
+            style="@style/DrivehubSettingsCardRowLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:labelFor="@+id/switchDevSignalPolling"
+            android:text="@string/settings_dev_signal_polling_enabled" />
+
+        <Switch
+            android:id="@id/switchDevSignalPolling"
+            style="@style/DrivehubSettingsSwitch"
+            android:contentDescription="@string/settings_dev_signal_polling_enabled" />
+
+    </LinearLayout>
+
+    <TextView
+        style="@style/DrivehubSettingsCaption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:text="@string/settings_dev_signal_polling_enabled_hint" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:background="@drawable/bg_settings_inline_card"
         android:orientation="vertical"
         android:paddingStart="18dp"

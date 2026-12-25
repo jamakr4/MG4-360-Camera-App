@@ -8,6 +8,19 @@ import java.io.IOException;
 final class RecordingFiles {
     private RecordingFiles() {}
 
+    /** 2025-01-01 UTC. The head unit boots on 2019-01-01 and often records before its clock syncs. */
+    static final long MIN_PLAUSIBLE_MS = 1735689600000L;
+
+    /**
+     * The time a new clip or event is named after. Retention deletes the smallest names first, so an
+     * unsynced clock (2019) would make the newest footage go first: name it just after the last one.
+     * shortcut: clips of an unsynced stretch all show the last known time, 1 ms apart; dating them would
+     * need elapsedRealtime persisted per boot.
+     */
+    static long nameTime(long nowMs, long lastNamedMs) {
+        return nowMs >= MIN_PLAUSIBLE_MS ? nowMs : lastNamedMs + 1;
+    }
+
     static boolean isLoopClip(String name) {
         return name.matches("[0-9]{12,17}(_[FRXY])?\\.mp4");
     }
