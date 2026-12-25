@@ -33,8 +33,13 @@ public final class PdcReader {
     /** The OEM front sensors work in slow manoeuvres; above this the front bars would only distract. */
     static final float FRONT_MAX_KMH = 10;
 
-    /** Reverse, or a known speed slow enough for front PDC. Unknown speed counts as moving (#147). */
+    /** pdcWindow, or a replay in progress. */
     public static boolean pdcWindow() {
+        return ManoeuvreReplay.active() || realWindow();
+    }
+
+    /** Reverse, or a known speed slow enough for front PDC. Unknown speed counts as moving (#147). */
+    public static boolean realWindow() {
         if (SignalService.isReverseActive())
             return true;
         float kmh = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
@@ -54,7 +59,7 @@ public final class PdcReader {
 
     public static String diagnostic() {
         return sourceState + "\n" + latest.diagnostic(SystemClock.elapsedRealtime())
-                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors onl; not calibratedy"
+                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors only; not calibrated"
                 + "\n" + PdcOverlayView.projectionDiagnostic();
     }
 
@@ -70,8 +75,14 @@ public final class PdcReader {
     private String lastState = "";
 
     public PdcReader(Context context, Listener listener) {
-        this(new SystemPropertyPdcSource(), new FrontPdcSource(context), SignalService::isReverseActive,
+        this(new SystemPropertyPdcSource(), frontChain(context), SignalService::isReverseActive,
                 PdcReader::pdcWindow, listener);
+    }
+
+    /** Car property first (SAIC's own call), then the around-view hub, then AVM system properties. */
+    static FrontSource frontChain(Context context) {
+        return new FrontSourceChain(new String[] { "car", "aroundview", "props" }, new FrontPdcSource(context),
+                new AroundViewFrontSource(context), new PropertyFrontSource());
     }
 
     PdcReader(Source source, BooleanSupplier reverse, Listener listener) {
@@ -127,6 +138,15 @@ public final class PdcReader {
     private void tick(int token) {
         if (token != generation)
             return;
+        if (ManoeuvreReplay.active()) {
+            ManoeuvreLog row = ManoeuvreReplay.step(SystemClock.elapsedRealtime());
+            if (row != null) {
+                publish(row.pdc.restamp(SystemClock.elapsedRealtime()), "REPLAY " + ManoeuvreReplay.source(), token);
+                if (token == generation)
+                    io.postDelayed(() -> tick(token), 100);
+                return;
+            }
+        }
         PdcSnapshot value = PdcSnapshot.EMPTY;
         String state = "outside R";
         try {
