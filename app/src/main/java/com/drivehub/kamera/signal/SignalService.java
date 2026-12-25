@@ -125,6 +125,7 @@ public class SignalService extends Service {
     private long oemAbsentSince;
     private SharedPreferences.OnSharedPreferenceChangeListener oemCoexistPrefListener;
     private SystemPerformanceOverlay systemPerformanceOverlay;
+    private com.drivehub.kamera.parking.ManoeuvreRecorder manoeuvreRecorder;
     private com.drivehub.kamera.parking.ReverseCompanionOverlay reverseCompanion;
     private int lastLamp = Integer.MIN_VALUE;
     private int currentLamp = 0;
@@ -535,6 +536,8 @@ public class SignalService extends Service {
         exclusiveCameraLease=new com.drivehub.kamera.birdseye.ExclusiveCameraLease(message->DevRuntimeLog.add("Camera ownership",message));
         ipkRearview = new IpkCameraOverlay(this);
         systemPerformanceOverlay = new SystemPerformanceOverlay(this);
+        manoeuvreRecorder = new com.drivehub.kamera.parking.ManoeuvreRecorder(this);
+        syncManoeuvreRecorder();
         reverseCompanion = new com.drivehub.kamera.parking.ReverseCompanionOverlay(this);
         NotificationChannelHelper.ensureChannel(this, CHANNEL_ID, "MG4 Signal");
         registerDebugBroadcastSniffer();
@@ -713,6 +716,11 @@ public class SignalService extends Service {
                 && UiPrefs.isDevReverseCompanionEnabled(prefs));
     }
 
+    private void syncManoeuvreRecorder() {
+        if (manoeuvreRecorder != null)
+            manoeuvreRecorder.update(UiPrefs.isDevManoeuvreRecorderEnabled(UiPrefs.getPrefs(this)));
+    }
+
     private boolean isOemCoexistActive() {
         try {
             return UiPrefs.shouldYieldToOem(UiPrefs.getPrefs(this));
@@ -725,6 +733,7 @@ public class SignalService extends Service {
         if (oemCoexistPrefListener != null) return;
         SharedPreferences prefs = UiPrefs.getPrefs(this);
         oemCoexistPrefListener = (sp, key) -> {
+            if (UiPrefs.KEY_DEV_MANOEUVRE_RECORDER.equals(key)) mainHandler.post(this::syncManoeuvreRecorder);
             if (UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED.equals(key)) {
                 if (Looper.myLooper() == mainHandler.getLooper()) maintainCarApiListener();
                 else mainHandler.post(carConnectionRunnable);
@@ -1493,6 +1502,10 @@ public class SignalService extends Service {
         if (systemPerformanceOverlay != null) {
             systemPerformanceOverlay.stop();
             systemPerformanceOverlay = null;
+        }
+        if (manoeuvreRecorder != null) {
+            manoeuvreRecorder.update(false);
+            manoeuvreRecorder = null;
         }
         if (reverseCompanion != null) {
             reverseCompanion.update(false);

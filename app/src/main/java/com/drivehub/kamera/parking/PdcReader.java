@@ -70,8 +70,14 @@ public final class PdcReader {
     private String lastState = "";
 
     public PdcReader(Context context, Listener listener) {
-        this(new SystemPropertyPdcSource(), new FrontPdcSource(context), SignalService::isReverseActive,
+        this(new SystemPropertyPdcSource(), frontChain(context), SignalService::isReverseActive,
                 PdcReader::pdcWindow, listener);
+    }
+
+    /** Car property first (SAIC's own call), then the around-view hub, then AVM system properties. */
+    static FrontSource frontChain(Context context) {
+        return new FrontSourceChain(new String[] { "car", "aroundview", "props" }, new FrontPdcSource(context),
+                new AroundViewFrontSource(context), new PropertyFrontSource());
     }
 
     PdcReader(Source source, BooleanSupplier reverse, Listener listener) {
