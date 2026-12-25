@@ -174,6 +174,12 @@ Java_com_drivehub_kamera_CameraProbe_attachPreviewSink(JNIEnv* env, jclass, jint
            ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_drivehub_kamera_CameraProbe_setMainRearPreviewCrop(JNIEnv* env,jclass,jfloat left,jfloat top,jfloat width,jfloat height) {
+    if(!camera_stream_manager::setMainRearPreviewCrop(left,top,width,height))
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"),"Invalid main rear preview crop");
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_drivehub_kamera_CameraProbe_attachIpkRearviewSink(JNIEnv* env,jclass,jint videoIndex,jint sinkId,jobject surface) {
     return camera_stream_manager::attachPreviewSink(env,videoIndex,sinkId,surface,true);

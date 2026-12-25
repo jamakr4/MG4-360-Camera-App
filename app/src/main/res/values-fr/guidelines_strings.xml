@@ -29,4 +29,7 @@
     <string name="guidelines_width_custom_value">Personnalisée (%1$d mm)</string>
     <string name="guidelines_reverse_bumper_horizon">Marche arrière : largeur totale %1$d mm · déplacement de l’essieu arrière de 3 m, avec déport de l’avant.</string>
     <string name="guidelines_style_outer_lines">Lignes externes</string>
+    <string name="guidelines_reverse_reach">Portée des guides caméra arrière</string>
+    <string name="guidelines_reverse_reach_value">%1$d m</string>
+    <string name="guidelines_reverse_reach_hint">Distance couverte par les guides de recul sur la caméra arrière, en mètres de déplacement de l’essieu arrière. 3 m par défaut.</string>
 </resources>

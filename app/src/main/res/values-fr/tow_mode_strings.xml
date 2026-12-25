@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tow_mode_normal_view">Afficher la vue arrière normale</string>
+    <string name="tow_mode_zoom_view">Afficher le zoom sur la boule de remorquage</string>
+    <string name="tow_mode_on">Actif</string>
+    <string name="tow_mode_off">Inactif</string>
+    <string name="tow_mode_auto">Auto</string>
+    <string name="tow_mode_hint">Agrandit la zone de la boule de remorquage dans la vue principale de la caméra arrière. Balayez vers le bas sur la vue principale pour sélectionner la caméra arrière. Auto suit le mode remorquage MG. Seule la vue de la caméra change.</string>
+    <string name="tow_mode_vehicle_on">Mode remorquage MG actif</string>
+    <string name="tow_mode_vehicle_off">Mode remorquage MG inactif</string>
+    <string name="tow_mode_vehicle_unknown">État MG indisponible · vue normale affichée</string>
+</resources>

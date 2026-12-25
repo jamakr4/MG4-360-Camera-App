@@ -29,4 +29,7 @@
     <string name="guidelines_width_custom_value">Vlastní (%1$d mm)</string>
     <string name="guidelines_reverse_bumper_horizon">Vzad: celková šířka %1$d mm · dráha zadní nápravy 3 m, včetně vybočení přídě.</string>
     <string name="guidelines_style_outer_lines">Vnější čáry</string>
+    <string name="guidelines_reverse_reach">Dosah drah zadní kamery</string>
+    <string name="guidelines_reverse_reach_value">%1$d m</string>
+    <string name="guidelines_reverse_reach_hint">Jak daleko sahají couvací dráhy v zadní kameře, v metrech pohybu zadní nápravy. Výchozí 3 m.</string>
 </resources>
