@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -21,9 +22,14 @@ import java.util.function.Consumer;
  * of the space, the box it gives drawn at once on the live image with the manoeuvre its axis
  * suggests, then one Confirm. Stroke again to correct it; a manoeuvre button changes the type.
  *
- * <p>The main preview shows a side camera's 720x480 image unmirrored over the whole view (as
+ * <p>The main preview shows a side camera's 720x480 image unmirrored over the surface (as
  * {@link CameraGuidelineView} assumes for the front camera), so a touch maps to an image pixel and
  * the calibration's inverse fisheye ray to the ground.
+ *
+ * <p>Open, the picker covers the whole window ({@code MainCameraLayout} gives the main panel all
+ * of it) while the surface keeps its shape in the middle: the buttons sit in the free strips
+ * beside the image, types on the left, rotate / Cancel / Confirm on the right. In one bar under
+ * the image they needed 1140 dp in a 930 dp panel, and Confirm fell off the screen (2026-12-25).
  */
 public final class SpotPickerView extends FrameLayout {
     private static final double ROTATE_STEP = Math.toRadians(5);
@@ -40,6 +46,9 @@ public final class SpotPickerView extends FrameLayout {
     private SpotGesture spot;
     private GuideTarget.Manoeuvre chosen;
     private float downX = Float.NaN, downY, moveX, moveY;
+    /** Where the camera surface is, in this view's pixels: left, top, width, height. */
+    private float camX, camY, camW = 1, camH = 1;
+    private final LinearLayout types, actions;
 
     public SpotPickerView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -50,40 +59,80 @@ public final class SpotPickerView extends FrameLayout {
         line.setStrokeCap(Paint.Cap.ROUND);
         text.setTypeface(Typeface.DEFAULT_BOLD);
         text.setTextAlign(Paint.Align.CENTER);
-        LinearLayout bar = new LinearLayout(context);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
+        types = column(context);
+        actions = column(context);
         int[] labels = { R.string.guide_parallel, R.string.guide_perpendicular, R.string.guide_angled,
                 R.string.guide_u_turn };
         for (GuideTarget.Manoeuvre m : GuideTarget.Manoeuvre.values()) {
             TextView b = button(context.getString(labels[m.ordinal()]));
             b.setOnClickListener(v -> choose(m));
             manoeuvreButtons[m.ordinal()] = b;
-            bar.addView(b, item(160));
+            types.addView(b, item());
         }
         TextView turnLeft = button("⟲"), turnRight = button("⟳");
         turnLeft.setContentDescription(context.getString(R.string.guide_rotate_left));
         turnRight.setContentDescription(context.getString(R.string.guide_rotate_right));
         turnLeft.setOnClickListener(v -> rotate(ROTATE_STEP));
         turnRight.setOnClickListener(v -> rotate(-ROTATE_STEP));
-        bar.addView(turnLeft, item(80));
-        bar.addView(turnRight, item(80));
+        LinearLayout turns = new LinearLayout(context);
+        turns.addView(turnLeft, new LinearLayout.LayoutParams(0, Math.round(80 * d), 1));
+        turns.addView(new View(context), new LinearLayout.LayoutParams(Math.round(6 * d), 1));
+        turns.addView(turnRight, new LinearLayout.LayoutParams(0, Math.round(80 * d), 1));
+        actions.addView(turns, item());
         TextView cancel = button(context.getString(R.string.guide_pick_cancel));
         cancel.setOnClickListener(v -> close(false));
-        bar.addView(cancel, item(140));
+        actions.addView(cancel, item());
         confirm = button(context.getString(R.string.guide_pick_confirm));
         confirm.setOnClickListener(v -> confirm());
-        bar.addView(confirm, item(200));
-        LayoutParams barParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        barParams.bottomMargin = Math.round(12 * d);
-        addView(bar, barParams);
+        actions.addView(confirm, item());
+        addView(types, new LayoutParams(0, LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL));
+        addView(actions, new LayoutParams(0, LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL));
         style();
     }
 
-    private LinearLayout.LayoutParams item(int widthDp) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.round(widthDp * d), Math.round(80 * d));
-        p.leftMargin = p.rightMargin = Math.round(3 * d);
+    private static LinearLayout column(Context context) {
+        LinearLayout c = new LinearLayout(context);
+        c.setOrientation(LinearLayout.VERTICAL);
+        return c;
+    }
+
+    private LinearLayout.LayoutParams item() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(80 * d));
+        p.topMargin = p.bottomMargin = Math.round(4 * d);
         return p;
+    }
+
+    /** The two columns fill the strips beside the image, never narrower than a readable button
+     *  (a screen with no strip then lays them over the image's edges). */
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec);
+        float imageW = Math.min(w, h * SURFACE_WIDTH / SURFACE_HEIGHT);
+        int margin = Math.round(16 * d);
+        int column = Math.max(Math.round((w - imageW) / 2) - 2 * margin, Math.round(200 * d));
+        for (LinearLayout c : new LinearLayout[] { types, actions }) {
+            LayoutParams p = (LayoutParams) c.getLayoutParams();
+            p.width = column;
+            p.leftMargin = p.rightMargin = margin;
+        }
+        super.onMeasure(widthSpec, heightSpec);
+    }
+
+    /** The main panel's surface shape (MainCameraLayout's 930x640 reference). */
+    private static final float SURFACE_WIDTH = 930, SURFACE_HEIGHT = 640;
+
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        View surface = getParent() instanceof View ? ((View) getParent()).findViewById(R.id.surfaceView) : null;
+        if (surface != null && surface.getWidth() > 0 && surface.getHeight() > 0) {
+            camX = surface.getLeft() - getLeft();
+            camY = surface.getTop() - getTop();
+            camW = surface.getWidth();
+            camH = surface.getHeight();
+        } else {
+            camX = camY = 0;
+            camW = Math.max(1, getWidth());
+            camH = Math.max(1, getHeight());
+        }
     }
 
     private TextView button(String label) {
@@ -139,6 +188,8 @@ public final class SpotPickerView extends FrameLayout {
         }
         left = leftSide;
         downX = Float.NaN;
+        if (!isOpen())
+            hideDashcamButtons(true);
         setVisibility(VISIBLE);
         style();
         invalidate();
@@ -150,6 +201,7 @@ public final class SpotPickerView extends FrameLayout {
         if (!isOpen())
             return;
         setVisibility(GONE);
+        hideDashcamButtons(false);
         spot = null;
         chosen = null;
         downX = Float.NaN;
@@ -157,6 +209,27 @@ public final class SpotPickerView extends FrameLayout {
         onClose = null;
         if (done != null)
             done.accept(confirmed);
+    }
+
+    private static final int[] DASHCAM_BUTTONS = { R.id.btnTriggerEventSave, R.id.btnRecordTestClip };
+    private final int[] dashcamVisibility = new int[DASHCAM_BUTTONS.length];
+
+    /** The panel's dashcam buttons sat under the picker's own and showed through the image
+     *  ("Épi" over "Dashcam", 2026-12-25): hidden while it is open. */
+    private void hideDashcamButtons(boolean hide) {
+        if (!(getParent() instanceof View))
+            return;
+        for (int i = 0; i < DASHCAM_BUTTONS.length; i++) {
+            View b = ((View) getParent()).findViewById(DASHCAM_BUTTONS[i]);
+            if (b == null)
+                continue;
+            if (hide) {
+                dashcamVisibility[i] = b.getVisibility();
+                b.setVisibility(INVISIBLE);
+            } else {
+                b.setVisibility(dashcamVisibility[i]);
+            }
+        }
     }
 
     private void choose(GuideTarget.Manoeuvre m) {
@@ -226,10 +299,12 @@ public final class SpotPickerView extends FrameLayout {
 
     /** View pixel to the plan frame of the car now, or null above the horizon. */
     private double[] toPlan(float x, float y) {
-        if (getWidth() == 0 || getHeight() == 0)
+        x -= camX;
+        y -= camY;
+        if (x < 0 || y < 0 || x > camW || y > camH)
             return null;
-        double[] g = calibration.groundPoint(camera(), x * BirdseyeCalibration.WIDTH / (double) getWidth(),
-                y * BirdseyeCalibration.HEIGHT / (double) getHeight());
+        double[] g = calibration.groundPoint(camera(), x * BirdseyeCalibration.WIDTH / (double) camW,
+                y * BirdseyeCalibration.HEIGHT / (double) camH);
         return g == null ? null : GuidePlanner.toPlan(g[0] - calibration.centerX, g[1] - calibration.centerY);
     }
 
@@ -240,13 +315,17 @@ public final class SpotPickerView extends FrameLayout {
                 calibration.centerY + car[1]);
         if (p.weight <= 0)
             return null;
-        return new float[] { (float) (p.u * getWidth() / BirdseyeCalibration.WIDTH),
-                (float) (p.v * getHeight() / BirdseyeCalibration.HEIGHT) };
+        return new float[] { camX + (float) (p.u * camW / BirdseyeCalibration.WIDTH),
+                camY + (float) (p.v * camH / BirdseyeCalibration.HEIGHT) };
     }
 
     @Override protected void onDraw(Canvas canvas) {
         if (!isOpen())
             return;
+        // The strips beside the image: black, over the dashcam buttons the main panel keeps there.
+        fill.setColor(Color.BLACK);
+        canvas.drawRect(0, 0, camX, getHeight(), fill);
+        canvas.drawRect(camX + camW, 0, getWidth(), getHeight(), fill);
         SpotGesture s = spot;
         if (s != null) {
             int colour = chosen != null ? 0xFF4FC3F7 : 0xFFFF9800;
@@ -280,7 +359,8 @@ public final class SpotPickerView extends FrameLayout {
         String hint = getContext().getString(s == null
                 ? left ? R.string.guide_pick_hint_left : R.string.guide_pick_hint_right
                 : R.string.guide_pick_correct);
-        drawLabel(canvas, hint, getWidth() / 2f, 36 * d, Color.WHITE);
+        // Under the image's top edge sits the panel's safety banner: the hint goes to the bottom.
+        drawLabel(canvas, hint, camX + camW / 2f, camY + camH - 24 * d, Color.WHITE);
     }
 
     private void drawLabel(Canvas canvas, String label, float x, float y, int colour) {
