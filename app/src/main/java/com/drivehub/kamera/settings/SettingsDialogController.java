@@ -295,6 +295,7 @@ public final class SettingsDialogController {
         v.btnBannerErrorRecoveredTest = dialog.findViewById(R.id.btnBannerErrorRecoveredTest);
         v.tvDashcamRecordingStatus = dialog.findViewById(R.id.tvDashcamRecordingStatus);
         v.swDevPerformanceOverlay = dialog.findViewById(R.id.switchDevPerformanceOverlay);
+        v.swDevSignalPolling = dialog.findViewById(R.id.switchDevSignalPolling);
         v.etDevDefaultPollMs = dialog.findViewById(R.id.etDevDefaultPollMs);
         v.etDevSignalOffPollMs = dialog.findViewById(R.id.etDevSignalOffPollMs);
         v.etDevOemAvmMaxSpeedKmh = dialog.findViewById(R.id.etDevOemAvmMaxSpeedKmh);
@@ -481,6 +482,7 @@ public final class SettingsDialogController {
 
     private void wireParkingSettings(SharedPreferences prefs) {
         ParkingAutomationSettings.bind(dialog, prefs);
+        TowModeSettings.bind(dialog, prefs);
         GuidelineSettings.bind(dialog,prefs);
         Switch blackBox = dialog.findViewById(R.id.switchParkingBirdseyeBlackBox);
         blackBox.setChecked(UiPrefs.isBirdseyeBlackBoxEnabled(prefs));
@@ -622,6 +624,7 @@ public final class SettingsDialogController {
         dev.bind(
                 prefs,
                 views.swDevPerformanceOverlay,
+                views.swDevSignalPolling,
                 views.seekDevOverlayTopInsetPx,
                 views.etDevOverlayTopInsetPx,
                 views.etDevDefaultPollMs,
@@ -681,6 +684,7 @@ public final class SettingsDialogController {
                         views.swLockTileResizing,
                         views.swLockTileMoving,
                         views.swDevPerformanceOverlay,
+                        views.swDevSignalPolling,
                         views.swAllowBetaUpdates
                 },
                 new SeekBar[]{
@@ -929,7 +933,7 @@ public final class SettingsDialogController {
         TextView rendering=dialog.findViewById(R.id.tvDevStatusBirdseye);
         if(rendering!=null)rendering.setText(com.drivehub.kamera.birdseye.BirdseyeRenderer.timingStatus());
         TextView steering=dialog.findViewById(R.id.tvDevStatusSteering);
-        if(steering!=null)steering.setText(com.drivehub.kamera.steering.SteeringReader.diagnostic()+"\n\n"+SignalService.reverseForegroundDiagnostic());
+        if(steering!=null)steering.setText(com.drivehub.kamera.steering.SteeringReader.diagnostic()+"\n\n"+com.drivehub.kamera.tow.TrailerRuntime.diagnostic()+"\n\n"+SignalService.reverseForegroundDiagnostic());
     }
 
     private String readCameraProbeSummary() {
@@ -1028,6 +1032,7 @@ public final class SettingsDialogController {
         Button btnBannerErrorRecoveredTest;
         TextView tvDashcamRecordingStatus;
         Switch swDevPerformanceOverlay;
+        Switch swDevSignalPolling;
         EditText etDevDefaultPollMs;
         EditText etDevSignalOffPollMs;
         EditText etDevOemAvmMaxSpeedKmh;
