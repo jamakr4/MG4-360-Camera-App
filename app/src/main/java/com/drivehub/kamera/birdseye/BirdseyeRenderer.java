@@ -378,6 +378,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
             if(currentScene!=null&&guideFrame.visible()&&!guidesUnavailable) {
                 try {
                     if(guidePass==null)guidePass=new WheelGuidePass();
+                    guidePass.white=highRequested;
                     guidePass.draw(topMvp,currentScene,guideFrame,!hasCarArtwork);
                 }catch(RuntimeException optionalOverlayFailure) {
                     guidesUnavailable=true;

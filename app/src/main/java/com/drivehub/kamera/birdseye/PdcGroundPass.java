@@ -13,6 +13,9 @@ final class PdcGroundPass {
         +"float reveal=uReveal.w>0.0?smoothstep(0.0,uReveal.w,dot(uReveal.xyz,vec3(world,1.0))):1.0;"
         +"gl_FragColor=vec4(uColor.rgb,uColor.a*fade*reveal*uOpacity);}");
     private float opacity=1;
+    private boolean white;
+    /** White instead of each line's own colour, its alpha kept. */
+    void setWhite(boolean white){this.white=white;}
     void setOpacity(float opacity){this.opacity=Math.max(0,Math.min(1,opacity));}
     private FloatBuffer vertices=ByteBuffer.allocateDirect(16*6*3*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     void draw(float[] mvp,RivelaScene scene,List<PdcBars.Bar> bars) {
@@ -91,6 +94,7 @@ final class PdcGroundPass {
         if(required>vertices.capacity())vertices=ByteBuffer.allocateDirect(required*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
     private void color(int argb) {
+        if(white)argb|=0xFFFFFF;
         GLES20.glUniform4f(GLES20.glGetUniformLocation(program,"uColor"),((argb>>16)&255)/255f,((argb>>8)&255)/255f,(argb&255)/255f,(argb>>>24)/255f);
     }
     private void reveal(float[] plane) {

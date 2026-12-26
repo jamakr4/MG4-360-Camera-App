@@ -537,7 +537,7 @@ public final class BirdseyeView extends FrameLayout {
         CameraHandoffController.demand("birdseye", true);
         prefs.registerOnSharedPreferenceChangeListener(preferences);
         renderer.setCarColor(UiPrefs.getBirdseyeCarColor(prefs));
-        applyBlackBox();applyMode();
+        applyBlackBox();applyMode();guide.resume();
         gl.onResume(); updateOemState();
         main.removeCallbacks(tick); main.post(tick);
     }

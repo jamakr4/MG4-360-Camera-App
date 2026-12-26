@@ -57,6 +57,11 @@ final class SpotGesture {
         return new SpotGesture(fromCentre(cx, cy, h), m, left, true);
     }
 
+    /** The space the guide already holds, taken up again: its pose and manoeuvre stand as the driver's. */
+    static SpotGesture held(double[] pose, GuideTarget.Manoeuvre m, boolean left) {
+        return new SpotGesture(pose, m, left, true);
+    }
+
     /** Within this of a manoeuvre's own axis, the axis drawn is kept when the driver picks that manoeuvre. */
     static final double KEEP_AXIS_DEG = 30;
 

@@ -24,10 +24,12 @@ import com.drivehub.kamera.R;
 import com.drivehub.kamera.birdseye.BirdseyeCalibration;
 import com.drivehub.kamera.dev.DevRuntimeLog;
 import com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader;
+import com.drivehub.kamera.rivela.PdcBars;
 import com.drivehub.kamera.steering.OemSteeringCurve;
 import com.drivehub.kamera.steering.SteeringSnapshot;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -51,6 +53,8 @@ public final class GuidedParkingView extends FrameLayout {
     private static final double MAX_WORKER_SHARE = 0.10;
     /** Below this ground distance, a touch is a tap; above, a drawn space. */
     private static final double TAP_MM = 400;
+    /** One colour, one meaning, on every view: green is the path to follow, blue the space, white the wheels now. */
+    static final int PATH_COLOUR = 0xFF00E676, BLOCKED_COLOUR = 0xFFFF5252, SPACE_COLOUR = 0xFF2962FF, CASING_COLOUR = 0xC0000000;
 
     private final Supplier<float[]> span;
     private final ParkingScene scene = new ParkingScene();
@@ -69,13 +73,19 @@ public final class GuidedParkingView extends FrameLayout {
     public boolean isGuiding() { return active; }
     private double[] downCar, moveCar;
     private boolean dragging;
+    /** The last gear driven in was R: in N the car still rolls that way. */
+    private boolean backwards;
+    /** Off the screen since this time: the target and the dead reckoning are kept, the worker rests. */
+    private long hiddenMs;
+    /** Off the screen this long, the manoeuvre was given up. */
+    private static final long HIDDEN_MAX_MS = 5 * 60_000;
 
     // Shared between the main, worker and GL threads.
     private volatile GuideTarget.Manoeuvre manoeuvre = GuideTarget.Manoeuvre.PARALLEL;
     private volatile SteeringSnapshot wheel = SteeringSnapshot.EMPTY;
     /** The driver's target: rear axle and a point 1 m ahead of it, start frame. Null = none. */
     private volatile double[][] target;
-    private volatile boolean locked;
+    private volatile boolean locked, hidden;
     /** The magnet held the target on a line when it locked: the line keeps holding it (worker). */
     private volatile boolean lastOnKerb, anchored;
     /** Live parking-sensor points, car frame, and when they came (main thread writes). */
@@ -120,7 +130,7 @@ public final class GuidedParkingView extends FrameLayout {
     // GL thread.
     private short[] filling;
     private int filledMask;
-    private long sampleNs;
+    private long sampleNs, fillingFor;
 
     private static final class Capture {
         final short[] luma;
@@ -135,7 +145,7 @@ public final class GuidedParkingView extends FrameLayout {
     }
 
     /** What the worker found, all in the car frame at the time of the cycle. */
-    private static final class Result {
+    static final class Result {
         /** The scene pose the car-frame points below were computed at. */
         double[] pose;
         double[][] corners;
@@ -269,6 +279,9 @@ public final class GuidedParkingView extends FrameLayout {
 
     /** The calibration the 2D view is drawn with; the ground lookup is built from it off the UI thread. */
     public void setCalibration(BirdseyeCalibration value) {
+        // Read again each time the view comes back: the same one keeps the ground anchors of the manoeuvre.
+        if (calibration != null && calibration.sha256.equals(value.sha256))
+            return;
         calibration = value;
         grid = null;
         Handler h = work;
@@ -289,8 +302,40 @@ public final class GuidedParkingView extends FrameLayout {
         showButtons();
     }
 
+    /** The view leaves the screen: cameras and planning rest, the space and the manoeuvre are kept. */
     public void pause() {
+        if (!active || hidden)
+            return;
+        hidden = true;
+        hiddenMs = SystemClock.elapsedRealtime();
+        Handler h = work;
+        if (h != null)
+            h.removeCallbacks(cycle);
+        wantFrame = false;
+        DevRuntimeLog.add("Guide", "off the screen, target kept");
+    }
+
+    /** Back on the screen: the guide carries on with the same space. */
+    public void resume() {
+        if (!active || !hidden)
+            return;
+        hidden = false;
+        Handler h = work;
+        if (h != null) {
+            // The time spent off the screen is not time the car crept unseen: only its motion counts.
+            h.post(() -> confidenceMs = 0);
+            h.removeCallbacks(cycle);
+            h.post(cycle);
+        }
+        DevRuntimeLog.add("Guide", "back on the screen, target " + (target != null ? "kept" : "none"));
+    }
+
+    /** Told when the guide ends while off the screen (main thread): its steering reads can stop. */
+    public Runnable onHiddenEnd;
+
+    @Override protected void onDetachedFromWindow() {
         setActive(false);
+        super.onDetachedFromWindow();
     }
 
     /** Told which side's camera the driver wants to pick a space on (true: left), main thread. */
@@ -304,6 +349,12 @@ public final class GuidedParkingView extends FrameLayout {
     /** The calibration the ground is read with, or null before it loaded. */
     public BirdseyeCalibration calibration() {
         return calibration;
+    }
+
+    /** The space being guided to, for the picker to start from; null when none is held on that side. */
+    SpotGesture heldSpot(boolean left) {
+        double[] pose = active ? targetPose() : null;
+        return pose == null || GuideTarget.centre(pose)[1] > 0 != left ? null : SpotGesture.held(pose, manoeuvre, left);
     }
 
     /**
@@ -325,8 +376,10 @@ public final class GuidedParkingView extends FrameLayout {
         if (!wantFrame || g == null)
             return;
         long t = System.nanoTime();
-        if (filling == null) {
+        // A request dropped half way (the view left the screen) must not mix its images with the next one's.
+        if (filling == null || fillingFor != requestedMs) {
             filling = GroundGrid.empty();
+            fillingFor = requestedMs;
             filledMask = 0;
             sampleNs = 0;
         }
@@ -358,6 +411,11 @@ public final class GuidedParkingView extends FrameLayout {
             start();
         else
             stop();
+        if (!value && hidden) {
+            hidden = false;
+            if (onHiddenEnd != null)
+                onHiddenEnd.run();
+        }
         invalidate();
     }
 
@@ -482,8 +540,9 @@ public final class GuidedParkingView extends FrameLayout {
             trace.open(ManoeuvreRecorder.directory(getContext()), now);
             buildGrid();
         });
-        work.post(this::cycle);
+        work.post(cycle);
         guideGear = 0;
+        backwards = false;
         post(motion);
         DevRuntimeLog.add("Guide", "on");
     }
@@ -501,7 +560,7 @@ public final class GuidedParkingView extends FrameLayout {
             float speed = VehicleSpeedReader.readSpeedKmhOrNaN();
             // The manoeuvre is over: the target, path and remembered obstacles leave the top view.
             int gear = com.drivehub.kamera.signal.SignalService.guidanceGear().gear;
-            boolean over = finished(guideGear, gear, speed);
+            boolean over = finished(guideGear, gear, speed) || hidden && now - hiddenMs > HIDDEN_MAX_MS;
             if (gear != 0)
                 guideGear = gear;
             if (over) {
@@ -509,7 +568,8 @@ public final class GuidedParkingView extends FrameLayout {
                 setActive(false);
                 return;
             }
-            scene.move(now, speed, steeringDegrees(now), reverse());
+            backwards = backwards(backwards, gear, reverse());
+            scene.move(now, speed, steeringDegrees(now), backwards);
             invalidate();
             postDelayed(this, MOTION_MS);
         }
@@ -527,6 +587,11 @@ public final class GuidedParkingView extends FrameLayout {
      */
     static boolean finished(int lastGear, int gear, float speedKmh) {
         return gear == 1 && lastGear > 1 || gear == 4 && speedKmh > DRIVE_OFF_KMH;
+    }
+
+    /** Which way the car moves: in N, or with no gear read, the way of the last gear driven in. */
+    static boolean backwards(boolean last, int gear, boolean reverse) {
+        return reverse || last && gear != 4;
     }
 
     private void stop() {
@@ -561,9 +626,11 @@ public final class GuidedParkingView extends FrameLayout {
         }
     }
 
+    private final Runnable cycle = this::cycle;
+
     private void cycle() {
         Handler h = work;
-        if (h == null)
+        if (h == null || hidden)
             return;
         long cpu0 = Debug.threadCpuTimeNanos();
         long now = SystemClock.elapsedRealtime();
@@ -703,7 +770,11 @@ public final class GuidedParkingView extends FrameLayout {
             visionCycles = 0;
         }
         // A dear cycle (many reprises, a slow core) spaces the next one: the head unit comes first.
-        h.postDelayed(this::cycle, Math.max(PLAN_MS, Math.min(MAX_PLAN_MS, (long) (spent / 1e6 / MAX_WORKER_SHARE))));
+        // A resume may have posted one meanwhile: never two chains.
+        h.removeCallbacks(cycle);
+        if (hidden)
+            return;
+        h.postDelayed(cycle, Math.max(PLAN_MS, Math.min(MAX_PLAN_MS, (long) (spent / 1e6 / MAX_WORKER_SHARE))));
     }
 
     /** The target the magnet produced last cycle, start frame as {@link #target} (worker thread). */
@@ -925,7 +996,7 @@ public final class GuidedParkingView extends FrameLayout {
         arrow.lineTo(ex - uy * 12 * d, ey + ux * 12 * d);
         arrow.lineTo(ex + uy * 12 * d, ey - ux * 12 * d);
         arrow.close();
-        fill.setColor(0xFF4FC3F7);
+        fill.setColor(SPACE_COLOUR);
         canvas.drawPath(arrow, fill);
         if (car == null)
             return;
@@ -937,9 +1008,7 @@ public final class GuidedParkingView extends FrameLayout {
                 Math.min(bottom, ey - uy * 40 * d));
         fill.setColor(0xE010151C);
         canvas.drawRoundRect(lx - tw, ly - 16 * d, lx + tw, ly + 8 * d, 8 * d, 8 * d, fill);
-        text.setColor(0xFF4FC3F7);
         canvas.drawText(label, lx, ly, text);
-        text.setColor(Color.WHITE);
     }
 
     /**
@@ -1047,7 +1116,7 @@ public final class GuidedParkingView extends FrameLayout {
     }
 
     private void drawTarget(Canvas canvas, Result r, float[] s) {
-        int colour = r.arrived ? 0xFF66BB6A : r.fits ? 0xFF4FC3F7 : 0xFFFF9800;
+        int colour = r.arrived ? 0xFF66BB6A : r.fits ? SPACE_COLOUR : 0xFFFF9800;
         Path box = new Path();
         for (int i = 0; i < 4; i++) {
             float x = px(r.corners[i][0], s), y = py(r.corners[i][1], s);
@@ -1058,10 +1127,10 @@ public final class GuidedParkingView extends FrameLayout {
         }
         box.close();
         // Faint: the target is where to end, the snake is what to do; a bold box read as the path.
-        fill.setColor(colour & 0x18FFFFFF);
+        fill.setColor(colour & 0x30FFFFFF);
         canvas.drawPath(box, fill);
         line.setPathEffect(locked ? null : dashes);
-        line.setColor(colour & 0x80FFFFFF);
+        line.setColor(colour);
         line.setStrokeWidth(2 * d);
         canvas.drawPath(box, line);
         // The rear edge: where the driver put the rear.
@@ -1074,19 +1143,26 @@ public final class GuidedParkingView extends FrameLayout {
         // The snake: each tyre's path, solid in R, dashed in D; rear tyres bold, front ones thin.
         // Only the move the instruction asks for: the next ones are planned again at the cusp, and
         // drawn all at once their four traces cross each other over the whole view.
-        int snake = r.clear ? 0xFF00E676 : 0xFFFF5252;
-        int end = r.instruction == null ? r.dirs.size() - 1 : legEnd(r.dirs, r.instruction.gear);
-        for (int w = 0; w < r.wheels.size(); w++) {
-            boolean rearWheel = w < 2;
-            List<double[]> trace = r.wheels.get(w);
-            line.setColor(rearWheel ? snake : snake & 0xB0FFFFFF);
-            line.setStrokeWidth((rearWheel ? 4.5f : 2.5f) * d);
-            for (int i = 1; i <= end && i < trace.size(); i++) {
-                line.setPathEffect(r.dirs.get(i)[0] > 0 ? dashes : null);
-                double[] a = trace.get(i - 1), b = trace.get(i);
-                canvas.drawLine(px(a[0], s), py(a[1], s), px(b[0], s), py(b[1], s), line);
+        int snake = r.clear ? PATH_COLOUR : BLOCKED_COLOUR;
+        boolean ahead = r.instruction != null && r.instruction.gear > 0;
+        // A dark edge under each trace: the green reads on light ground, and as nothing else on the view.
+        for (boolean casing : new boolean[] { true, false })
+            for (int w = 0; w < r.wheels.size(); w++) {
+                boolean rearWheel = w < 2;
+                Path trace = new Path();
+                List<double[]> points = leg(r, w);
+                for (int i = 0; i < points.size(); i++) {
+                    float x = px(points.get(i)[0], s), y = py(points.get(i)[1], s);
+                    if (i == 0)
+                        trace.moveTo(x, y);
+                    else
+                        trace.lineTo(x, y);
+                }
+                line.setPathEffect(ahead && !casing ? dashes : null);
+                line.setColor(casing ? CASING_COLOUR : rearWheel ? snake : snake & 0xB0FFFFFF);
+                line.setStrokeWidth(((rearWheel ? 4.5f : 2.5f) + (casing ? 3 : 0)) * d);
+                canvas.drawPath(trace, line);
             }
-        }
         line.setPathEffect(null);
         // Where each tyre ends: what the snake is aiming at, inside the box.
         if (r.parked != null) {
@@ -1101,6 +1177,87 @@ public final class GuidedParkingView extends FrameLayout {
                 }
                 t.close();
                 canvas.drawPath(t, fill);
+            }
+        }
+    }
+
+    /** One wheel's trace over the move under way, car frame of the cycle. */
+    private static List<double[]> leg(Result r, int wheel) {
+        int end = r.instruction == null ? r.dirs.size() - 1 : legEnd(r.dirs, r.instruction.gear);
+        List<double[]> trace = r.wheels.get(wheel);
+        return trace.subList(0, Math.min(end + 1, trace.size()));
+    }
+
+    private List<PdcBars.Bar> ground = new ArrayList<>();
+    private Result groundResult;
+    private double[] groundKey;
+
+    /**
+     * The space and the path of the move under way, as ground lines for the front and rear cameras
+     * (main thread). centre: the car's body centre in the cameras' ground frame. The same list comes
+     * back until the plan or the car moves.
+     */
+    List<PdcBars.Bar> groundLines(double centreX, double centreY) {
+        Result r = active ? result : null;
+        double[] pose = scene.pose(), key = { pose[0], pose[1], pose[2], centreX, centreY };
+        if (r != groundResult || !Arrays.equals(key, groundKey)) {
+            groundResult = r;
+            groundKey = key;
+            ground = r == null ? new ArrayList<>() : groundLines(r, VisualOdometry.between(pose, r.pose), centreX, centreY);
+        }
+        return ground;
+    }
+
+    static final float SPACE_LINE_MM = 110, PATH_LINE_MM = 90, PATH_CASING_MM = 150;
+
+    /** moved: the cycle's car frame seen from the car now, as in {@link #followGround}. */
+    static List<PdcBars.Bar> groundLines(Result r, double[] moved, double centreX, double centreY) {
+        List<PdcBars.Bar> out = new ArrayList<>();
+        if (!r.hasTarget || r.lost)
+            return out;
+        List<double[]> box = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            double[] a = r.corners[i], b = r.corners[(i + 1) % 4];
+            for (int k = i == 0 ? 0 : 1; k <= BOX_SAMPLES; k++)
+                box.add(new double[] { a[0] + (b[0] - a[0]) * k / BOX_SAMPLES, a[1] + (b[1] - a[1]) * k / BOX_SAMPLES });
+        }
+        addGround(out, box, moved, centreX, centreY, r.fits ? SPACE_COLOUR : 0xFFFF9800, SPACE_LINE_MM);
+        if (r.axle.size() < 2 || r.instruction == null)
+            return out;
+        // The two tyres that lead the move, rear ones in R, front ones in D: a pair of rails to follow.
+        int first = r.instruction.gear < 0 ? 0 : 2;
+        for (int w = first; w < first + 2; w++)
+            addGround(out, leg(r, w), moved, centreX, centreY, CASING_COLOUR, PATH_CASING_MM);
+        for (int w = first; w < first + 2; w++)
+            addGround(out, leg(r, w), moved, centreX, centreY, r.clear ? PATH_COLOUR : BLOCKED_COLOUR, PATH_LINE_MM);
+        return out;
+    }
+
+    private static final int BOX_SAMPLES = 20;
+    /** Lines start this far from the bumpers, as the cameras' steering lines do. */
+    private static final double BUMPER_GAP_MM = com.drivehub.kamera.steering.CameraGuidelines.BUMPER_GAP_MM;
+
+    /** The line's parts that are not under the car, which hides them from its cameras. */
+    private static void addGround(List<PdcBars.Bar> out, List<double[]> points, double[] moved, double centreX,
+            double centreY, int colour, float widthMm) {
+        double c = Math.cos(moved[2]), s = Math.sin(moved[2]);
+        double[] xy = new double[2 * points.size()];
+        int n = 0;
+        for (int i = 0; i <= points.size(); i++) {
+            boolean outside = false;
+            if (i < points.size()) {
+                double[] p = points.get(i);
+                double x = moved[0] + p[0] * c - p[1] * s, y = moved[1] + p[0] * s + p[1] * c;
+                outside = Math.abs(x) > GuidePlanner.CAR.widthMm / 2 || Math.abs(y) > GuidePlanner.CAR.lengthMm / 2 + BUMPER_GAP_MM;
+                if (outside) {
+                    xy[n++] = centreX + x;
+                    xy[n++] = centreY + y;
+                }
+            }
+            if (!outside) {
+                if (n >= 4)
+                    out.add(new PdcBars.Bar(colour, widthMm, Arrays.copyOf(xy, n)));
+                n = 0;
             }
         }
     }

@@ -8,6 +8,8 @@ import java.util.List;
 /** Shared cached ground geometry and style for orthographic and orbit guidance. */
 final class WheelGuidePass {
     private WheelGuidePath reverse,forward;
+    /** The parking guide is on: the wheels' lines turn white, as on the cameras, so its green path stands alone. */
+    boolean white;
     void draw(float[] mvp,RivelaScene scene,WheelSteering.Angles angles,WheelGuides.Direction direction,
               WheelGuides.Style style,boolean maskBody,float progress) {
         draw(mvp,scene,angles,direction,style,com.drivehub.kamera.steering.GuidelineWidth.DEFAULT_MM,WheelGuides.Geometry.FRONT_BUMPER,maskBody,progress,1);
@@ -25,6 +27,7 @@ final class WheelGuidePass {
         WheelGuidePath path;
         if(direction==WheelGuides.Direction.REVERSE){if(reverse==null)reverse=new WheelGuidePath();path=reverse;}
         else {if(forward==null)forward=new WheelGuidePath();path=forward;}
+        path.setWhite(white);
         path.draw(mvp,scene,angles,direction,style,widthMm,geometry,maskBody,progress,opacity);
     }
     void close(){if(reverse!=null)reverse.close();if(forward!=null)forward.close();}
@@ -35,6 +38,7 @@ final class WheelGuidePath {
     private static final float END_FADE_MM=700;
     private static final float REVEAL_FEATHER_MM=240;
     private final PdcGroundPass ground=new PdcGroundPass();
+    void setWhite(boolean white){ground.setWhite(white);}
     private final WheelGuides geometry=new WheelGuides();
     private final SteeringModel model=new SteeringModel();
     private RivelaScene cachedScene;

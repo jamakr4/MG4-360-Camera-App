@@ -45,6 +45,8 @@ public final class SpotPickerView extends FrameLayout {
     private boolean left;
     private SpotGesture spot;
     private GuideTarget.Manoeuvre chosen;
+    /** The manoeuvre last confirmed, proposed again the next time; kept as long as the app runs. */
+    private static GuideTarget.Manoeuvre lastConfirmed;
     private float downX = Float.NaN, downY, moveX, moveY;
     /** Where the camera surface is, in this view's pixels: left, top, width, height. */
     private float camX, camY, camW = 1, camH = 1;
@@ -183,8 +185,8 @@ public final class SpotPickerView extends FrameLayout {
         this.calibration = c;
         this.onClose = onClose;
         if (!isOpen() || left != leftSide) {
-            spot = null;
-            chosen = null;
+            spot = guide.heldSpot(leftSide);
+            chosen = spot != null ? spot.proposed : lastConfirmed;
         }
         left = leftSide;
         downX = Float.NaN;
@@ -250,6 +252,7 @@ public final class SpotPickerView extends FrameLayout {
     private void confirm() {
         if (spot == null || chosen == null || guide == null)
             return;
+        lastConfirmed = chosen;
         guide.startWithTarget(chosen, spot.pose);
         close(true);
     }
@@ -328,7 +331,7 @@ public final class SpotPickerView extends FrameLayout {
         canvas.drawRect(camX + camW, 0, getWidth(), getHeight(), fill);
         SpotGesture s = spot;
         if (s != null) {
-            int colour = chosen != null ? 0xFF4FC3F7 : 0xFFFF9800;
+            int colour = chosen != null ? GuidedParkingView.SPACE_COLOUR : 0xFFFF9800;
             double[][] corners = GuideTarget.corners(s.pose);
             for (int i = 0; i < 4; i++) {
                 double[] a = corners[i], b = corners[(i + 1) % 4];
@@ -348,7 +351,7 @@ public final class SpotPickerView extends FrameLayout {
             float[] label = toView(c[0], c[1]);
             if (label != null)
                 drawLabel(canvas, chosen == null ? getContext().getString(R.string.guide_pick_choose)
-                        : manoeuvreButtons[chosen.ordinal()].getText().toString(), label[0], label[1], colour);
+                        : manoeuvreButtons[chosen.ordinal()].getText().toString(), label[0], label[1], chosen == null ? colour : Color.WHITE);
         }
         if (!Float.isNaN(downX)) {
             line.setColor(Color.WHITE);
