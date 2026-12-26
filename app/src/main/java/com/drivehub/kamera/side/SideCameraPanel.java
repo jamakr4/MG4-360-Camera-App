@@ -62,8 +62,8 @@ public final class SideCameraPanel extends ViewGroup {
         sidesButton = findViewById(R.id.modeSides);
         cameraView.setListener(mask -> {
             if (closing) return;
-            leftFailure.setVisibility((mask & 1) == 0 ? VISIBLE : GONE);
-            rightFailure.setVisibility((mask & 2) == 0 ? VISIBLE : GONE);
+            leftFailure.setVisibility((mask & 1) != 0 ? VISIBLE : GONE);
+            rightFailure.setVisibility((mask & 2) != 0 ? VISIBLE : GONE);
         });
         wheelsButton.setOnClickListener(v -> selectMode(true));
         sidesButton.setOnClickListener(v -> selectMode(false));
