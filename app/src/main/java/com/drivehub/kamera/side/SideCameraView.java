@@ -16,6 +16,7 @@ import com.drivehub.kamera.dev.DevRuntimeLog;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /** Two native window outputs using the same RGBA frames as the main camera preview. */
 public final class SideCameraView extends ViewGroup {
@@ -108,6 +109,13 @@ public final class SideCameraView extends ViewGroup {
         } else {
             IO.execute(SideCameraNative::enablePreviews);
             refresh();
+        }
+    }
+
+    void captureVisibleSides(Consumer<SurfaceView> capture) {
+        if (!active || yielded || lastMask <= 0) return;
+        for (int side = 0; side < surfaces.length; side++) {
+            if ((lastMask & (1 << side)) != 0) capture.accept(surfaces[side]);
         }
     }
 
