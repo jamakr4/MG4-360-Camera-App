@@ -131,7 +131,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         startPreviewIfReady();
     }
 
-    private void closeFromUser(){SignalService.onMainClosedByUser();finishMainView();}
+    public void closeFromUser(){SignalService.onMainClosedByUser();finishMainView();}
 
     private static boolean isUserCameraOpen(Intent intent) {
         return intent!=null&&(Intent.ACTION_MAIN.equals(intent.getAction())

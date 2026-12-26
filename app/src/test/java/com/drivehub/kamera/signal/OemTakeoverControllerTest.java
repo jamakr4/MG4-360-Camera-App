@@ -309,6 +309,30 @@ public class OemTakeoverControllerTest {
         assertEquals(OemTakeoverController.State.OEM, c.snapshot().state);
     }
 
+    @Test public void separateManualLaunchesGetSeparateBudgetsAfterVerifiedRecovery() {
+        Fake p = new Fake();
+        OemTakeoverController c = new OemTakeoverController(p);
+        c.tick(false, 1, true, 0);
+        assertFalse(c.snapshot().closingManualWindow());
+        c.tick(false, 1, false, 100);
+        for (int launch = 1; launch <= 8; launch++) {
+            int time = launch * 10_000;
+            c.tick(false, 1, true, time);
+            assertTrue(c.snapshot().closingManualWindow());
+            assertEquals(launch + 1, p.closes);
+            // Recovering a later window must not inherit the startup acquisition deadline.
+            p.age = -1;
+            c.tick(false, 1, false, time + 100);
+            assertEquals(OemTakeoverController.State.PREPARING, c.snapshot().state);
+            p.age = 10;
+            c.tick(false, 1, false, time + 200);
+            assertEquals(OemTakeoverController.State.EXCLUSIVE, c.snapshot().state);
+            assertEquals(2, p.receiver);
+            assertFalse(p.disk.fault);
+            assertFalse(p.released);
+        }
+    }
+
     @Test public void stuckOemWindowHasBoundedCloseRequestsAndNoReopenLoop() {
         Fake p = new Fake(); OemTakeoverController c = new OemTakeoverController(p);
         for (int time = 0; time <= 10000; time += 100) c.tick(false, 2, true, time);

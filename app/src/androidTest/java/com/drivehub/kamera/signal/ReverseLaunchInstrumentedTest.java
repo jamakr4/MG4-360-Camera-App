@@ -59,9 +59,10 @@ public class ReverseLaunchInstrumentedTest {
     }
     @Test public void exclusiveReverseOpensRearWithoutRecorderAndDoesNotReopenAfterDismissal() throws Exception {
         SharedPreferences prefs=UiPrefs.getPrefs(context);Map<String,?> saved=prefs.getAll();
-        String[] keys={DashcamSettingsController.KEY_ENABLED,UiPrefs.KEY_OEM_AVM_COEXIST,UiPrefs.KEY_OEM_AVM_ACTIVE,
+        String[] keys={UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED,DashcamSettingsController.KEY_ENABLED,UiPrefs.KEY_OEM_AVM_COEXIST,UiPrefs.KEY_OEM_AVM_ACTIVE,
                 UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED,UiPrefs.KEY_OEM_TAKEOVER_YIELD,UiPrefs.KEY_DIGITAL_REARVIEW_ENABLED,UiPrefs.KEY_OVERLAY_ON_SIGNAL};
-        prefs.edit().putBoolean(DashcamSettingsController.KEY_ENABLED,false).putBoolean(UiPrefs.KEY_OEM_AVM_COEXIST,true)
+        prefs.edit().putBoolean(UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED,false)
+                .putBoolean(DashcamSettingsController.KEY_ENABLED,false).putBoolean(UiPrefs.KEY_OEM_AVM_COEXIST,true)
                 .putBoolean(UiPrefs.KEY_OEM_AVM_ACTIVE,false).putBoolean(UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED,false)
                 .putBoolean(UiPrefs.KEY_DIGITAL_REARVIEW_ENABLED,false).putBoolean(UiPrefs.KEY_OVERLAY_ON_SIGNAL,false).commit();
         SignalService service=null;
@@ -71,7 +72,8 @@ public class ReverseLaunchInstrumentedTest {
         try {
             try(ActivityScenario<MainActivity> setup=ActivityScenario.launch(MainActivity.class)) {
                 await(SignalService::isRunning);service=(SignalService)field(SignalService.class,"sInstance").get(null);
-                org.junit.Assume.assumeTrue(field(SignalService.class,"lampCallbackProxy").get(service)==null);
+                Object lamps=field(SignalService.class,"turnLampSource").get(service);
+                org.junit.Assume.assumeTrue(lamps==null || field(CarTurnSignalSource.class,"listener").get(lamps)==null);
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                 assertNotNull("Independent gear monitor must run with coexist and recorder disabled",
                         field(SignalService.class,"oemLifecycleThread").get(service));
@@ -97,7 +99,7 @@ public class ReverseLaunchInstrumentedTest {
             gear(service,2);assertSame(launched,resumedMain());
             main(()->launched.findViewById(com.drivehub.kamera.R.id.btnClose).performClick());await(()->!MainActivity.isMainVisible());
             SystemClock.sleep(150);gear(service,2);assertFalse(MainActivity.isMainVisible());
-            SignalService original=service;main(()->invoke(original,"updateReverseLaunch",new Class[]{boolean.class},true));
+            SignalService.onExclusiveOemStart();
             SystemClock.sleep(150);gear(service,2);assertFalse("An explicit close must beat a delayed OEM event",MainActivity.isMainVisible());
             // A fresh R edge rearms the one-shot open.
             gear(service,4);gear(service,2);SystemClock.sleep(ReverseLaunchPolicy.SETTLE_MS+25);gear(service,2);
@@ -148,7 +150,7 @@ public class ReverseLaunchInstrumentedTest {
     private final class ForegroundHarness implements AutoCloseable {
         final SharedPreferences prefs=UiPrefs.getPrefs(context);
         final Map<String,?> saved=prefs.getAll();
-        final String[] keys={UiPrefs.KEY_PARKING_REVERSE_FOREGROUND,UiPrefs.KEY_OEM_AVM_COEXIST,UiPrefs.KEY_OEM_AVM_ACTIVE,
+        final String[] keys={UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED,UiPrefs.KEY_PARKING_REVERSE_FOREGROUND,UiPrefs.KEY_OEM_AVM_COEXIST,UiPrefs.KEY_OEM_AVM_ACTIVE,
                 UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED,UiPrefs.KEY_OEM_TAKEOVER_YIELD,DashcamSettingsController.KEY_ENABLED,
                 UiPrefs.KEY_DIGITAL_REARVIEW_ENABLED,UiPrefs.KEY_OVERLAY_ON_SIGNAL};
         final Handler handler=new Handler(android.os.Looper.getMainLooper());
@@ -170,7 +172,8 @@ public class ReverseLaunchInstrumentedTest {
         ForegroundHarness() throws Exception {
             // API 33 emulator uses an ordinary app UID; the actual MG4 runs our platform-signed system UID.
             InstrumentationRegistry.getInstrumentation().getUiAutomation().adoptShellPermissionIdentity();
-            prefs.edit().putBoolean(UiPrefs.KEY_PARKING_REVERSE_FOREGROUND,true).putBoolean(UiPrefs.KEY_OEM_AVM_COEXIST,true)
+            prefs.edit().putBoolean(UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED,false)
+                    .putBoolean(UiPrefs.KEY_PARKING_REVERSE_FOREGROUND,true).putBoolean(UiPrefs.KEY_OEM_AVM_COEXIST,true)
                     .putBoolean(UiPrefs.KEY_OEM_AVM_ACTIVE,false).putBoolean(UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED,false)
                     .putBoolean(DashcamSettingsController.KEY_ENABLED,false).putBoolean(UiPrefs.KEY_DIGITAL_REARVIEW_ENABLED,false)
                     .putBoolean(UiPrefs.KEY_OVERLAY_ON_SIGNAL,false).commit();
