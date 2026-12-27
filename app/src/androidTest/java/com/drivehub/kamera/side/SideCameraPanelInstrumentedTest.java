@@ -6,6 +6,8 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.SystemClock;
+import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.view.ViewGroup;
@@ -23,11 +25,52 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class SideCameraPanelInstrumentedTest {
+    @Test public void missingSidesWaitForStartupButOemPauseIsImmediate() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                // Keep both preview surfaces unavailable, even on a device with cameras.
+                activity.findViewById(R.id.sideCameraView).setVisibility(View.GONE);
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                SideCameraPanel panel = activity.findViewById(R.id.sideCameraPanel);
+                SideCameraView cameras = activity.findViewById(R.id.sideCameraView);
+                View left = activity.findViewById(R.id.leftCameraFailure);
+                View right = activity.findViewById(R.id.rightCameraFailure);
+                panel.pauseDisplay();
+                panel.resumeDisplay();
+                assertEquals(View.GONE, left.getVisibility());
+                assertEquals(View.GONE, right.getVisibility());
+                cameras.yieldToOem(true);
+                assertEquals(View.VISIBLE, left.getVisibility());
+                assertEquals(View.VISIBLE, right.getVisibility());
+                cameras.yieldToOem(false);
+                assertEquals(View.GONE, left.getVisibility());
+                assertEquals(View.GONE, right.getVisibility());
+            });
+            SystemClock.sleep(400);
+            scenario.onActivity(activity -> {
+                assertEquals(View.GONE, activity.findViewById(R.id.leftCameraFailure).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.rightCameraFailure).getVisibility());
+            });
+            AtomicBoolean missing = new AtomicBoolean();
+            long deadline = SystemClock.elapsedRealtime() + 3000;
+            while (!missing.get() && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(50);
+                scenario.onActivity(activity -> missing.set(
+                        activity.findViewById(R.id.leftCameraFailure).getVisibility() == View.VISIBLE
+                        && activity.findViewById(R.id.rightCameraFailure).getVisibility() == View.VISIBLE));
+            }
+            assertTrue("Persistent failures must become visible", missing.get());
+        }
+    }
+
     @Test public void modePersistsAndAccentUpdatesAcrossActivityAndSurfaceRecreation() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         SharedPreferences prefs = UiPrefs.getPrefs(context);

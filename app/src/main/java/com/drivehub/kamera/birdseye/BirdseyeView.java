@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.SurfaceView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Button;
@@ -37,6 +38,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /** Independent live output. Device attachment and calibration IO never run on the UI/GL threads. */
 public final class BirdseyeView extends FrameLayout {
@@ -54,7 +56,7 @@ public final class BirdseyeView extends FrameLayout {
     private ScheduledFuture<?> task;
     private volatile int generation;
     private long handoffGeneration;
-    private boolean resumed, surfaceReady, blocked, renderFailed;
+    private boolean resumed, surfaceReady, blocked, renderFailed, closing;
     private int lastContext;
     private int lastMask = -1;
     private boolean calibrationRetrying;
@@ -258,7 +260,7 @@ public final class BirdseyeView extends FrameLayout {
     };
 
     private void updateCameraMessage() {
-        if (!resumed || blocked || !source.ready || renderFailed || renderer.error != null) return;
+        if (closing || !resumed || blocked || !source.ready || renderFailed || renderer.error != null) return;
         // Retain the camera image through short gaps; predictions and handoff still require fresh data.
         int mask = gl.presentedMask();
         int displayState=mask|(calibrationRetrying?16:0);
@@ -420,6 +422,7 @@ public final class BirdseyeView extends FrameLayout {
 
     public void resumeDisplay() {
         if (resumed) return;
+        closing = false;
         resumed = true; renderFailed = false; renderer.error = null;
         traceStart=SystemClock.elapsedRealtime();trace("resume");
         CameraHandoffController.demand("birdseye", true);
@@ -430,6 +433,14 @@ public final class BirdseyeView extends FrameLayout {
         main.removeCallbacks(tick); main.post(tick);
     }
 
+    public void prepareForClose(Consumer<SurfaceView> capture) {
+        if (!resumed || blocked || !surfaceReady) return;
+        closing = true;
+        main.removeCallbacks(tick);
+        gl.setContinuousRendering(false);
+        if (gl.presentedMask() != 0 && message.getVisibility() != VISIBLE) capture.accept(gl);
+    }
+
     public void pauseDisplay() {
         if (!resumed) return;
         saveWideZoom();
@@ -438,8 +449,10 @@ public final class BirdseyeView extends FrameLayout {
         steeringSnapshot=SteeringSnapshot.EMPTY;steeringGuidance.reset();
         updateSteeringFrame(GearSnapshot.EMPTY,SystemClock.elapsedRealtime());
         prefs.unregisterOnSharedPreferenceChangeListener(preferences);
-        main.removeCallbacks(tick); stopSource();
+        main.removeCallbacks(tick);
+        // Stop swaps before invalidating textures, or the last swap can show only the mask.
         gl.onPause();
+        stopSource();
     }
 
     private void updateOemState() {

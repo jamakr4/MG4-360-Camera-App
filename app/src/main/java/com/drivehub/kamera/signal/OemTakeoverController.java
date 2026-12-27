@@ -49,6 +49,10 @@ public final class OemTakeoverController {
         Snapshot(State state, String detail, boolean blocked) {
             this.state = state; this.detail = detail; receiverBlocked = blocked;
         }
+        /** A new window after verified takeover, distinct from an existing window at startup. */
+        boolean closingManualWindow() {
+            return state == State.PREPARING && "closing_manual_oem".equals(detail);
+        }
     }
 
     private final Ports ports;
@@ -209,7 +213,9 @@ public final class OemTakeoverController {
 
         // Close a pre-existing/manual OEM window a bounded number of times, never race Activities.
         if (oemBusy) {
-            publish(State.PREPARING, "closing_existing_oem", true);
+            boolean manual = snapshot.state == State.EXCLUSIVE || snapshot.closingManualWindow();
+            if (snapshot.state == State.EXCLUSIVE) beganAt = now;
+            publish(State.PREPARING, manual ? "closing_manual_oem" : "closing_existing_oem", true);
             if (closes < 3 && (lastCloseAt < 0 || now - lastCloseAt >= 500)) {
                 ports.closeOem(); closes++; lastCloseAt = now;
             }
@@ -226,6 +232,9 @@ public final class OemTakeoverController {
         age = ports.rearFrameAgeMs();
         if (ports.heldMask() == 15 && age >= 0 && age <= 500) {
             if (journal.pending) { journal.pending = false; persist(); }
+            // Only verified recovery rearms the budget. A stuck window still gets three tries.
+            closes = 0;
+            lastCloseAt = -1;
             publish(State.EXCLUSIVE, "ready", true);
         } else if (snapshot.state == State.PREPARING && now - beganAt >= ACQUIRE_TIMEOUT_MS) {
             fail("camera_acquisition_failed", gear);

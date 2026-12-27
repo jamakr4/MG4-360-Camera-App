@@ -294,6 +294,8 @@ With **Allow OEM 360° camera app** enabled under `Settings`, the app releases i
 
 With OEM coexist **off**, the app also disables only the stock app's `CarBroadcastReceiver` using `DONT_KILL_APP`, verifies that change, and explicitly starts the stock `CarManagerServer` so gear, steering and PDC data remain available after reboot. The OEM APK, package name and native fast rear camera are retained.
 
+With **Allow OEM** off and exclusive camera access ready, a short press of either steering-wheel star assigned to the 360° camera opens the front view. Press it again to close the view. The stock launcher's 360° tile also opens the front view. These are manual views. The shortcuts leave reverse routing and OEM fallback in control and only open at up to 15 km/h. The stock screen may briefly appear while the service handles its launch. The EH32 EU key delivery and launch timing still need vehicle validation.
+
 If reverse is engaged and our rear camera has no fresh frame for **2.5 seconds**, the app releases its camera consumers, restores the receiver and requests the OEM view **once**. This fallback survives a process restart and remains active until R has been left for at least 500 ms with a valid P/N/D reading. Interrupted takeovers restore OEM access and require acknowledging the fault by enabling OEM coexist before another attempt.
 
 #### Restore the OEM 360° camera app
