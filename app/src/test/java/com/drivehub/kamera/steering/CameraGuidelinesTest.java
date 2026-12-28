@@ -118,6 +118,36 @@ public class CameraGuidelinesTest {
             }
         }
     }
+    /** Owner, 2026-12-28: in R the arc alone hides where the car ends once the wheels are straightened. */
+    @Test public void reverseShowsTheArcAndTheStraightenedPathUntilTheWheelsAreStraight() {
+        for(WheelGuides.Geometry type:WheelGuides.Geometry.values())for(int reach:new int[]{2,3,8}) {
+            double nearY=-300+VehicleGeometry.MG4.lengthMm/2+CameraGuidelines.BUMPER_GAP_MM;
+            double farY=-300+VehicleGeometry.MG4.lengthMm/2+reach*1000.0;
+            for(float raw:new float[]{-516.95f,-199.3f,199.3f,516.95f}) {
+                List<PdcBars.Bar> arc=camera.lines(model.solve(raw),125,-300,WheelGuides.Direction.REVERSE,type,reach);
+                List<PdcBars.Bar> both=camera.reverseLines(model.solve(raw),125,-300,type,reach);
+                double[] first={Double.NaN,Double.NaN},last=new double[2];
+                int body=0;
+                for(PdcBars.Bar line:both) {
+                    if(line.color==CameraGuidelines.BODY_COLOR){assertArrayEquals(arc.get(body++).xy,line.xy,0);continue;}
+                    int side=line.xy[0]<125?0:1;
+                    assertEquals(125+(side==0?-1030:1030),line.xy[0],1e-8);assertEquals(line.xy[0],line.xy[2],0);
+                    assertTrue(line.xy[3]>line.xy[1]&&line.xy[3]-line.xy[1]<=CameraGuidelines.DASH_MM+1e-8);
+                    if(Double.isNaN(first[side]))first[side]=line.xy[1];
+                    else assertEquals(CameraGuidelines.DASH_GAP_MM,line.xy[1]-last[side],1e-8);
+                    last[side]=line.xy[3];
+                }
+                assertEquals(2,body);
+                for(int side=0;side<2;side++) {
+                    assertEquals(nearY,first[side],1e-8);
+                    assertTrue(last[side]<=farY+1e-8&&farY-last[side]<=CameraGuidelines.DASH_GAP_MM+1e-8);
+                }
+            }
+            for(float raw:new float[]{0,.001f})
+                assertEquals(4,camera.reverseLines(model.solve(raw),125,-300,type,reach).size());
+        }
+        assertTrue(camera.reverseLines(SteeringModel.INVALID,0,0,WheelGuides.Geometry.AXLES,3).isEmpty());
+    }
     private static double distance(double x,double y,double[] path) {
         double best=Double.POSITIVE_INFINITY;
         for(int i=2;i<path.length;i+=2) {

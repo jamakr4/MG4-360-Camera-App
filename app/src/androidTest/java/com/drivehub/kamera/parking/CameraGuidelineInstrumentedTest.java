@@ -136,7 +136,8 @@ public class CameraGuidelineInstrumentedTest {
                 f.guidance.reset();f.raw=angle;int[] bumper=f.pixels();
                 f.prefs.edit().putString(f.keys[2],"axles").commit();
                 assertTrue(f.count()>0);
-                assertFalse(java.util.Arrays.equals(bumper,f.pixels()));
+                // The rear camera follows the body sides at the rear axle whatever the line type.
+                assertEquals(f.camera==CameraIndex.REAR,java.util.Arrays.equals(bumper,f.pixels()));
                 f.prefs.edit().putString(f.keys[2],"front_bumper").commit();
                 assertArrayEquals(bumper,f.pixels());
             }

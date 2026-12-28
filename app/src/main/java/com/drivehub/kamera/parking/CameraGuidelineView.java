@@ -38,6 +38,7 @@ public final class CameraGuidelineView extends View {
     private double cachedCurvature=Double.NaN;
     private WheelGuides.Geometry cachedGeometry;
     private int cachedReachM;
+    private boolean cachedStraighten;
     private int cachedViewWidth,cachedViewHeight;
     private GuidedParkingView guide;
     private final List<Path> guidePaths=new ArrayList<>();
@@ -123,10 +124,14 @@ public final class CameraGuidelineView extends View {
         if(frame==null||!frame.guidanceAvailable||frame.direction!=direction)return;
         WheelGuides.Geometry type=UiPrefs.getParkingGuideGeometry(prefs);
         int reachM=UiPrefs.getParkingGuideReverseReachM(prefs);
-        if(scene!=cachedScene||camera!=cachedCamera||frame.wheels.curvaturePerMm!=cachedCurvature
+        // The parking guide already shows the whole manoeuvre: no second projection over its path.
+        boolean straighten=direction==WheelGuides.Direction.REVERSE&&(guide==null||!guide.isGuiding());
+        if(straighten!=cachedStraighten||scene!=cachedScene||camera!=cachedCamera||frame.wheels.curvaturePerMm!=cachedCurvature
                 ||type!=cachedGeometry||reachM!=cachedReachM||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
             paths.clear();colors.clear();
-            project(geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY,direction,type,reachM),camera,scene,paths,colors);
+            project(straighten?geometry.reverseLines(frame.wheels,scene.car.centerX,scene.car.centerY,type,reachM)
+                    :geometry.lines(frame.wheels,scene.car.centerX,scene.car.centerY,direction,type,reachM),camera,scene,paths,colors);
+            cachedStraighten=straighten;
             cachedScene=scene;cachedCurvature=frame.wheels.curvaturePerMm;
             cachedCamera=camera;
             cachedGeometry=type;cachedReachM=reachM;

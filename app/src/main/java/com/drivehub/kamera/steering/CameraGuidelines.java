@@ -16,6 +16,10 @@ public final class CameraGuidelines {
     public static int clampReverseReachM(int metres) {
         return Math.max(MIN_REVERSE_REACH_M,Math.min(MAX_REVERSE_REACH_M,metres));
     }
+    /** Dashes of the "if you straighten now" lines, on the ground. */
+    public static final double DASH_MM=300,DASH_GAP_MM=200;
+    /** Below this sideways drift at the end of the reach, the arc and the straight lines are one. */
+    public static final double STRAIGHT_DRIFT_MM=100;
     private final WheelGuides guides=new WheelGuides();
 
     public List<PdcBars.Bar> lines(SteeringModel.Solution pose,double centerX,double centerY,
@@ -30,6 +34,26 @@ public final class CameraGuidelines {
                 BODY_COLOR,BODY_BAND_WIDTH_MM,direction,geometry,reachMm);
         addLines(result,pose,centerX,centerY,(int)VehicleGeometry.MG4.widthWithMirrorsMm,
                 MIRROR_COLOR,MIRROR_LINE_WIDTH_MM,direction,geometry,reachMm);
+        return result;
+    }
+
+    /** R, two projections: the body bands follow the wheels as they are now, the dashed mirror-width
+     * lines run along the car's axis, where it goes once the wheels are straightened. With the wheels
+     * all but straight both are the same path, and the mirror lines are solid. */
+    public List<PdcBars.Bar> reverseLines(SteeringModel.Solution pose,double centerX,double centerY,
+                                          WheelGuides.Geometry geometry,int reverseReachM) {
+        List<PdcBars.Bar> arc=lines(pose,centerX,centerY,WheelGuides.Direction.REVERSE,geometry,reverseReachM);
+        double reachMm=clampReverseReachM(reverseReachM)*1000.0;
+        if(arc.isEmpty()||Math.abs(pose.curvaturePerMm)*reachMm*reachMm/2<STRAIGHT_DRIFT_MM)return arc;
+        List<PdcBars.Bar> result=new ArrayList<>();
+        for(PdcBars.Bar line:arc)if(line.color==BODY_COLOR)result.add(line);
+        double bumperY=centerY+VehicleGeometry.MG4.lengthMm/2,farY=bumperY+reachMm;
+        for(int side:new int[]{-1,1}) {
+            double x=centerX+side*VehicleGeometry.MG4.widthWithMirrorsMm/2;
+            for(double y=bumperY+BUMPER_GAP_MM;y<farY;y+=DASH_MM+DASH_GAP_MM)
+                result.add(new PdcBars.Bar(MIRROR_COLOR,MIRROR_LINE_WIDTH_MM,
+                        new double[]{x,y,x,Math.min(farY,y+DASH_MM)}));
+        }
         return result;
     }
 
