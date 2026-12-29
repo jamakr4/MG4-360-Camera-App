@@ -1,6 +1,10 @@
 package com.drivehub.kamera.signal;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.os.Binder;
+import android.os.Parcel;
+import com.drivehub.kamera.steering.VehicleMotionSnapshot;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
@@ -35,7 +39,7 @@ public class ParkingAutomationInstrumentedTest {
     private SignalService service;
     private OemTakeoverManager manager;
     private OemTakeoverController originalController;
-    private final String[] keys = {UiPrefs.KEY_PARKING_AUTO_CLOSE, UiPrefs.KEY_PARKING_AUTO_OPEN_DRIVE,
+    private final String[] keys = {UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED, UiPrefs.KEY_PARKING_AUTO_CLOSE, UiPrefs.KEY_PARKING_AUTO_OPEN_DRIVE,
             UiPrefs.KEY_PARKING_AUTO_CLOSE_ON_PARK,
             UiPrefs.KEY_PARKING_AUTO_CLOSE_SPEED, UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED,
             DashcamSettingsController.KEY_ENABLED, UiPrefs.KEY_OEM_AVM_COEXIST, UiPrefs.KEY_OEM_AVM_ACTIVE,
@@ -86,7 +90,8 @@ public class ParkingAutomationInstrumentedTest {
 
     @Before public void exclusiveCameraFixture() throws Exception {
         prefs = UiPrefs.getPrefs(context); saved = prefs.getAll();
-        prefs.edit().putBoolean(DashcamSettingsController.KEY_ENABLED, false)
+        prefs.edit().putBoolean(UiPrefs.KEY_DEV_SIGNAL_POLLING_ENABLED, false)
+                .putBoolean(DashcamSettingsController.KEY_ENABLED, false)
                 .putBoolean(UiPrefs.KEY_PARKING_AUTO_CLOSE_ON_PARK, false)
                 .putBoolean(UiPrefs.KEY_OEM_AVM_COEXIST, true).putBoolean(UiPrefs.KEY_OEM_AVM_ACTIVE, false)
                 .putBoolean(UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED, false).putBoolean(UiPrefs.KEY_OEM_TAKEOVER_YIELD, false)
@@ -96,7 +101,8 @@ public class ParkingAutomationInstrumentedTest {
         try (ActivityScenario<MainActivity> setup = ActivityScenario.launch(MainActivity.class)) {
             await(SignalService::isRunning);
             service = (SignalService) field(SignalService.class, "sInstance").get(null);
-            org.junit.Assume.assumeTrue(get(service, "lampCallbackProxy") == null);
+            Object lamps = get(service, "turnLampSource");
+            org.junit.Assume.assumeTrue(lamps == null || get(lamps, "listener") == null);
             await(() -> SignalService.takeoverSnapshot() != null);
             manager = (OemTakeoverManager) get(service, "takeoverManager");
             originalController = (OemTakeoverController) get(manager, "controller");
@@ -238,6 +244,90 @@ public class ParkingAutomationInstrumentedTest {
             assertNull(policy().session()); gear(1);
             await(() -> !MainActivity.isMainVisible());
             assertTrue(SignalService.isRunning());
+        }
+    }
+
+    @Test public void enablingOemCancelsAPendingLauncherRequest() throws Exception {
+        OemShortcutController shortcuts = (OemShortcutController) get(service, "shortcuts");
+        OemShortcutPolicy shortcutPolicy = (OemShortcutPolicy) get(shortcuts, "policy");
+        Field monitor = field(SignalService.class, "oemLifecycleMonitoring");
+        monitor.setBoolean(service, true);
+        try {
+            field(SignalService.class, "vehicleMotion").set(service,
+                    VehicleMotionSnapshot.value(0, 4, SystemClock.elapsedRealtime()));
+            main(() -> {
+                shortcuts.oemStarted();
+                assertTrue(shortcutPolicy.waiting());
+                UiPrefs.setOemAvmCoexistEnabled(prefs, true);
+            });
+            await(() -> SignalService.takeoverSnapshot().state == OemTakeoverController.State.OEM);
+            main(() -> {
+                shortcuts.oemStarted();
+                assertFalse(shortcutPolicy.waiting());
+                assertFalse((Boolean) get(shortcuts, "registered"));
+            });
+            assertFalse(MainActivity.isMainVisible());
+        } finally {
+            stopSamplers();
+        }
+    }
+
+    /** Simulate the EH32 sender and read-only services. No vehicle properties or APKs are changed. */
+    @Test public void manualOemStartOpensFrontAndStarClosesDespiteSystemUiEcho() throws Exception {
+        OemShortcutController shortcuts = (OemShortcutController) get(service, "shortcuts");
+        Object vehicle = get(shortcuts, "vehicle");
+        Field hub = field(vehicle.getClass(), "hub");
+        Object originalHub = hub.get(vehicle);
+        Field monitor = field(SignalService.class, "oemLifecycleMonitoring");
+        Field motion = field(SignalService.class, "vehicleMotion");
+        BroadcastReceiver receiver = (BroadcastReceiver) get(shortcuts, "receiver");
+        Binder fake = new Binder() {
+            { attachInterface(null, "com.saicmotor.sdk.vehiclesettings.IHubService"); }
+            @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+                data.enforceInterface("com.saicmotor.sdk.vehiclesettings.IHubService");
+                boolean key = "vehiclesetting".equals(data.readString());
+                String descriptor = "com.saicmotor.sdk.vehiclesettings."
+                        + (key ? "IVehicleSettingService" : "IVehicleConditionService");
+                reply.writeNoException();
+                reply.writeStrongBinder(new Binder() {
+                    { attachInterface(null, descriptor); }
+                    @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+                        data.enforceInterface(descriptor);
+                        reply.writeNoException();
+                        reply.writeInt(key ? 4 : 2);
+                        return true;
+                    }
+                });
+                return true;
+            }
+        };
+        Runnable start = () -> invoke("onOemLifecycleChanged", new Class[]{String.class, String.class},
+                "DestroyEnd", "Start");
+        try {
+            // The debug UID lacks the system app's task visibility.
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().adoptShellPermissionIdentity();
+            monitor.setBoolean(service, true);
+            motion.set(service, VehicleMotionSnapshot.value(0, 4, SystemClock.elapsedRealtime()));
+            main(start);
+            await(() -> visible() != null);
+            assertEquals(CameraIndex.FRONT.getVideoIndex(), get(visible(), "currentVideoIndex"));
+            assertNull(policy().session());
+            assertFalse(CameraProbe.isOemCameraAccessBlocked());
+            hub.set(vehicle, fake);
+            Intent key = new Intent("com.saic.keyevent.hardkey.report")
+                    .putExtra("android.intent.extra.hardkey.keycode", 17)
+                    .putExtra("android.intent.extra.hardkey.down", false);
+            motion.set(service, VehicleMotionSnapshot.value(0, 4, SystemClock.elapsedRealtime()));
+            main(() -> { receiver.onReceive(context, key); start.run(); });
+            await(() -> !MainActivity.isMainVisible());
+            main(start);
+            SystemClock.sleep(300);
+            assertFalse(MainActivity.isMainVisible());
+            assertTrue(SignalService.isRunning());
+        } finally {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+            monitor.setBoolean(service, false);
+            hub.set(vehicle, originalHub);
         }
     }
 

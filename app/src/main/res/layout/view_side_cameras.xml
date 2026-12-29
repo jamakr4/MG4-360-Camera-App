@@ -16,6 +16,7 @@
     <TextView
         android:id="@+id/leftCameraFailure"
         style="@style/SideCameraLabel"
+        android:visibility="gone"
         android:accessibilityLiveRegion="polite"
         android:background="@android:color/black"
         android:text="@string/side_camera_left_missing" />
@@ -23,6 +24,7 @@
     <TextView
         android:id="@+id/rightCameraFailure"
         style="@style/SideCameraLabel"
+        android:visibility="gone"
         android:accessibilityLiveRegion="polite"
         android:background="@android:color/black"
         android:text="@string/side_camera_right_missing" />

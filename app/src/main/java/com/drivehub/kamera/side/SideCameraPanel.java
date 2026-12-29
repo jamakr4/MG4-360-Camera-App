@@ -9,6 +9,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -18,6 +19,7 @@ import androidx.core.view.ViewCompat;
 
 import com.drivehub.kamera.R;
 import com.drivehub.kamera.settings.UiPrefs;
+import java.util.function.Consumer;
 
 /** The 540 x 640 reference module, scaled uniformly in physical pixels. */
 public final class SideCameraPanel extends ViewGroup {
@@ -28,6 +30,7 @@ public final class SideCameraPanel extends ViewGroup {
     private final Button wheelsButton, sidesButton;
     private boolean wheels;
     private boolean displaying;
+    private boolean closing;
     private AdvancedWheelProjection advanced;
     private final SharedPreferences.OnSharedPreferenceChangeListener preferencesListener = (p, key) -> {
         if (UiPrefs.KEY_MAIN_SIDE_CAMERA_WHEELS.equals(key) || UiPrefs.KEY_ACCENT_COLOR.equals(key)) {
@@ -60,8 +63,9 @@ public final class SideCameraPanel extends ViewGroup {
         wheelsButton = findViewById(R.id.modeWheels);
         sidesButton = findViewById(R.id.modeSides);
         cameraView.setListener(mask -> {
-            leftFailure.setVisibility((mask & 1) == 0 ? VISIBLE : GONE);
-            rightFailure.setVisibility((mask & 2) == 0 ? VISIBLE : GONE);
+            if (closing) return;
+            leftFailure.setVisibility((mask & 1) != 0 ? VISIBLE : GONE);
+            rightFailure.setVisibility((mask & 2) != 0 ? VISIBLE : GONE);
         });
         wheelsButton.setOnClickListener(v -> selectMode(true));
         sidesButton.setOnClickListener(v -> selectMode(false));
@@ -70,6 +74,7 @@ public final class SideCameraPanel extends ViewGroup {
     }
 
     public void resumeDisplay() {
+        closing = false;
         displaying=true;if(advanced==null)createProjectionLoader();
         prefs.registerOnSharedPreferenceChangeListener(preferencesListener);
         updateMode();
@@ -77,6 +82,11 @@ public final class SideCameraPanel extends ViewGroup {
         updateOemState();
         cameraView.resumeDisplay();
         guides.resumeDisplay();
+    }
+
+    public void prepareForClose(Consumer<SurfaceView> capture) {
+        closing = true;
+        cameraView.captureVisibleSides(capture);
     }
 
     public void pauseDisplay() {

@@ -119,6 +119,7 @@ public class SignalService extends Service {
     private volatile int oemMonitorGeneration;
     private com.drivehub.kamera.birdseye.ExclusiveCameraLease exclusiveCameraLease;
     private OemTakeoverManager takeoverManager;
+    private OemShortcutController shortcuts;
     private final OemPresencePolicy takeoverPresence = new OemPresencePolicy();
     private volatile String lastOemLifecycle = "";
     private volatile int lastOemGear = Integer.MIN_VALUE;
@@ -529,6 +530,7 @@ public class SignalService extends Service {
     public void onCreate() {
         super.onCreate();
         sInstance = this;
+        shortcuts = new OemShortcutController(this, mainHandler, this::readForegroundActivity);
         trailerRuntime=new com.drivehub.kamera.tow.TrailerRuntime(this);
         reverseForeground=new ReverseForegroundController(this,mainHandler,
                 ()->!UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(this))&&!CameraProbe.isOemCameraAccessBlocked(),
@@ -570,8 +572,7 @@ public class SignalService extends Service {
         if (takeoverManager == null) {
             // Receiver preparation must not suspend healthy camera previews.
             takeoverManager = new OemTakeoverManager(this, exclusiveCameraLease, () -> currentGear,
-                    () -> takeoverPresence.busy(readOemAvmForegroundState(),
-                            SystemPropertiesHelper.getString(OEM_LIFECYCLE_PROP), SystemClock.elapsedRealtime()),
+                    this::sampleOemPresence,
                     () -> mainHandler.post(() -> { if (sInstance == this) updateOverlayDecision(); }));
         }
         if (intent != null && ACTION_RESTORE_OEM_CAMERA.equals(intent.getAction())) {
@@ -817,6 +818,7 @@ public class SignalService extends Service {
     }
 
     private void applyOemCoexistState() {
+        shortcuts.configure();
         updateOemCameraAccess();
         // Gear changes must still be observed when CarLampManager is available and coexist is off.
         startOemLifecycleMonitor();
@@ -827,7 +829,7 @@ public class SignalService extends Service {
                 RecordingService.resumeAfterOemRequest(this);
             }
         }
-        updateReverseLaunch(false);
+        updateReverseLaunch();
     }
 
     private void startOemLifecycleMonitor() {
@@ -846,7 +848,7 @@ public class SignalService extends Service {
         // "resume" without a preceding "pause". Reset stale Starts to DestroyEnd so the next
         // real Start triggers the pause path correctly.
         String initialState = SystemPropertiesHelper.getString(OEM_LIFECYCLE_PROP);
-        if (OEM_LIFECYCLE_START.equals(initialState) && !isOemAvmInForeground()) {
+        if (isOemCoexistActive() && OEM_LIFECYCLE_START.equals(initialState) && !isOemAvmInForeground()) {
             DevRuntimeLog.add("SignalService",
                     "OEM lifecycle: stale 'Start' on monitor start — resetting baseline");
             initialState = OEM_LIFECYCLE_DESTROYED;
@@ -906,7 +908,11 @@ public class SignalService extends Service {
 
     private void onOemLifecycleChanged(String prev, String next) {
         traceCameraEvent("OEM lifecycle " + prev + " -> " + next);
-        if (!isOemCoexistActive()) {updateReverseLaunch(OEM_LIFECYCLE_START.equals(next));return;}
+        if (!isOemCoexistActive()) {
+            if (OEM_LIFECYCLE_START.equals(next)) shortcuts.oemStarted();
+            updateReverseLaunch();
+            return;
+        }
         DevRuntimeLog.add("SignalService", "OEM lifecycle: '" + prev + "' => '" + next + "'");
         if (OEM_LIFECYCLE_START.equals(next)) {
             setOemAvmActive(this, true);
@@ -992,7 +998,8 @@ public class SignalService extends Service {
     }
 
     /** Main-thread only. Keep the existing reverse launch and dismissal policy. */
-    private void updateReverseLaunch(boolean oemStarting) {
+    private void updateReverseLaunch() {
+        shortcuts.checkAccess();
         if(reverseForeground!=null)reverseForeground.vehicleSample(guidanceGear);
         boolean ready = isParkingAutomationReady();
         configureParkingAutomation();
@@ -1178,7 +1185,7 @@ public class SignalService extends Service {
 
     public static void onExclusiveOemStart() {
         SignalService inst=sInstance;
-        if(inst!=null)inst.mainHandler.post(()->{if(!inst.isOemCoexistActive())inst.updateReverseLaunch(true);});
+        if(inst!=null)inst.mainHandler.post(()->{if(!inst.isOemCoexistActive())inst.updateReverseLaunch();});
     }
 
     private void updateOverlayDecision() {
@@ -1187,7 +1194,7 @@ public class SignalService extends Service {
     }
 
     private void updateOverlayDecisionForCameraAccess() {
-        updateReverseLaunch(false);
+        updateReverseLaunch();
         // OEM ownership takes priority over main routing, including reverse and Settings.
         if (updateOemCameraAccess()) return;
         if (oemOverlayRecovery.isPending()) return;
@@ -1462,16 +1469,32 @@ public class SignalService extends Service {
         return Boolean.TRUE.equals(readOemAvmForegroundState());
     }
 
+    /** The task can be visible even when the short-lived Start property was missed. */
+    private boolean sampleOemPresence() {
+        ComponentName top = readForegroundActivity();
+        Boolean foreground = top == null ? null : OEM_AVM_PACKAGE.equals(top.getPackageName());
+        OemTakeoverController.Snapshot owner = takeoverSnapshot();
+        if (Boolean.TRUE.equals(foreground) && (OEM_AVM_PACKAGE + ".AVMActivity").equals(top.getClassName())
+                && owner != null && owner.state == OemTakeoverController.State.EXCLUSIVE) {
+            mainHandler.post(() -> { if (sInstance == this) shortcuts.oemStarted(); });
+        }
+        return takeoverPresence.busy(foreground, SystemPropertiesHelper.getString(OEM_LIFECYCLE_PROP),
+                SystemClock.elapsedRealtime());
+    }
+
     private Boolean readOemAvmForegroundState() {
+        ComponentName top = readForegroundActivity();
+        return top == null ? null : OEM_AVM_PACKAGE.equals(top.getPackageName());
+    }
+
+    private ComponentName readForegroundActivity() {
         try {
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
             if (am == null) return null;
             // Because this is a system app, getRunningTasks(1) is usually permitted.
             java.util.List<ActivityManager.RunningTaskInfo> tasks = am.getRunningTasks(1);
             if (tasks == null || tasks.isEmpty()) return null;
-            ActivityManager.RunningTaskInfo t = tasks.get(0);
-            if (t.topActivity == null) return null;
-            return OEM_AVM_PACKAGE.equals(t.topActivity.getPackageName());
+            return tasks.get(0).topActivity;
         } catch (Throwable t) {
             Log.w(TAG, "isOemAvmInForeground failed: " + t);
             return null;
@@ -1529,6 +1552,7 @@ public class SignalService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        shortcuts.close();
         if(trailerRuntime!=null){trailerRuntime.close();trailerRuntime=null;}
         if (ambientBrightness != null) ambientBrightness.close();
         if (systemPerformanceOverlay != null) {

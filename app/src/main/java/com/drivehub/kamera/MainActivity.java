@@ -54,6 +54,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     private static final String STATE_PARK_CLOSE_VIEW = "parkCloseView";
     private static final String STATE_TOW_ZOOM = "towZoomEnabled";
     private String parkingSession;
+    private CameraExitFrame exitFrame;
     private boolean reverseForegroundUserOpen;
     private String parkCloseViewId;
     // Retained through configuration recreation, cleared when this view leaves the foreground.
@@ -131,7 +132,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         startPreviewIfReady();
     }
 
-    private void closeFromUser(){SignalService.onMainClosedByUser();finishMainView();}
+    public void closeFromUser(){SignalService.onMainClosedByUser();finishMainView();}
 
     private static boolean isUserCameraOpen(Intent intent) {
         return intent!=null&&(Intent.ACTION_MAIN.equals(intent.getAction())
@@ -139,10 +140,20 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     }
 
     private void finishMainView() {
+        if (exitFrame != null || isFinishing()) return;
         endParkCloseView();
         parkingSession = null;
         settingsDialog.dismiss();
-        finishAndRemoveTask();
+        if (!previewResumed || UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(this))
+                || CameraProbe.isOemCameraAccessBlocked()) {
+            finishAndRemoveTask();
+            return;
+        }
+        exitFrame = new CameraExitFrame(findViewById(R.id.main), this::finishAndRemoveTask);
+        birdseyeView.prepareForClose(exitFrame::capture);
+        sideCameraPanel.prepareForClose(exitFrame::capture);
+        if (previewRunning) exitFrame.capture(findViewById(R.id.surfaceView));
+        exitFrame.start();
     }
 
     private void endParkCloseView() {
@@ -583,6 +594,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     @Override
     protected void onPause() {
         SignalService.traceCameraEvent("MainActivity onPause");
+        if (exitFrame != null) exitFrame.finishNow();
         previewResumed = false;
         updateTowMode();
         if(resumedCamera.get()==this)resumedCamera.clear();
@@ -681,6 +693,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     @Override
     protected void onDestroy() {
         SignalService.traceCameraEvent("MainActivity onDestroy");
+        if (exitFrame != null) exitFrame.clear();
         super.onDestroy();
         settingsDialog.dismiss();
         sMainVisible = false;
@@ -774,6 +787,14 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
     }
 
     private void startPreviewIfReady() {
+        if (exitFrame != null) {
+            if (UiPrefs.isOemCameraAccessBlocked(UiPrefs.getPrefs(this))) {
+                exitFrame.finishNow();
+                exitFrame.clear();
+                stopPreview();
+            }
+            return;
+        }
         updateTowMode();
         CameraHandoffController.demand("main", previewResumed && !previewPausedForTestClip
                 && surfaceHolder != null && surfaceHolder.getSurface().isValid());

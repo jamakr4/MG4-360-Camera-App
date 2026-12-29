@@ -16,11 +16,15 @@ import com.drivehub.kamera.dev.DevRuntimeLog;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /** Two native window outputs using the same RGBA frames as the main camera preview. */
 public final class SideCameraView extends ViewGroup {
+    private static final long STARTUP_GRACE_MS = 1000;
+    private static final int BOTH_SIDES = 3;
+
     interface Listener {
-        void onFreshSides(int mask);
+        void onMissingSides(int mask);
     }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -46,7 +50,10 @@ public final class SideCameraView extends ViewGroup {
         }
     };
     private boolean active, yielded;
-    private int lastMask = -1;
+    private int freshMask;
+    private int lastMissingMask = -1;
+    private int awaitingFirstFrame;
+    private long startupDeadline;
     private Listener listener;
 
     public SideCameraView(Context context, AttributeSet attrs) {
@@ -71,7 +78,7 @@ public final class SideCameraView extends ViewGroup {
                     if (owner != SideCameraView.this) return;
                     CameraHandoffController.demand("side-" + index, false);
                     IO.execute(() -> SideCameraNative.detachPreview(index));
-                    publishState(Math.max(0, lastMask) & ~(1 << index));
+                    publishState(freshMask & ~(1 << index));
                 }
             });
             addView(view);
@@ -90,14 +97,23 @@ public final class SideCameraView extends ViewGroup {
         if (owner != null && owner != this) owner.pauseDisplay();
         owner = this;
         active = true;
+        beginStartup();
         if (!yielded) IO.execute(SideCameraNative::enablePreviews);
         handler.removeCallbacks(tick);
         handler.post(tick);
     }
 
+    private void beginStartup() {
+        lastMissingMask = -1;
+        awaitingFirstFrame = BOTH_SIDES;
+        startupDeadline = SystemClock.elapsedRealtime() + STARTUP_GRACE_MS;
+        publishState(0);
+    }
+
     void yieldToOem(boolean value) {
         // A second unblocked notification can follow release of the native gate.
         if (yielded == value && (value || !active)) return;
+        boolean wasYielded = yielded;
         yielded = value;
         if (!active) return;
         resetPoll(0);
@@ -106,8 +122,16 @@ public final class SideCameraView extends ViewGroup {
             IO.execute(SideCameraNative::detachPreviews);
             publishState(0);
         } else {
+            if (wasYielded) beginStartup();
             IO.execute(SideCameraNative::enablePreviews);
             refresh();
+        }
+    }
+
+    void captureVisibleSides(Consumer<SurfaceView> capture) {
+        if (!active || yielded || freshMask == 0) return;
+        for (int side = 0; side < surfaces.length; side++) {
+            if ((freshMask & (1 << side)) != 0) capture.accept(surfaces[side]);
         }
     }
 
@@ -184,9 +208,14 @@ public final class SideCameraView extends ViewGroup {
     }
 
     private void publishState(int mask) {
-        if (lastMask == mask) return;
-        lastMask = mask;
-        if (active && listener != null) listener.onFreshSides(mask);
+        freshMask = mask;
+        // The grace period applies only to labels. Capture and handoff still require fresh frames.
+        awaitingFirstFrame &= ~mask;
+        if (yielded || SystemClock.elapsedRealtime() >= startupDeadline) awaitingFirstFrame = 0;
+        int missing = BOTH_SIDES & ~(mask | awaitingFirstFrame);
+        if (lastMissingMask == missing) return;
+        lastMissingMask = missing;
+        if (active && listener != null) listener.onMissingSides(missing);
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

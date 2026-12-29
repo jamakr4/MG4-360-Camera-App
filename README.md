@@ -296,6 +296,8 @@ With **Allow OEM 360° camera app** enabled under `Settings`, the app releases i
 
 With OEM coexist **off**, the app also disables only the stock app's `CarBroadcastReceiver` using `DONT_KILL_APP`, verifies that change, and explicitly starts the stock `CarManagerServer` so gear, steering and PDC data remain available after reboot. The OEM APK, package name and native fast rear camera are retained.
 
+With **Allow OEM** off and exclusive camera access ready, a short press of either steering-wheel star assigned to the 360° camera opens the front view. Press it again to close the view. The stock launcher's 360° tile also opens the front view. These are manual views. The shortcuts leave reverse routing and OEM fallback in control and only open at up to 15 km/h. The stock screen may briefly appear while the service handles its launch. The EH32 EU key delivery and launch timing still need vehicle validation.
+
 If reverse is engaged and our rear camera has no fresh frame for **2.5 seconds**, the app releases its camera consumers, restores the receiver and requests the OEM view **once**. This fallback survives a process restart and remains active until R has been left for at least 500 ms with a valid P/N/D reading. Interrupted takeovers restore OEM access and require acknowledging the fault by enabling OEM coexist before another attempt.
 
 #### Restore the OEM 360° camera app
@@ -620,9 +622,9 @@ The app builds without this file; banner notifications remain visible but their 
 
 **MG4 geometry (required for 3D view and model-dependent tests)**
 
-Supply `app/src/main/assets/mg4/model3d/car.meshbin`. The binary must match `model.json`, `paint-variants.json` and the paint atlases in the same directory. The loader validates hashes and model structure; copying an arbitrary OBJ or renaming a GLB is insufficient. Without the binary, the app still builds, but 3D falls back to 2D and model-dependent tests cannot pass.
+Supply `app/src/main/assets/mg4/model3d/car.meshbin`. The binary must match `model.json`, `paint-variants.json` and the paint atlases in the same directory. The loader validates hashes and model structure; copying an arbitrary OBJ or renaming a GLB is insufficient. When the binary is missing, `preBuild` downloads the copy attached to the [v0.9.7 release](https://github.com/jamakr4/MG4-360-Camera-App/releases/tag/v0.9.7) and checks its sha256 (task `fetchCarMesh` in `app/build.gradle`), so CI builds ship the 3D view. In an offline build the app still builds, but 3D falls back to 2D and model-dependent tests cannot pass.
 
-The eight 2D vehicle PNGs, eight 3D paint atlases, base atlas, metadata, attribution and the prepared `car.meshbin` are versioned, so a CI build ships the 3D view. The original GLB, Blender scenes and intermediate `car.obj` remain local. Keep source scenes and intermediate export directories under `local-private/`, outside Android asset directories.
+The eight 2D vehicle PNGs, eight 3D paint atlases, base atlas, metadata and attribution are already versioned. The original GLB, Blender scenes, intermediate `car.obj` and prepared `car.meshbin` remain local. Keep source scenes and intermediate export directories under `local-private/`, outside Android asset directories.
 
 To regenerate the geometry, obtain the original **2025 MG MG4 (GLB)(mgmotor.com.mx)** by **MattDoesBlender** from [Sketchfab](https://sketchfab.com/3d-models/2025-mg-mg4-glbmgmotorcommx-ee2e3b0e1a7b481cb2c08e6fc6d2ed9e). The model and derived artwork use **CC BY-NC-SA 4.0**; retain the [model attribution and license reference](app/src/main/assets/mg4/model3d/ATTRIBUTION.md).
 
@@ -637,7 +639,7 @@ Follow the complete [artwork preparation recipe](tools/birdseye/README.md#prepar
    python3 tools/birdseye/compile_car_mesh.py --model-dir app/src/main/assets/mg4/model3d
    ```
 
-   Add `--overwrite` when replacing an existing generated binary. Keep updated metadata and atlases together; `car.obj` must remain ignored; commit the regenerated `car.meshbin` with its metadata. APK packaging includes the binary and excludes the OBJ/MTL export inputs.
+   Add `--overwrite` when replacing an existing generated binary. Keep updated metadata and atlases together; `car.obj` and `car.meshbin` must remain ignored. A regenerated binary is used as is locally; for CI builds, attach it to a release and update `carMeshUrl` and `carMeshSha256` in `app/build.gradle`. APK packaging includes the binary and excludes the OBJ/MTL export inputs.
 
 Once the binary is prepared, normal Android builds need neither Blender nor Python. To regenerate the checked-in 2D color artwork, use [render_car_colors.py](tools/birdseye/render_car_colors.py) with the same prepared scene; this is optional for normal builds.
 
@@ -746,7 +748,7 @@ This is an independent community project and is **not affiliated with SAIC, MG M
 GPL-3.0 - see [LICENSE](LICENSE) for details.
 
 ### MG4 Artwork credits
-The MG4 vehicle graphic is rendered from [2025 MG MG4 (GLB)(mgmotor.com.mx)](https://sketchfab.com/3d-models/2025-mg-mg4-glbmgmotorcommx-ee2e3b0e1a7b481cb2c08e6fc6d2ed9e) by **MattDoesBlender** and is separately licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Rendering changes and attribution accompany the local asset. The eight prepared RGBA PNGs, registration metadata and attribution are versioned under `app/src/main/assets/mg4/birdseye/`. The 3D material atlas, metadata and attribution are versioned separately under `app/src/main/assets/mg4/model3d/`; they retain CC BY-NC-SA 4.0. The source `car.obj` is local and Git-ignored; the prepared `car.meshbin` is versioned with them under the same licence.
+The MG4 vehicle graphic is rendered from [2025 MG MG4 (GLB)(mgmotor.com.mx)](https://sketchfab.com/3d-models/2025-mg-mg4-glbmgmotorcommx-ee2e3b0e1a7b481cb2c08e6fc6d2ed9e) by **MattDoesBlender** and is separately licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Rendering changes and attribution accompany the local asset. The eight prepared RGBA PNGs, registration metadata and attribution are versioned under `app/src/main/assets/mg4/birdseye/`. The 3D material atlas, metadata and attribution are versioned separately under `app/src/main/assets/mg4/model3d/`; they retain CC BY-NC-SA 4.0. The source `car.obj` and prepared `car.meshbin` are local and Git-ignored.
 
 
 ### Dashcam integration credits
