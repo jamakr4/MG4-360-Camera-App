@@ -45,14 +45,9 @@ public final class PdcSnapshot {
         return cm > 0 && cm < 255 ? cm : -1;
     }
 
-    /** values: four front sectors then the front closest distance, as FrontPdcSource reads them. */
+    /** values: four front sectors then the front closest distance, (replays only on SWI68, which has no front sensors). */
     public PdcSnapshot withFront(int[] values) {
         return new PdcSnapshot(rawLevels, rawClosestCm, java.util.Arrays.copyOf(values, 4), values[4], status, sampledMs);
-    }
-
-    /** The same sample without its rear sectors, for when only the front ones may be shown. */
-    public PdcSnapshot frontOnly() {
-        return new PdcSnapshot(NO_SECTORS, -1, rawFrontLevels, rawFrontClosestCm, status, sampledMs);
     }
 
     public boolean hasFrontSectors() {
