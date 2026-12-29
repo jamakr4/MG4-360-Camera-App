@@ -249,7 +249,10 @@ public final class OemTakeoverManager implements AutoCloseable {
         }
         text.append("\nCurrent rear PDC (levels left / mid-left / mid-right / right):\n")
                 .append(com.drivehub.kamera.parking.PdcReader.diagnostic()).append('\n')
-                .append('\n').append(com.drivehub.kamera.parking.ParkingSignalProbe.result()).append('\n');
+                .append('\n').append(com.drivehub.kamera.parking.ParkingSignalProbe.result()).append('\n')
+                .append("\nManoeuvre recorder: ").append(com.drivehub.kamera.parking.ManoeuvreRecorder.status()).append('\n')
+                // Source states (steering, PDC...) as they changed: a CSV of NaN steering says nothing of why.
+                .append("\nRuntime events:\n").append(com.drivehub.kamera.dev.DevRuntimeLog.snapshot()).append('\n');
         return text.toString();
     }
 
@@ -268,6 +271,7 @@ public final class OemTakeoverManager implements AutoCloseable {
                 output.write(("App " + com.drivehub.kamera.BuildConfig.VERSION_NAME + "\n" + diagnosticText(context)).getBytes(StandardCharsets.UTF_8));
                 output.getFD().sync();
             }
+            com.drivehub.kamera.parking.ManoeuvreRecorder.exportTo(context, new File(directory, "manoeuvres-" + stamp));
             return file;
         } finally { com.drivehub.kamera.dashcam.StorageIoGate.end(); }
     }

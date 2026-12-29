@@ -70,6 +70,10 @@ public final class PdcSnapshot {
         return spatial;
     }
 
+    public int frontLevel(int sector) {
+        return frontLevels[sector];
+    }
+
     public int level(int sector) {
         return levels[sector];
     }
