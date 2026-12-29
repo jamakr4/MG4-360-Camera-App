@@ -1,5 +1,6 @@
 package com.drivehub.kamera.parking;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -201,6 +202,47 @@ public class GuidedParkingTest {
         assertNotNull(edge);
         assertEquals(3200, edge.x, GroundGrid.CELL_MM);
         assertEquals(0, edge.dx, 0.06);
+    }
+
+    @Test public void aWallIsHeldAtItsFootNotAtItsTop() {
+        for (int side : new int[] { -1, 1 }) {
+            short[] luma = GroundGrid.empty();
+            // Flat projection of a wall: its foot at 2.8 m, its more contrasted top at 3.6 m.
+            for (int i = 0; i < GroundGrid.CELLS; i++) {
+                double x = side * GroundGrid.centreX(i);
+                luma[i] = (short) (x > 3600 ? 210 : x > 2800 ? 130 : 70);
+            }
+            KerbFinder.Edge edge = KerbFinder.find(flatGrid(), luma, side * 1700, 0, 2500, 90, 15);
+            assertNotNull(edge);
+            assertEquals(side * 2800, edge.x, 2 * GroundGrid.CELL_MM);
+        }
+    }
+
+    @Test public void aLineOnTheNearSideOfTheSpaceIsNotTheKerb() {
+        short[] luma = GroundGrid.empty();
+        for (int i = 0; i < GroundGrid.CELLS; i++) {
+            double x = GroundGrid.centreX(i);
+            luma[i] = (short) (x > 3700 ? 210 : x > 1500 && x < 1700 ? 150 : 70);
+        }
+        KerbFinder.Edge edge = KerbFinder.find(flatGrid(), luma, 2600, 0, 2500, 90, 15);
+        assertNotNull(edge);
+        assertEquals(3700, edge.x, 2 * GroundGrid.CELL_MM);
+    }
+
+    @Test public void aSpaceDrawnOnACameraStaysWhereItWasDrawn() {
+        double[] drawn = GuideTarget.fromRear(-6000, -2300, 0);
+        double side = GuideTarget.centre(drawn)[1] - W / 2 - GuideTarget.KERB_SIDE_GAP_MM;
+        // A kerb 400 mm off closes the gap; one 1 m off would move the space away from the drawing.
+        GuideTarget.Snapped near = GuideTarget.snap(GuideTarget.Manoeuvre.PARALLEL, drawn,
+                new GuideTarget.Line(0, side - 400, 1, 0), new ArrayList<>(), GuideTarget.PICKED_SNAP_MM);
+        assertTrue(near.onKerb);
+        assertEquals(drawn[1] - 400, near.pose[1], 1);
+        GuideTarget.Line far = new GuideTarget.Line(0, side - 1000, 1, 0);
+        GuideTarget.Snapped kept = GuideTarget.snap(GuideTarget.Manoeuvre.PARALLEL, drawn, far, new ArrayList<>(),
+                GuideTarget.PICKED_SNAP_MM);
+        assertFalse(kept.onKerb);
+        assertArrayEquals(drawn, kept.pose, 1e-9);
+        assertTrue(GuideTarget.snap(GuideTarget.Manoeuvre.PARALLEL, drawn, far, new ArrayList<>()).onKerb);
     }
 
     @Test public void plainGroundHasNoKerb() {

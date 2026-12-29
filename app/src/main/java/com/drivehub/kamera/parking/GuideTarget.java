@@ -86,12 +86,27 @@ final class GuideTarget {
         return fromRear(bx, by, Math.atan2(ay - by, ax - bx));
     }
 
+    /**
+     * The furthest the magnet moves a corner of a space drawn on a side camera: the driver saw the box
+     * on the live image, so the other cameras must show it at that place, give or take the last gap.
+     */
+    static final double PICKED_SNAP_MM = 600;
+
     static Snapped snap(Manoeuvre m, double[] pose, Line kerb, List<double[]> planObstacles) {
+        return snap(m, pose, kerb, planObstacles, Double.POSITIVE_INFINITY);
+    }
+
+    /** reachMm: a kerb that would move a corner of the space further than this is not the space's own. */
+    static Snapped snap(Manoeuvre m, double[] pose, Line kerb, List<double[]> planObstacles, double reachMm) {
         double[] p = pose.clone();
         boolean onKerb = kerb != null && m != Manoeuvre.U_TURN && snapKerb(m, p, kerb);
+        if (onKerb && cornerShift(pose, p) > reachMm) {
+            p = pose.clone();
+            onKerb = false;
+        }
         double[] before = p.clone();
         boolean fits = push(p, planObstacles, onKerb);
-        if (Math.hypot(p[0] - before[0], p[1] - before[1]) > SNAP_MM) {
+        if (Math.hypot(p[0] - before[0], p[1] - before[1]) > SNAP_MM || cornerShift(pose, p) > reachMm) {
             p = before;
             fits = false;
         }
@@ -278,6 +293,15 @@ final class GuideTarget {
                 out.add(new double[] { e, gap });
         }
         return out;
+    }
+
+    /** How far the corner that moved most is from where it was. */
+    private static double cornerShift(double[] from, double[] to) {
+        double[][] a = corners(from), b = corners(to);
+        double most = 0;
+        for (int i = 0; i < 4; i++)
+            most = Math.max(most, Math.hypot(b[i][0] - a[i][0], b[i][1] - a[i][1]));
+        return most;
     }
 
     static double[] centre(double[] p) {

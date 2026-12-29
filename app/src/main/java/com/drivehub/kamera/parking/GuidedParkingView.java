@@ -364,7 +364,7 @@ public final class GuidedParkingView extends FrameLayout {
     void startWithTarget(GuideTarget.Manoeuvre m, double[] planPose) {
         setActive(true);
         choose(m);
-        setTarget(planPose);
+        setTarget(planPose, true);
         invalidate();
     }
 
@@ -470,7 +470,15 @@ public final class GuidedParkingView extends FrameLayout {
     }
 
     /** A new driver target (plan frame of the car now): unlocked, so the magnet works on it again. */
+    /** The target was drawn on a side camera: the magnet keeps it near that place. */
+    private volatile boolean picked;
+
     private void setTarget(double[] planPose) {
+        setTarget(planPose, false);
+    }
+
+    private void setTarget(double[] planPose, boolean onCamera) {
+        picked = onCamera;
         lastSnapped = null;
         target = startPoints(planPose);
         targetSetPose = scene.pose();
@@ -686,7 +694,8 @@ public final class GuidedParkingView extends FrameLayout {
                 planObstacles.add(GuidePlanner.toPlan(p[0], p[1]));
             double[] goal = driver;
             if (!locked) {
-                GuideTarget.Snapped s = GuideTarget.snap(manoeuvre, driver, kerb, planObstacles);
+                GuideTarget.Snapped s = GuideTarget.snap(manoeuvre, driver, kerb, planObstacles,
+                        picked ? GuideTarget.PICKED_SNAP_MM : Double.POSITIVE_INFINITY);
                 goal = s.pose;
                 r.fits = s.fits;
                 r.onKerb = s.onKerb;

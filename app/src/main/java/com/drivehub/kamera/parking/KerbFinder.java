@@ -14,6 +14,10 @@ final class KerbFinder {
     static final int MIN_GRADIENT = 60;
     /** An edge must run at least this long to be a kerb or a line. */
     static final double MIN_SUPPORT_MM = 1200;
+    /** A wall's foot may have less contrast than its top: this share of the strongest edge is enough. */
+    static final double FOOT_SHARE = 0.35;
+    /** Closer to the strongest edge than this, it is the same edge. */
+    static final int FOOT_MIN_BINS = 3;
     static final double ANGLE_STEP_DEG = 3, BIN_MM = GroundGrid.CELL_MM;
 
     /** Found edge: a point on it nearest the window centre, a unit direction, its length. */
@@ -93,9 +97,28 @@ final class KerbFinder {
         if (best < 0)
             return null;
         int a = best / nBins;
+        best = foot(votes, counts, a * nBins, nBins, best, -(nx[a] * cx + ny[a] * cy));
         double rho = (best % nBins - nBins / 2) * BIN_MM;
         double t = Math.toRadians(directionDeg + (a - nAngles / 2) * ANGLE_STEP_DEG);
         return new Edge(cx + nx[a] * rho, cy + ny[a] * rho, Math.cos(t), Math.sin(t),
                 counts[best] * GroundGrid.CELL_MM);
+    }
+
+    /**
+     * The foot of a wall whose top edge won. The grid takes everything as flat ground, so the top
+     * lands parallel to the foot but further from the car: the first clear edge on the way to the
+     * winner is the foot. Only past the window's centre (the target's middle), seen from the car, so
+     * a line painted on the space's near side is never taken. carRho: the car's side of the centre.
+     */
+    private static int foot(float[] votes, int[] counts, int row, int nBins, int best, double carRho) {
+        int middle = row + nBins / 2, away = carRho > 0 ? -1 : 1;
+        int first = (int) Math.ceil(GuidePlanner.CAR.widthMm / 4 / BIN_MM);
+        for (int n = first; n <= (best - middle) * away - FOOT_MIN_BINS; n++) {
+            int k = middle + n * away;
+            if (votes[k] >= FOOT_SHARE * votes[best] && votes[k] >= votes[k + away]
+                    && counts[k] * GroundGrid.CELL_MM >= MIN_SUPPORT_MM)
+                return k;
+        }
+        return best;
     }
 }
