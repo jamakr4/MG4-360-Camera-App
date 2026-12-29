@@ -115,7 +115,9 @@ public final class ReverseCompanionOverlay {
             float line = text.getTextSize() * 1.2f;
             canvas.drawText(label("F", s.frontClosestCm, s.hasFrontSectors()), cx, line, text);
             canvas.drawText(label("R", s.closestCm, s.hasSectors()), cx, h - line / 2, text);
-            canvas.drawText("EVSuite test", cx, cy + text.getTextSize() / 3, text);
+            boolean replay = ManoeuvreReplay.active();
+            canvas.drawText(replay ? "REPLAY" : "EVSuite test", cx, cy - text.getTextSize() / 2, text);
+            canvas.drawText(ManoeuvreRecorder.odometry().summary(), cx, cy + text.getTextSize(), text);
         }
 
         private void drawSector(Canvas canvas, int level, float left, float top, float right, float height) {

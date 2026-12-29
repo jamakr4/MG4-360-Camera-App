@@ -32,7 +32,7 @@ final class SystemPropertyPdcSource implements PdcReader.Source {
         return new PdcSnapshot(levels, cm, status, started);
     }
 
-    private static int[] parseSectors(String value) {
+    static int[] parseSectors(String value) {
         int[] levels = { -1, -1, -1, -1 };
         if (value == null)
             return levels;
@@ -47,7 +47,7 @@ final class SystemPropertyPdcSource implements PdcReader.Source {
         return levels;
     }
 
-    private static int parseInt(String value) {
+    static int parseInt(String value) {
         try {
             return value == null ? -1 : Integer.parseInt(value.trim());
         } catch (NumberFormatException ignored) {
