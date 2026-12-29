@@ -10,6 +10,12 @@ public class MainCameraGeometryTest {
         assertArrayEquals(new int[]{540,0,1470,640},g.panels[1]);
         assertArrayEquals(new int[]{1470,0,1920,640},g.panels[2]);
     }
+    @Test public void rhdSwapsOuterPanelsAndKeepsEveryPanelSize() {
+        MainCameraGeometry g=new MainCameraGeometry(1920,640,true);
+        assertArrayEquals(new int[]{1380,0,1920,640},g.panels[0]);
+        assertArrayEquals(new int[]{450,0,1380,640},g.panels[1]);
+        assertArrayEquals(new int[]{0,0,450,640},g.panels[2]);
+    }
     @Test public void commonScaleCentersLetterboxedAndNarrowWindows() {
         MainCameraGeometry g=new MainCameraGeometry(960,800);
         assertArrayEquals(new int[]{0,240,270,560},g.panels[0]);

@@ -9,6 +9,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.drivehub.kamera.MainActivity;
 import com.drivehub.kamera.CameraProbe;
 import com.drivehub.kamera.R;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.nio.ByteBuffer;
@@ -16,6 +18,19 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class MainCameraLayoutInstrumentedTest {
+    private static final String RHD=com.drivehub.kamera.settings.UiPrefs.KEY_RHD_MODE;
+    private final android.content.SharedPreferences uiPrefs=com.drivehub.kamera.settings.UiPrefs.getPrefs(
+            InstrumentationRegistry.getInstrumentation().getTargetContext());
+    private boolean hadRhd,savedRhd;
+    @Before public void useDefaultLayout() {
+        hadRhd=uiPrefs.contains(RHD);savedRhd=uiPrefs.getBoolean(RHD,false);
+        uiPrefs.edit().putBoolean(RHD,false).commit();
+    }
+    @After public void restoreLayout() {
+        android.content.SharedPreferences.Editor edit=uiPrefs.edit();
+        if(hadRhd)edit.putBoolean(RHD,savedRhd);else edit.remove(RHD);
+        edit.commit();
+    }
     private void assertPanels(MainCameraLayout root) {
         MainCameraGeometry g=new MainCameraGeometry(root.getWidth()-root.getPaddingLeft()-root.getPaddingRight(),
                 root.getHeight()-root.getPaddingTop()-root.getPaddingBottom());
@@ -51,6 +66,38 @@ public class MainCameraLayoutInstrumentedTest {
             for(int i=0;i<3;i++){scenario.moveToState(Lifecycle.State.CREATED);scenario.moveToState(Lifecycle.State.RESUMED);}
             scenario.recreate();InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(a->assertPanels(a.findViewById(R.id.main)));
+        }
+    }
+    @Test public void rhdMirrorsOuterPanelsAndTheirButtonsButKeepsCameraSides() {
+        String threeD=com.drivehub.kamera.settings.UiPrefs.KEY_PARKING_SURROUND_3D;
+        boolean had3d=uiPrefs.contains(threeD),saved3d=uiPrefs.getBoolean(threeD,false);
+        int[] buttons={R.id.btnClose,R.id.btnDashcamReview,R.id.btnSettings,R.id.modeWheels,R.id.modeSides,
+                R.id.surroundModeToggle,R.id.surroundWideToggle,R.id.surroundGuidesToggle};
+        int[] ltr=new int[buttons.length];
+        uiPrefs.edit().putBoolean(threeD,false).commit();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(a->{
+                assertPanels(a.findViewById(R.id.main));
+                for(int i=0;i<buttons.length;i++)ltr[i]=a.findViewById(buttons[i]).getLeft();
+            });
+            uiPrefs.edit().putBoolean(RHD,true).commit();
+            android.os.SystemClock.sleep(500);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(a->{
+                View side=a.findViewById(R.id.sideCameraPanel),birdseye=a.findViewById(R.id.birdseyeView);
+                assertTrue(birdseye.getRight()<=side.getLeft());
+                for(int i=0;i<buttons.length;i++) {
+                    View button=a.findViewById(buttons[i]);
+                    assertEquals(((View)button.getParent()).getWidth()-ltr[i],button.getRight(),1);
+                }
+                assertTrue(a.findViewById(R.id.leftCameraFailure).getLeft()
+                        <a.findViewById(R.id.rightCameraFailure).getLeft());
+            });
+        } finally {
+            android.content.SharedPreferences.Editor edit=uiPrefs.edit();
+            if(had3d)edit.putBoolean(threeD,saved3d);else edit.remove(threeD);
+            edit.commit();
         }
     }
     @Test public void nativeBirdseyeRespectsOemGateAndRejectsInvalidOwnersAndBuffers() {

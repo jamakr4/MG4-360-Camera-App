@@ -220,6 +220,8 @@ A community camera mod for the MG4 EV (AAOS 9, pre-2026 facelift), featuring liv
 
 The app uses the full screen width, with the SAIC side navigation hidden in the app and its dialogs. Under `Settings` → `Display`, **Show status bar** controls the top SAIC status bar; it is shown by default. The choice is saved and applies immediately, including while Settings is open. Swipe inward from a screen edge to temporarily reveal the hidden system controls.
 
+For right-hand-drive vehicles, **Right-hand drive (RHD) layout** in the same section swaps the wheel/side camera panel and the Birdseye view on the main screen and mirrors the buttons in both panels to the outer edges. The left and right camera images keep their places. It is off by default and applies immediately.
+
 <details>
 <summary><strong>Parking (main view)</strong></summary>
 

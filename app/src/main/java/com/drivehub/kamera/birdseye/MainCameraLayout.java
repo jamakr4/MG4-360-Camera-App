@@ -1,6 +1,7 @@
 package com.drivehub.kamera.birdseye;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.View;
@@ -9,10 +10,47 @@ import android.widget.Button;
 import android.widget.ImageButton;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import com.drivehub.kamera.R;
+import com.drivehub.kamera.settings.UiPrefs;
+import com.drivehub.kamera.side.SideCameraPanel;
 
-/** 540px wheelcam + 930px single camera + 450px birdseye, uniformly fitted. */
+/** 540px wheelcam + 930px single camera + 450px birdseye, uniformly fitted. RHD swaps the outer panels. */
 public final class MainCameraLayout extends ViewGroup {
-    public MainCameraLayout(Context context, AttributeSet attrs) { super(context, attrs); }
+    private final SharedPreferences prefs;
+    private boolean rhd;
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferencesListener = (p, key) -> {
+        if (UiPrefs.KEY_RHD_MODE.equals(key)) post(this::updateRhdMode);
+    };
+    public MainCameraLayout(Context context, AttributeSet attrs) {
+        super(context, attrs);
+        prefs = UiPrefs.getPrefs(context);
+        rhd = UiPrefs.isRhdModeEnabled(prefs);
+    }
+    @Override protected void onFinishInflate() {
+        super.onFinishInflate();
+        mirrorControls();
+    }
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        prefs.registerOnSharedPreferenceChangeListener(preferencesListener);
+        updateRhdMode();
+    }
+    @Override protected void onDetachedFromWindow() {
+        prefs.unregisterOnSharedPreferenceChangeListener(preferencesListener);
+        super.onDetachedFromWindow();
+    }
+    private void updateRhdMode() {
+        boolean enabled = UiPrefs.isRhdModeEnabled(prefs);
+        if (rhd == enabled) return;
+        rhd = enabled;
+        mirrorControls();
+        requestLayout();
+    }
+    /** Keeps the outer panels' buttons on the outside edges in both layouts. */
+    private void mirrorControls() {
+        View side = findViewById(R.id.sideCameraPanel), birdseye = findViewById(R.id.birdseyeView);
+        if (side instanceof SideCameraPanel) ((SideCameraPanel) side).setControlsMirrored(rhd);
+        if (birdseye instanceof BirdseyeView) ((BirdseyeView) birdseye).setControlsMirrored(rhd);
+    }
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
         setMeasuredDimension(width, height);
@@ -87,7 +125,7 @@ public final class MainCameraLayout extends ViewGroup {
         }
     }
     private MainCameraGeometry geometry(int width, int height) {
-        return new MainCameraGeometry(width-getPaddingLeft()-getPaddingRight(), height-getPaddingTop()-getPaddingBottom());
+        return new MainCameraGeometry(width-getPaddingLeft()-getPaddingRight(), height-getPaddingTop()-getPaddingBottom(), rhd);
     }
     private int panel(View child) {
         return child.getId() == R.id.sideCameraPanel ? 0 : child.getId() == R.id.birdseyeView ? 2 : 1;
