@@ -430,5 +430,5 @@
     <string name="trailer_debug_gap">Simulate missed motion</string>
     <string name="settings_dev_reverse_companion">Reverse companion</string>
     <string name="settings_dev_reverse_companion_enabled">Show PDC above the OEM rear view</string>
-    <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws this app\'s front and rear PDC readings in the top-left corner above the stock rear view, without taking the cameras. Touches pass through to the OEM screen. For testing new parking features next to the stock view.</string>
+    <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws this app\'s front and rear PDC readings in the top-left corner above the stock rear view, without taking the cameras. Touches pass through to the OEM screen.</string>
 </resources>

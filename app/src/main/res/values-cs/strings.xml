@@ -429,5 +429,5 @@
     <string name="trailer_debug_gap">Simulovat chybějící pohyb</string>
     <string name="settings_dev_reverse_companion">Doprovod při couvání</string>
     <string name="settings_dev_reverse_companion_enabled">Zobrazit PDC nad zadním pohledem OEM</string>
-    <string name="settings_dev_reverse_companion_hint">V R s povolenou kamerou OEM zobrazí vlevo nahoře nad původním zadním pohledem přední a zadní hodnoty PDC čtené touto aplikací, bez převzetí kamer. Dotyky procházejí na obrazovku OEM. Pro testování nových parkovacích funkcí vedle původního pohledu.</string>
+    <string name="settings_dev_reverse_companion_hint">V R s povolenou kamerou OEM zobrazí vlevo nahoře nad původním zadním pohledem přední a zadní hodnoty PDC čtené touto aplikací, bez převzetí kamer. Dotyky procházejí na obrazovku OEM.</string>
 </resources>
