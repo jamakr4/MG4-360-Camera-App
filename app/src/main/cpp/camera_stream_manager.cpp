@@ -1059,6 +1059,9 @@ namespace camera_stream_manager
             virtual void processFrameAt(const cv::Mat& frame, int64_t /*capturedUs*/) { processFrame(frame); }
             virtual int64_t presentedFrameUs() const { return 0; }
             virtual bool isPreview() const { return false; }
+            /** A picture on a screen: on a busy head unit it may skip frames (see setPreviewGapMs).
+             *  Recorders and raw taps always get every frame. */
+            virtual bool isDisplay() const { return false; }
             virtual bool isCameraLease() const { return false; }
             virtual int64_t lastPreviewPostUs() const { return 0; }
             virtual std::array<int64_t, 4> previewStats() const { return {0, 0, 0, 0}; }
@@ -1151,6 +1154,8 @@ namespace camera_stream_manager
             std::atomic<bool> stopped_{false};
         };
 
+        /** Least time between two frames shown by one camera; 0 shows them all. */
+        std::atomic<int64_t> gPreviewGapUs{0};
         std::atomic<bool> gSideCameraWheels{false};
         std::atomic<bool> gSideCameraCorrection{true};
         struct SideWheelStyle {
@@ -1178,6 +1183,7 @@ namespace camera_stream_manager
                 std::thread([self] { self->run(); }).detach();
             }
             bool isPreview() const override { return true; }
+            bool isDisplay() const override { return true; }
             bool wantsPackedFrame() const override { return ipkRearview_; }
             bool isLatestFrameTap() const override { return ipkRearview_; }
             int64_t lastPreviewPostUs() const override { return lastPostUs_.load(); }
@@ -3561,6 +3567,11 @@ namespace camera_stream_manager
                             }
                         }
 
+                        // Decided before the RGBA conversion: a frame nobody shows costs none.
+                        const bool displayDue = workStartUs - lastDisplayUs_
+                                >= gPreviewGapUs.load(std::memory_order_relaxed);
+                        if (displayDue) lastDisplayUs_ = workStartUs;
+
                         std::vector<std::shared_ptr<FrameConsumer>> consumers;
                         bool needRgba;
                         {
@@ -3568,10 +3579,11 @@ namespace camera_stream_manager
                             // The per-camera preview is RGBA and so is any consumer that has not
                             // asked for the packed buffer. If neither is here, the conversion
                             // below is work nobody would look at.
-                            needRgba = hasPreviewLocked();
+                            needRgba = displayDue && hasPreviewLocked();
                             consumers.reserve(consumers_.size());
                             for (const auto &entry : consumers_)
                             {
+                                if (!displayDue && entry.second != nullptr && entry.second->isDisplay()) continue;
                                 consumers.push_back(entry.second);
                                 if (entry.second != nullptr && !entry.second->wantsPackedFrame())
                                 {
@@ -3610,7 +3622,7 @@ namespace camera_stream_manager
                                 rgbaScratch_.create(previewSrc.rows, cropWidth_, CV_8UC4);
                                 cv::cvtColor(previewSrc, rgbaScratch_, rgbaConversionCode(packedFormat_));
                             }
-                            queuePreviewLocked(rgbaScratch_, workStartUs);
+                            if (displayDue) queuePreviewLocked(rgbaScratch_, workStartUs);
                         }
 
                         for (const auto &consumer : consumers)
@@ -3783,6 +3795,7 @@ namespace camera_stream_manager
             int64_t keepWarmDeadlineUs_ = 0;
             std::thread worker_;
             cv::Mat rgbaScratch_;
+            int64_t lastDisplayUs_ = 0;  // capture thread only
             // Deinterlacing scratch. Allocated once and reused: four cameras at 25 fps is no
             // place to be asking the allocator for anything.
             cv::Mat rgbaTopField_;
@@ -4079,6 +4092,10 @@ namespace camera_stream_manager
         if (!session) return -1;
         const auto posted = session->previewPostUs(SIDE_CONSUMER_ID_BASE + side);
         return posted ? (nowUs() - posted) / 1000 : -1;
+    }
+
+    void setPreviewGapMs(int gapMs) {
+        gPreviewGapUs.store(std::max(0, gapMs) * int64_t{1000});
     }
 
     void setSideCameraHighlightMissingAreas(bool enabled) {

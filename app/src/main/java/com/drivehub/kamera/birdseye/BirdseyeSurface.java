@@ -10,14 +10,14 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
-/** The framework GL thread draws continuously while the camera source is active. */
+/** Draws continuously while the camera source is active, less often while the head unit is busy. */
 @android.annotation.SuppressLint("ViewConstructor")
 public final class BirdseyeSurface extends GLSurfaceView {
     public interface Listener { void available(boolean ready); }
 
     private final BirdseyeRenderer renderer;
     private final Listener listener;
-    private boolean resumed, surfaceReady, trackingPose;
+    private boolean resumed, surfaceReady, trackingPose, continuous = true;
     private Runnable updatePose, onImageChanged;
     private volatile PresentedImage presented;
     private volatile long lastPresentedDrawMs;
@@ -43,12 +43,16 @@ public final class BirdseyeSurface extends GLSurfaceView {
         setRenderMode(RENDERMODE_CONTINUOUSLY);
     }
 
-    // Keep UI-owned steering state current independently of the GL draw loop.
+    // Keep UI-owned steering state current independently of the GL draw loop, and ask for
+    // the frames one by one while the pace is reduced.
     private final Runnable poseTick = new Runnable() {
         @Override public void run() {
             if (!trackingPose) return;
+            int gapMs = com.drivehub.kamera.camera.DisplayPace.topViewGapMs();
+            applyRenderMode(gapMs);
             updatePose.run();
-            postOnAnimation(this);
+            if (gapMs > 0) requestRender();
+            postOnAnimationDelayed(this, gapMs);
         }
     };
 
@@ -58,7 +62,7 @@ public final class BirdseyeSurface extends GLSurfaceView {
     }
 
     private void updatePoseTracking() {
-        boolean active = resumed && surfaceReady && updatePose != null && getRenderMode() == RENDERMODE_CONTINUOUSLY;
+        boolean active = resumed && surfaceReady && updatePose != null && continuous;
         if (trackingPose == active) return;
         trackingPose = active;
         if (active) postOnAnimation(poseTick);
@@ -66,9 +70,15 @@ public final class BirdseyeSurface extends GLSurfaceView {
     }
 
     public void setContinuousRendering(boolean enabled) {
-        int mode = enabled ? RENDERMODE_CONTINUOUSLY : RENDERMODE_WHEN_DIRTY;
-        if (getRenderMode() != mode) setRenderMode(mode);
+        continuous = enabled;
+        // Without the pose tick nobody would ask for the paced frames.
+        applyRenderMode(updatePose == null ? 0 : com.drivehub.kamera.camera.DisplayPace.topViewGapMs());
         updatePoseTracking();
+    }
+
+    private void applyRenderMode(int gapMs) {
+        int mode = continuous && gapMs == 0 ? RENDERMODE_CONTINUOUSLY : RENDERMODE_WHEN_DIRTY;
+        if (getRenderMode() != mode) setRenderMode(mode);
     }
 
     @Override public void onResume() {

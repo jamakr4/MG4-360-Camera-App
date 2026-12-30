@@ -326,6 +326,11 @@ Java_com_drivehub_kamera_CameraProbe_enableAmbientSampling(JNIEnv*, jclass, jboo
     camera_stream_manager::enableAmbientSampling(enabled);
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_drivehub_kamera_CameraProbe_setPreviewGapMs(JNIEnv*, jclass, jint gapMs) {
+    camera_stream_manager::setPreviewGapMs(gapMs);
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_drivehub_kamera_CameraProbe_readAmbientMirror(JNIEnv* env, jclass, jint video, jlong afterMs,
                                                         jbyteArray luma) {

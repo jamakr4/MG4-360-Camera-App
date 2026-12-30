@@ -7,5 +7,6 @@ public final class CameraHandoffApplication extends Application {
     @Override public void onCreate() {
         super.onCreate();
         CameraHandoffController.initialize(this);
+        DisplayPace.start(this);
     }
 }

@@ -1,0 +1,116 @@
+package com.drivehub.kamera.camera;
+
+import android.content.Context;
+
+import com.drivehub.kamera.CameraProbe;
+import com.drivehub.kamera.dev.DevRuntimeLog;
+import com.drivehub.kamera.dev.SystemPerformanceSampler;
+
+import java.util.Locale;
+
+/**
+ * Shows fewer frames while the head unit is busy. Only what is on screen slows down: recordings
+ * and raw camera taps keep every frame.
+ *
+ * <p>FULL: every camera frame, top view at the display rate. LIGHT: top view near 30 fps, still
+ * above the cameras' 25. LOW: every second camera frame and the top view near 15 fps, the
+ * slowest pace there is, as the driver manoeuvres by these pictures.
+ */
+public final class DisplayPace {
+    static final int FULL = 0, LIGHT = 1, LOW = 2;
+    /** Use of all cores together, percent. BUSY is below GuideBudget's 85 so guide vision can resume. */
+    static final double BUSY = 80, CALM = 55;
+    static final long SAMPLE_MS = 2000;
+    /** Calm samples before speeding up again; doubles each time that brought the load back. */
+    static final int CALM_SAMPLES = 5, MAX_CALM_SAMPLES = 40;
+
+    private static volatile int current = FULL;
+    private static boolean started;
+
+    private int level = FULL, calm, calmNeeded = CALM_SAMPLES;
+    private boolean spedUp;
+
+    /** One reading of the CPU; an unreadable one (NaN) changes nothing. */
+    int update(double cpuPercent) {
+        if (Double.isNaN(cpuPercent)) return level;
+        if (cpuPercent > BUSY) {
+            calm = 0;
+            if (level < LOW) {
+                level++;
+                if (spedUp) calmNeeded = Math.min(MAX_CALM_SAMPLES, calmNeeded * 2);
+                spedUp = false;
+            }
+        } else if (cpuPercent >= CALM || level == FULL) {
+            calm = 0;
+        } else if (++calm >= calmNeeded) {
+            level--;
+            calm = 0;
+            spedUp = true;
+        }
+        return level;
+    }
+
+    /** Wait between two top view frames before the next display refresh; 0 draws at every refresh. */
+    static int topViewGapMs(int level) {
+        return level == FULL ? 0 : level == LIGHT ? 25 : 58;
+    }
+
+    /** Between one and two camera periods (33 or 40 ms), so every second frame is shown. */
+    static int previewGapMs(int level) {
+        return level == LOW ? 60 : 0;
+    }
+
+    public static int topViewGapMs() {
+        return topViewGapMs(current);
+    }
+
+    static synchronized void start(Context context) {
+        if (started) return;
+        started = true;
+        Context app = context.getApplicationContext();
+        Thread thread = new Thread(() -> run(app), "DisplayPace");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Measures only while a camera is open; each opening starts again at the full pace. */
+    private static void run(Context context) {
+        SystemPerformanceSampler sampler = null;
+        DisplayPace pace = null;
+        while (true) {
+            try {
+                Thread.sleep(SAMPLE_MS);
+                if (CameraProbe.cameraOwnershipSnapshot()[0] == 0) {
+                    sampler = null;
+                    apply(FULL, Double.NaN);
+                    continue;
+                }
+                if (sampler == null) {
+                    sampler = new SystemPerformanceSampler(context);
+                    pace = new DisplayPace();
+                }
+                double cpu = sampler.cpuPercent();
+                apply(pace.update(cpu), cpu);
+            } catch (InterruptedException stop) {
+                return;
+            } catch (Throwable failure) {
+                DevRuntimeLog.add("Performance", "Display pace stopped: " + failure);
+                current = FULL;
+                try {
+                    CameraProbe.setPreviewGapMs(0);
+                } catch (LinkageError noNativeCode) {
+                    // Then nothing was slowed down either.
+                }
+                return;
+            }
+        }
+    }
+
+    private static void apply(int level, double cpu) {
+        if (level == current) return;
+        CameraProbe.setPreviewGapMs(previewGapMs(level));
+        current = level;
+        DevRuntimeLog.add("Performance", String.format(Locale.US, "Display pace %s (CPU %.0f%%)",
+                level == FULL ? "full" : level == LIGHT ? "light" : "low", cpu));
+    }
+}
