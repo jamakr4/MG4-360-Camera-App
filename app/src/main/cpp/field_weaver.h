@@ -90,4 +90,66 @@ inline void weave(const uint8_t* top, const uint8_t* bottom, size_t stride, int 
         }
     }
 }
+
+/** Bytes of the work buffer weaveNv12() needs. */
+constexpr size_t nv12WorkBytes(int width) { return (static_cast<size_t>(width) + 2) * 2; }
+
+/**
+ * The recorder's version: two stacked UYVY fields into the luma and chroma planes of NV12.
+ *
+ * The recorder looks for the comb itself, with no history: a line of the second field that lies
+ * outside both of its neighbours from the first, in the same direction and by more than
+ * the threshold, is replaced by their average, with one pixel of margin along the line. The
+ * last line has no neighbour below and stays as captured. Chroma is the first field's.
+ *
+ * @param luma 2 * fieldRows lines of width bytes; @param chroma fieldRows lines of width bytes
+ * @return how many pixels were replaced, out of width * (fieldRows - 1)
+ */
+inline long long weaveNv12(const uint8_t* packed, size_t stride, int width, int fieldRows, int threshold,
+                           uint8_t* work, uint8_t* luma, uint8_t* chroma) {
+    const size_t columns = static_cast<size_t>(width);
+    for (int y = 0; y < fieldRows; ++y) {
+        const uint8_t* __restrict source = packed + y * stride;
+        uint8_t* __restrict line = luma + 2 * y * columns;
+        uint8_t* __restrict colours = chroma + y * columns;
+        for (int x = 0; x < width; ++x) {
+            colours[x] = source[2 * x];
+            line[x] = source[2 * x + 1];
+        }
+    }
+    uint8_t* __restrict comb = work;  // pixel x at x + 1, zero around
+    uint8_t* __restrict grown = work + columns + 2;
+    comb[0] = comb[width + 1] = 0;
+    long long replaced = 0;
+    for (int y = 0; y < fieldRows; ++y) {
+        const uint8_t* __restrict source = packed + (fieldRows + y) * stride;
+        const uint8_t* __restrict above = luma + 2 * y * columns;
+        uint8_t* __restrict line = luma + (2 * y + 1) * columns;
+        for (int x = 0; x < width; ++x) line[x] = source[2 * x + 1];
+        if (y + 1 == fieldRows) break;
+        const uint8_t* __restrict below = above + 2 * columns;
+        uint8_t any = 0;
+        for (int x = 0; x < width; ++x) {
+            const uint8_t high = above[x] > below[x] ? above[x] : below[x];
+            const uint8_t low = above[x] > below[x] ? below[x] : above[x];
+            const uint8_t over = line[x] > high ? line[x] - high : 0;
+            const uint8_t under = low > line[x] ? low - line[x] : 0;
+            const uint8_t mask = (over | under) > threshold ? 255 : 0;  // one of the two is zero
+            comb[x + 1] = mask;
+            any |= mask;
+        }
+        if (!any) continue;
+        int count = 0;
+        for (int x = 0; x < width; ++x) {
+            grown[x] = comb[x] | comb[x + 1] | comb[x + 2];
+            count += grown[x] & 1;
+        }
+        for (int x = 0; x < width; ++x) {
+            const uint8_t average = static_cast<uint8_t>((above[x] + below[x] + 1) >> 1);
+            line[x] = (average & grown[x]) | (line[x] & static_cast<uint8_t>(~grown[x]));
+        }
+        replaced += count;
+    }
+    return replaced;
+}
 }

@@ -13,9 +13,9 @@ import java.util.Locale;
  * Shows fewer frames while the head unit is busy. Only what is on screen slows down: recordings
  * and raw camera taps keep every frame.
  *
- * <p>FULL: every camera frame, top view at the display rate. LIGHT: top view near 30 fps, still
- * above the cameras' 25. LOW: every second camera frame and the top view near 15 fps, the
- * slowest pace there is, as the driver manoeuvres by these pictures.
+ * <p>FULL: every camera frame. LIGHT: the top view draws every second round of camera images.
+ * LOW: each camera preview shows every second frame too, the slowest pace there is, as the
+ * driver manoeuvres by these pictures.
  */
 public final class DisplayPace {
     static final int FULL = 0, LIGHT = 1, LOW = 2;
@@ -53,9 +53,9 @@ public final class DisplayPace {
         return level;
     }
 
-    /** Wait between two top view frames before the next display refresh; 0 draws at every refresh. */
+    /** Least time between two top view frames; 0 draws every round of camera images. */
     static int topViewGapMs(int level) {
-        return level == FULL ? 0 : level == LIGHT ? 25 : 58;
+        return level == FULL ? 0 : 58;
     }
 
     /** Between one and two camera periods (33 or 40 ms), so every second frame is shown. */

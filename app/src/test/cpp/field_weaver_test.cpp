@@ -33,10 +33,48 @@ Bytes expected(const Bytes& frame, const Bytes* previous, int lumaAt) {
     }
     return out;
 }
+
+/** The recorder's rules, one pixel at a time. */
+long long expectedNv12(const Bytes& frame, Bytes& luma, Bytes& chroma) {
+    auto first = [&](int y, int x) { return static_cast<int>(frame[y * STRIDE + 2*x + 1]); };
+    auto second = [&](int y, int x) { return static_cast<int>(frame[(ROWS + y) * STRIDE + 2*x + 1]); };
+    auto combed = [&](int y, int x) {
+        if (x < 0 || x >= WIDTH || y == ROWS - 1) return false;
+        const int a = second(y, x) - first(y, x), b = second(y, x) - first(y + 1, x);
+        return (a > 12 && b > 12) || (a < -12 && b < -12);
+    };
+    long long replaced = 0;
+    for (int y = 0; y < ROWS; ++y) for (int x = 0; x < WIDTH; ++x) {
+        const bool average = combed(y, x - 1) || combed(y, x) || combed(y, x + 1);
+        replaced += average;
+        luma[2*y*WIDTH + x] = first(y, x);
+        luma[(2*y+1)*WIDTH + x] = average ? (first(y, x) + first(y + 1, x) + 1) / 2 : second(y, x);
+        chroma[y*WIDTH + x] = frame[y * STRIDE + 2*x];
+    }
+    return replaced;
+}
+
+void recorderCases(unsigned& seed) {
+    Bytes luma(WIDTH * ROWS * 2), chroma(WIDTH * ROWS), wantLuma = luma, wantChroma = chroma;
+    Bytes work(field_weaver::nv12WorkBytes(WIDTH)), frame(STRIDE * ROWS * 2);
+    long long total = 0;
+    for (int step = 0; step < 200; ++step) {
+        // From flat pictures around the threshold to pure noise.
+        const int spread = step % 4 == 0 ? 256 : 12 + step % 4;
+        for (auto& value : frame) value = static_cast<uint8_t>((spread == 256 ? 0 : 118) + noise(seed) % spread);
+        const long long replaced = field_weaver::weaveNv12(frame.data(), STRIDE, WIDTH, ROWS, 12,
+                work.data(), luma.data(), chroma.data());
+        assert(replaced == expectedNv12(frame, wantLuma, wantChroma));
+        assert(luma == wantLuma && chroma == wantChroma);
+        total += replaced;
+    }
+    assert(total > 0);
+}
 }
 
 int main() {
     unsigned seed = 7;
+    recorderCases(seed);
     for (int lumaAt = 0; lumaAt < 2; ++lumaAt) {
         Bytes frame(STRIDE * ROWS * 2), last;
         for (auto& value : frame) value = noise(seed);

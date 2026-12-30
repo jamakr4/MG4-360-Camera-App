@@ -1408,14 +1408,7 @@ namespace camera_stream_manager
                 cv::Mat chroma;    // U and V interleaved, as NV12 wants them
                 uint64_t lastFingerprint = 0;
                 bool hasFingerprint = false;
-                // For the comb test below. Allocated once and reused: four cameras at 30 fps is
-                // no place to be asking the allocator for anything.
-                cv::Mat deltaAbove;
-                cv::Mat deltaBelow;
-                cv::Mat combAbove;
-                cv::Mat combBelow;
-                cv::Mat combMask;
-                cv::Mat interpolated;
+                cv::Mat work;      // for field_weaver, allocated once and reused
             };
             std::array<CellStaging, 4> staging_{};
 
@@ -1729,8 +1722,8 @@ namespace camera_stream_manager
 
                 // The V4L2 buffer is device memory, and on this SoC it is not cached: every
                 // read of it costs many times what the same read from ordinary memory would.
-                // One sequential copy, taken before any lock, and everything after this works
-                // on cached bytes.
+                // The capture loop reads it once and hands every consumer that cached copy; this
+                // sink keeps its own because the loop reuses it for the next frame.
                 //
                 // This is what the last two builds got wrong. Writing NV12 straight from the
                 // mapped buffer replaced one pass over it (a single cvtColor) with three - luma,
@@ -1784,24 +1777,20 @@ namespace camera_stream_manager
              */
             void prepareCell(CellStaging &staging, int srcRows)
             {
-                cv::extractChannel(staging.packed, staging.luma, 1);
-                if (staging.luma.rows == cellHeight_ && (cellHeight_ % 2) == 0)
+                if (staging.packed.rows == cellHeight_ && (cellHeight_ % 2) == 0)
                 {
                     const int fieldRows = cellHeight_ / 2;
-                    softenCombing(staging, fieldRows);
                     staging.lumaFull.create(cellHeight_, cellWidth_, CV_8UC1);
-                    // Two views of the same buffer, each stepping over every other row: the
-                    // first field lands on the even lines and the second on the odd ones,
-                    // without a pass to interleave them afterwards.
-                    cv::Mat evenLines(fieldRows, cellWidth_, CV_8UC1,
-                                      staging.lumaFull.data, staging.lumaFull.step[0] * 2);
-                    cv::Mat oddLines(fieldRows, cellWidth_, CV_8UC1,
-                                     staging.lumaFull.data + staging.lumaFull.step[0],
-                                     staging.lumaFull.step[0] * 2);
-                    staging.luma.rowRange(0, fieldRows).copyTo(evenLines);
-                    staging.luma.rowRange(fieldRows, cellHeight_).copyTo(oddLines);
+                    staging.chroma.create(fieldRows, cellWidth_ / 2, CV_8UC2);
+                    staging.work.create(1, static_cast<int>(field_weaver::nv12WorkBytes(cellWidth_)), CV_8UC1);
+                    const long long combed = field_weaver::weaveNv12(staging.packed.data, staging.packed.step[0],
+                            cellWidth_, fieldRows, COMB_THRESHOLD, staging.work.data,
+                            staging.lumaFull.data, staging.chroma.data);
+                    countComb(combed, static_cast<long long>(cellWidth_) * (fieldRows - 1));
+                    return;
                 }
-                else if (staging.luma.rows != cellHeight_)
+                cv::extractChannel(staging.packed, staging.luma, 1);
+                if (staging.luma.rows != cellHeight_)
                 {
                     // A field arriving at half the cell height is stretched to fill it.
                     // Bilinear on purpose: there is no detail to recover here, and a sharper
@@ -1826,64 +1815,6 @@ namespace camera_stream_manager
                 cv::extractChannel(quads, staging.chromaU, 0);
                 cv::extractChannel(quads, staging.chromaV, 2);
                 cv::merge(std::vector<cv::Mat>{staging.chromaU, staging.chromaV}, staging.chroma);
-            }
-
-            /**
-             * Replaces the rows where weaving would show, and leaves the rest alone.
-             *
-             * <p>The two fields are a fiftieth of a second apart, so anything that moved between
-             * them lands in a different place on each - and interleaving that produces the comb
-             * everybody recognises. Measured on a real drive: weaving without this gave 131% more
-             * vertical detail and, in the metre of asphalt ahead of the bumper, four times the
-             * combing of the car's own bodywork. Detail that cares how fast the scene is moving
-             * is not detail.
-             *
-             * <p>The test is spatial and needs no history. A row from the second field belongs
-             * between its two neighbours from the first: genuine vertical detail sits inside that
-             * pair, a combed row falls outside <b>both</b> of them, in the same direction. Where
-             * that happens the row is replaced by the average of its neighbours - which is
-             * exactly the picture this app recorded before, so the worst case here is the old
-             * behaviour, applied only to the pixels that would have combed.
-             *
-             * <p>Cheap, and deliberately so: half a dozen passes over a cached 720x240 plane,
-             * against the 8 ms the uncached read already costs. The expensive part of this
-             * feature was paid for before we got here.
-             */
-            void softenCombing(CellStaging &staging, int fieldRows)
-            {
-                if (fieldRows < 2)
-                {
-                    return;
-                }
-                const cv::Mat fieldA = staging.luma.rowRange(0, fieldRows);
-                cv::Mat fieldB = staging.luma.rowRange(fieldRows, fieldRows * 2);
-
-                // A row of the second field sits between these two rows of the first.
-                const cv::Mat above = fieldA.rowRange(0, fieldRows - 1);
-                const cv::Mat below = fieldA.rowRange(1, fieldRows);
-                cv::Mat middle = fieldB.rowRange(0, fieldRows - 1);
-
-                cv::subtract(middle, above, staging.deltaAbove, cv::noArray(), CV_16S);
-                cv::subtract(middle, below, staging.deltaBelow, cv::noArray(), CV_16S);
-
-                // Outside both neighbours, in the same direction, by more than the threshold.
-                cv::compare(staging.deltaAbove, COMB_THRESHOLD, staging.combAbove, cv::CMP_GT);
-                cv::compare(staging.deltaBelow, COMB_THRESHOLD, staging.combBelow, cv::CMP_GT);
-                cv::bitwise_and(staging.combAbove, staging.combBelow, staging.combMask);
-
-                cv::compare(staging.deltaAbove, -COMB_THRESHOLD, staging.combAbove, cv::CMP_LT);
-                cv::compare(staging.deltaBelow, -COMB_THRESHOLD, staging.combBelow, cv::CMP_LT);
-                cv::bitwise_and(staging.combAbove, staging.combBelow, staging.combAbove);
-                cv::bitwise_or(staging.combMask, staging.combAbove, staging.combMask);
-
-                // One pixel of margin along the row: an edge caught at its centre and missed at
-                // its shoulders leaves a speckled seam, which reads worse than either choice.
-                cv::dilate(staging.combMask, staging.combMask,
-                           cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 1)));
-
-                cv::addWeighted(above, 0.5, below, 0.5, 0.0, staging.interpolated);
-                staging.interpolated.copyTo(middle, staging.combMask);
-                countComb(cv::countNonZero(staging.combMask), staging.combMask.total());
             }
 
             /**
@@ -3537,6 +3468,15 @@ namespace camera_stream_manager
                             }
                         }
 
+                        // The camera buffer is uncached device memory: about 8 ms to read once, on the
+                        // car. Read it once here; the taps, displays and recorders share the copy.
+                        const bool pixelsWanted = needRgba || std::any_of(consumers.begin(), consumers.end(),
+                                [](const auto& consumer) { return consumer != nullptr && !consumer->isCameraLease(); });
+                        if (pixelsWanted) {
+                            packedCrop.copyTo(cachedFrame_);
+                            packedCrop = cachedFrame_;
+                        }
+
                         if (packedFormat_ == PackedFormat::UYVY) {
                             lastValidFrameUs_.store(healthNowUs());
                             lastCaptureError_.store(0);
@@ -3652,6 +3592,7 @@ namespace camera_stream_manager
                 }
 
                 rgbaScratch_.release();
+                cachedFrame_.release();
                 wovenFrame_.release();
                 lumaTopPrev_.release();
                 weaveWork_.release();
@@ -3735,6 +3676,7 @@ namespace camera_stream_manager
             int64_t keepWarmDeadlineUs_ = 0;
             std::thread worker_;
             cv::Mat rgbaScratch_;
+            cv::Mat cachedFrame_;
             int64_t lastDisplayUs_ = 0;  // capture thread only
             // Deinterlacing scratch. Allocated once and reused: four cameras at 25 fps is no
             // place to be asking the allocator for anything.

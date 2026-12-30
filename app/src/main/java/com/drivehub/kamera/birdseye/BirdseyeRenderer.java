@@ -93,6 +93,10 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     public volatile long renderedFrames, lastDrawCpuUs, lastDrawElapsedMs;
     public volatile int contextGeneration;
     public volatile boolean hasCarArtwork;
+    // Frame pacing, GL thread only. See shouldDraw().
+    private final long[] latestUs = new long[4];
+    private final BirdseyeFramePacing pacing = new BirdseyeFramePacing();
+    private long lastDrawUs;
     private long statsStartedNs, statsFrames, statsSubmitUs, longestFrameIntervalNs, previousFrameNs;
     private final long[] statsUploads = new long[4];
     private static volatile String latestTiming = "Birdseye: no active renderer";
@@ -208,7 +212,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
         bowlPass=null;pdcPass=null;guidePass=null;trailerPass=null;carPass=null;carArtworkGeometry=null;
         pdcUnavailable=false;guidesUnavailable=false;threeDActive=false;
         int[] depth=new int[1];GLES20.glGetIntegerv(GLES20.GL_DEPTH_BITS,depth,0);depthAvailable=depth[0]>=16;
-        Arrays.fill(capturedUs, 0); freshMask = 0; displayMask = 0; previousFrameNs=0; longestFrameIntervalNs=0;
+        Arrays.fill(capturedUs, 0); freshMask = 0; displayMask = 0; pacing.reset(); lastDrawUs=0; previousFrameNs=0; longestFrameIntervalNs=0;
         statsStartedNs=0;statsFrames=0;statsSubmitUs=0;Arrays.fill(statsUploads,0);
         try {
             program = link(VERTEX, FRAGMENT);
@@ -242,6 +246,19 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
     }
 
     @Override public void onSurfaceChanged(GL10 gl, int width, int height) { this.width=width;this.height=height;GLES20.glViewport(0, 0, width, height); }
+
+    /**
+     * GL thread: whether the cameras brought something to draw, at least minGapMs after the last
+     * frame. The four cameras are not synchronized, so at 60 Hz nearly every refresh used to carry
+     * one new image and the whole scene was drawn again for it; now it is drawn once per round
+     * (see {@link BirdseyeFramePacing}).
+     */
+    boolean shouldDraw(int minGapMs) {
+        if (error != null || program == 0 || requestedMesh == null || resetGeneration != appliedGeneration
+                || !frames.allowed() || !frames.latest(latestUs)) return true;
+        long nowUs = frames.clockUs();
+        return pacing.shouldDraw(latestUs, capturedUs, nowUs, lastDrawUs) && nowUs - lastDrawUs >= minGapMs * 1000L;
+    }
 
     @Override public void onDrawFrame(GL10 gl) {
         long start = System.nanoTime();
@@ -407,6 +424,7 @@ public final class BirdseyeRenderer implements GLSurfaceView.Renderer {
             wideActive=!drewThreeD&&useWide;
             freshMask = mask;displayMask = visibleMask;
             renderedFrames++; lastDrawElapsedMs = SystemClock.elapsedRealtime();
+            lastDrawUs = frames.clockUs();
         } catch (RuntimeException e) { fail(e); }
         lastDrawCpuUs = (System.nanoTime()-start)/1000;
         recordTiming(System.nanoTime());

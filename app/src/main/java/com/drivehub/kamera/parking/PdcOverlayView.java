@@ -42,7 +42,16 @@ public final class PdcOverlayView extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private String lastStatus="";
-    private final Runnable tick=new Runnable(){public void run(){if(!active)return;updateStatus();invalidate();main.postDelayed(this,50);}};
+    private boolean drawn;
+    private final Runnable tick=new Runnable(){public void run(){
+        if(!active)return;
+        updateStatus();
+        // Redrawing costs a whole window frame: only while there is something to show, and once to clear it.
+        boolean shown=pdc!=null&&pdc.isEnabled()&&rearShown.getAsBoolean();
+        if(shown||drawn)invalidate();
+        drawn=shown;
+        main.postDelayed(this,50);
+    }};
     public PdcOverlayView(Context context,AttributeSet attrs) {super(context,attrs);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
     /** rearShown includes reverse gear; the age must belong to the displayed main output. */
     public void bind(Supplier<RivelaScene> calibratedScene,PdcGeometry pdc,TextView status,

@@ -53,6 +53,7 @@ public class DisplayPaceTest {
         int gap = DisplayPace.previewGapMs(DisplayPace.LOW);
         assertTrue(gap > 40 && gap < 66);
         assertEquals(0, DisplayPace.topViewGapMs(DisplayPace.FULL));
-        assertTrue(DisplayPace.topViewGapMs(DisplayPace.LIGHT) < DisplayPace.topViewGapMs(DisplayPace.LOW));
+        for (int level : new int[]{DisplayPace.LIGHT, DisplayPace.LOW})
+            assertTrue(DisplayPace.topViewGapMs(level) > 40 && DisplayPace.topViewGapMs(level) < 66);
     }
 }

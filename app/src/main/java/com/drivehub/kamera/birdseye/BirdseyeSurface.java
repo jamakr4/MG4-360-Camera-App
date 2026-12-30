@@ -10,14 +10,22 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
-/** Draws continuously while the camera source is active, less often while the head unit is busy. */
+/**
+ * The framework GL thread draws continuously while the camera source is active, one frame per
+ * round of camera images: it waits for them itself, so a busy UI thread never holds the picture.
+ */
 @android.annotation.SuppressLint("ViewConstructor")
 public final class BirdseyeSurface extends GLSurfaceView {
     public interface Listener { void available(boolean ready); }
 
     private final BirdseyeRenderer renderer;
     private final Listener listener;
-    private boolean resumed, surfaceReady, trackingPose, continuous = true;
+    /** Between two looks at the cameras while waiting for their next images. */
+    private static final long WAIT_MS = 6;
+    /** The steering drawn with the images needs no higher rate than theirs. */
+    private static final int POSE_MS = 25;
+    private boolean trackingPose;
+    private volatile boolean resumed, surfaceReady, continuous = true, drawNow;
     private Runnable updatePose, onImageChanged;
     private volatile PresentedImage presented;
     private volatile long lastPresentedDrawMs;
@@ -43,16 +51,12 @@ public final class BirdseyeSurface extends GLSurfaceView {
         setRenderMode(RENDERMODE_CONTINUOUSLY);
     }
 
-    // Keep UI-owned steering state current independently of the GL draw loop, and ask for
-    // the frames one by one while the pace is reduced.
+    // Keep UI-owned steering state current independently of the GL draw loop.
     private final Runnable poseTick = new Runnable() {
         @Override public void run() {
             if (!trackingPose) return;
-            int gapMs = com.drivehub.kamera.camera.DisplayPace.topViewGapMs();
-            applyRenderMode(gapMs);
             updatePose.run();
-            if (gapMs > 0) requestRender();
-            postOnAnimationDelayed(this, gapMs);
+            postOnAnimationDelayed(this, POSE_MS);
         }
     };
 
@@ -71,14 +75,23 @@ public final class BirdseyeSurface extends GLSurfaceView {
 
     public void setContinuousRendering(boolean enabled) {
         continuous = enabled;
-        // Without the pose tick nobody would ask for the paced frames.
-        applyRenderMode(updatePose == null ? 0 : com.drivehub.kamera.camera.DisplayPace.topViewGapMs());
+        int mode = enabled ? RENDERMODE_CONTINUOUSLY : RENDERMODE_WHEN_DIRTY;
+        if (getRenderMode() != mode) setRenderMode(mode);
         updatePoseTracking();
     }
 
-    private void applyRenderMode(int gapMs) {
-        int mode = continuous && gapMs == 0 ? RENDERMODE_CONTINUOUSLY : RENDERMODE_WHEN_DIRTY;
-        if (getRenderMode() != mode) setRenderMode(mode);
+    /** A touch or a changed setting is drawn at once, without waiting for the cameras. */
+    @Override public void requestRender() {
+        drawNow = true;
+        super.requestRender();
+    }
+
+    /** GL thread. Ends at once when the surface goes: the UI thread then waits for this one. */
+    private void awaitImages() {
+        while (continuous && resumed && surfaceReady && !drawNow
+                && !renderer.shouldDraw(com.drivehub.kamera.camera.DisplayPace.topViewGapMs()))
+            SystemClock.sleep(WAIT_MS);
+        drawNow = false;
     }
 
     @Override public void onResume() {
@@ -100,6 +113,11 @@ public final class BirdseyeSurface extends GLSurfaceView {
         surfaceReady = true;
         updatePoseTracking();
         if (listener != null) listener.available(true);
+    }
+
+    @Override public void surfaceChanged(SurfaceHolder holder, int format, int w, int h) {
+        drawNow = true; // The UI thread waits for a frame of the new size.
+        super.surfaceChanged(holder, format, w, h);
     }
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
@@ -162,6 +180,7 @@ public final class BirdseyeSurface extends GLSurfaceView {
                     post(() -> { if (onImageChanged != null) onImageChanged.run(); });
                 }
             }
+            awaitImages();
             long before = renderer.renderedFrames;
             renderer.onDrawFrame(gl);
             previousMask = before == renderer.renderedFrames ? 0 : renderer.displayMask;
