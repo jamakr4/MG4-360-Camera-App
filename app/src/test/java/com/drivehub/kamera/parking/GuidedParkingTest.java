@@ -297,7 +297,7 @@ public class GuidedParkingTest {
     @Test public void theBudgetSlowsThenDropsStereo() {
         GuideBudget b = new GuideBudget();
         for (int i = 0; i < 20; i++)
-            b.spent(400_000_000L); // 400 ms per cycle: far too much
+            b.spent(1_000_000_000L); // 1 s per cycle: far too much
         assertEquals(GuideBudget.MAX_PERIOD_MS, b.periodMs());
         assertFalse(b.stereoAllowed());
         GuideBudget cheap = new GuideBudget();
@@ -311,6 +311,27 @@ public class GuidedParkingTest {
         assertFalse(GuideBudget.visionAllowed(Double.NaN, 98));
         assertTrue(GuideBudget.visionAllowed(Double.NaN, 60));
         assertTrue(GuideBudget.visionAllowed(Double.NaN, Double.NaN));
+    }
+
+    @Test public void theCarsVisionCostKeepsAUsefulPaceAndStereo() {
+        for (long ms : new long[] { 100, 130 }) { // per cycle, from the car log of 2026-12-30
+            GuideBudget b = new GuideBudget();
+            for (int i = 0; i < 40; i++)
+                b.spent(ms * 1_000_000L);
+            assertTrue(b.periodMs() + " ms", b.periodMs() <= 1000);
+            assertTrue(b.share() <= GuideBudget.MAX_SHARE);
+            assertTrue(b.stereoAllowed());
+        }
+    }
+
+    @Test public void aDearStartDoesNotDropStereo() {
+        GuideBudget b = new GuideBudget();
+        for (int i = 0; i < 3; i++)
+            b.spent(1_000_000_000L); // cold code
+        for (int i = 0; i < 40; i++)
+            b.spent(100_000_000L);
+        assertTrue(b.stereoAllowed());
+        assertTrue(b.periodMs() + " ms", b.periodMs() < 1500);
     }
 
     @Test public void linesAreDrawnAgainOnlyWhenTheWheelsMoved() {

@@ -9,8 +9,12 @@ package com.drivehub.kamera.parking;
  * Planning is not throttled here: it is cheap and the driver needs it.
  */
 final class GuideBudget {
-    /** All vision work together stays under this share of one CPU core. */
-    static final double MAX_SHARE = 0.05;
+    /**
+     * All vision work together stays under this share of one CPU core, about 3 % of the head unit.
+     * A cycle costs 100 to 130 ms on the car: at 5 % the target was checked every 4 s only,
+     * 3 m of driving at walking pace.
+     */
+    static final double MAX_SHARE = 0.20;
     static final long MIN_PERIOD_MS = 250, MAX_PERIOD_MS = 4000, START_PERIOD_MS = 500;
     /** MT2712: six cores. Above this one-minute load the head unit is busy enough. */
     static final double MAX_LOAD = 4.0;
@@ -20,7 +24,8 @@ final class GuideBudget {
     private long periodMs = START_PERIOD_MS;
     private boolean stereo = true;
     private int overruns;
-    private double share;
+    /** Smoothed CPU time of one cycle. The cost, not the share: a new period counts at once. */
+    private double costMs;
 
     synchronized long periodMs() {
         return periodMs;
@@ -31,13 +36,14 @@ final class GuideBudget {
     }
 
     synchronized double share() {
-        return share;
+        return costMs / periodMs;
     }
 
     /** One vision cycle used cpuNs of CPU, all threads together. */
     synchronized void spent(long cpuNs) {
-        double s = cpuNs / 1e6 / periodMs;
-        share = share == 0 ? s : 0.7 * share + 0.3 * s;
+        double ms = cpuNs / 1e6;
+        costMs = costMs == 0 ? ms : 0.7 * costMs + 0.3 * ms;
+        double share = costMs / periodMs;
         if (share > MAX_SHARE) {
             if (periodMs < MAX_PERIOD_MS)
                 periodMs = Math.min(MAX_PERIOD_MS, periodMs * 2);

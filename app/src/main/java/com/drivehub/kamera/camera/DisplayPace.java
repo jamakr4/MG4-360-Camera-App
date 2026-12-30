@@ -20,7 +20,9 @@ import java.util.Locale;
 public final class DisplayPace {
     static final int FULL = 0, LIGHT = 1, LOW = 2;
     /** Use of all cores together, percent. BUSY is below GuideBudget's 85 so guide vision can resume. */
-    static final double BUSY = 80, CALM = 55;
+    static final double BUSY = 80;
+    /** Above the 56 to 65 % the car shows with four cameras open, or the full pace never comes back. */
+    static final double CALM = 70;
     static final long SAMPLE_MS = 2000;
     /** The CPU-by-task log takes every fifth sample: 10 s. */
     private static final int LOG_SAMPLES = 5;

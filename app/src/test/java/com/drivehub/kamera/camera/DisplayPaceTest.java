@@ -32,10 +32,17 @@ public class DisplayPaceTest {
         DisplayPace pace = new DisplayPace();
         feed(pace, 98, 2);
         assertEquals(DisplayPace.LOW, feed(pace, 30, DisplayPace.CALM_SAMPLES - 1));
-        assertEquals(DisplayPace.LOW, pace.update(60));
+        assertEquals(DisplayPace.LOW, pace.update(75));
         assertEquals(DisplayPace.LOW, feed(pace, 30, DisplayPace.CALM_SAMPLES - 1));
         assertEquals(DisplayPace.LIGHT, pace.update(30));
         assertEquals(DisplayPace.FULL, feed(pace, 30, DisplayPace.CALM_SAMPLES));
+    }
+
+    @Test public void aStartUpSpikeDoesNotLastAtTheUsualLoad() {
+        // Car log, 2026-12-30: 90 % as the cameras opened, then 58 to 65 % for good.
+        DisplayPace pace = new DisplayPace();
+        assertEquals(DisplayPace.LIGHT, pace.update(90));
+        assertEquals(DisplayPace.FULL, feed(pace, 65, DisplayPace.CALM_SAMPLES));
     }
 
     @Test public void waitsLongerEachTimeSpeedingUpBringsTheLoadBack() {
