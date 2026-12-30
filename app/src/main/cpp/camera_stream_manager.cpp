@@ -5,6 +5,7 @@
 #include "camera_snapshot_mailbox.h"
 #include "main_rear_crop.h"
 
+#include <pthread.h>
 #include <android/hardware_buffer.h>
 #include <android/log.h>
 #include <android/native_window.h>
@@ -1051,6 +1052,22 @@ namespace camera_stream_manager
             bool stopped_ = false;
         };
 
+        /** Shown by the CPU-by-task log; 15 characters at most. */
+        void nameThread(const char* name) { pthread_setname_np(pthread_self(), name); }
+
+        /** OpenCV's workers take the name of the thread that first needs them: give them their own. */
+        void nameOpenCvPool() {
+            static std::once_flag once;
+            std::call_once(once, [] {
+                nameThread("opencv");
+                try {
+                    cv::parallel_for_(cv::Range(0, 64), [](const cv::Range&) {});
+                } catch (...) {
+                    // Only the names are lost.
+                }
+            });
+        }
+
         class FrameConsumer
         {
         public:
@@ -1222,6 +1239,7 @@ namespace camera_stream_manager
             void finalize() override { requestStop(); }
         private:
             void run() {
+                nameThread(side_ >= 0 ? "preview-side" : ipkRearview_ ? "preview-ipk" : "preview-main");
                 try {
                     Frame frame;
                     int width = 0, height = 0;
@@ -1527,6 +1545,7 @@ namespace camera_stream_manager
              */
             void previewLoop()
             {
+                nameThread("rec-preview");
                 while (!stopRequested_.load() && !isFinalized())
                 {
                     if (!hasPreviewWindow())
@@ -2013,6 +2032,7 @@ namespace camera_stream_manager
 
             void encodeLoop()
             {
+                nameThread("rec-encode");
                 awaitFirstPicture();
                 while (!stopRequested_.load() && !isFinalized())
                 {
@@ -3448,6 +3468,8 @@ namespace camera_stream_manager
 
             void threadLoop()
             {
+                nameOpenCvPool();
+                nameThread(("capture-" + std::to_string(videoIndex_)).c_str());
                 // OpenCV is linked statically here and reports every failure by throwing:
                 // an unexpected frame size, a conversion code it does not know, a failed
                 // allocation. Nothing in this file used to catch any of it, so a bad frame from

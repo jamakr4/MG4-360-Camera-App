@@ -5,6 +5,7 @@ import android.content.Context;
 import com.drivehub.kamera.CameraProbe;
 import com.drivehub.kamera.dev.DevRuntimeLog;
 import com.drivehub.kamera.dev.SystemPerformanceSampler;
+import com.drivehub.kamera.dev.ThreadLoad;
 
 import java.util.Locale;
 
@@ -21,6 +22,8 @@ public final class DisplayPace {
     /** Use of all cores together, percent. BUSY is below GuideBudget's 85 so guide vision can resume. */
     static final double BUSY = 80, CALM = 55;
     static final long SAMPLE_MS = 2000;
+    /** The CPU-by-task log takes every fifth sample: 10 s. */
+    private static final int LOG_SAMPLES = 5;
     /** Calm samples before speeding up again; doubles each time that brought the load back. */
     static final int CALM_SAMPLES = 5, MAX_CALM_SAMPLES = 40;
 
@@ -77,6 +80,8 @@ public final class DisplayPace {
     private static void run(Context context) {
         SystemPerformanceSampler sampler = null;
         DisplayPace pace = null;
+        ThreadLoad threads = null;
+        int samples = 0;
         while (true) {
             try {
                 Thread.sleep(SAMPLE_MS);
@@ -88,9 +93,12 @@ public final class DisplayPace {
                 if (sampler == null) {
                     sampler = new SystemPerformanceSampler(context);
                     pace = new DisplayPace();
+                    threads = new ThreadLoad();
+                    samples = 0;
                 }
                 double cpu = sampler.cpuPercent();
                 apply(pace.update(cpu), cpu);
+                if (samples++ % LOG_SAMPLES == 0) threads.log(cpu, name(current));
             } catch (InterruptedException stop) {
                 return;
             } catch (Throwable failure) {
@@ -111,6 +119,10 @@ public final class DisplayPace {
         CameraProbe.setPreviewGapMs(previewGapMs(level));
         current = level;
         DevRuntimeLog.add("Performance", String.format(Locale.US, "Display pace %s (CPU %.0f%%)",
-                level == FULL ? "full" : level == LIGHT ? "light" : "low", cpu));
+                name(level), cpu));
+    }
+
+    private static String name(int level) {
+        return level == FULL ? "full" : level == LIGHT ? "light" : "low";
     }
 }
