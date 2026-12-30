@@ -62,6 +62,7 @@ inline void weave(const uint8_t* top, const uint8_t* bottom, size_t stride, int 
     uint8_t* __restrict grown = column + maskLine;
     uint8_t* __restrict bytes = grown + maskLine;
     column[0] = column[width + 1] = 0;
+    const uint8_t uyvy = lumaAt ? 255 : 0, yuyv = lumaAt ? 0 : 255;
     for (int y = 0; y < fieldRows; ++y) {
         const uint8_t* __restrict above = out + 2 * y * line;
         const uint8_t* __restrict below = y + 1 < fieldRows ? above + 2 * line : above;
@@ -76,13 +77,17 @@ inline void weave(const uint8_t* top, const uint8_t* bottom, size_t stride, int 
         }
         for (int x = 0; x < width; ++x) column[x + 1] = up[x] | here[x] | down[x];
         for (int x = 0; x < width; ++x) grown[x] = column[x] | column[x + 1] | column[x + 2];
+        // grown and bytes are separate parts of the scratch, which the compiler cannot prove.
+#if defined(__clang__)
+#pragma clang loop vectorize(assume_safety)
+#endif
         for (int pair = 0; pair < width / 2; ++pair) {
             const uint8_t first = grown[2 * pair], second = grown[2 * pair + 1];
             const uint8_t chroma = first | second;
-            bytes[4 * pair] = lumaAt ? chroma : first;
-            bytes[4 * pair + 1] = lumaAt ? first : chroma;
-            bytes[4 * pair + 2] = lumaAt ? chroma : second;
-            bytes[4 * pair + 3] = lumaAt ? second : chroma;
+            bytes[4 * pair] = (chroma & uyvy) | (first & yuyv);
+            bytes[4 * pair + 1] = (first & uyvy) | (chroma & yuyv);
+            bytes[4 * pair + 2] = (chroma & uyvy) | (second & yuyv);
+            bytes[4 * pair + 3] = (second & uyvy) | (chroma & yuyv);
         }
         for (size_t i = 0; i < line; ++i) {
             const uint8_t average = static_cast<uint8_t>((above[i] + below[i] + 1) >> 1);
