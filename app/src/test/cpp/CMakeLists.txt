@@ -26,6 +26,8 @@ if(ANDROID)
 endif()
 add_executable(camera_access_gate_test camera_access_gate_test.cpp)
 
+add_executable(field_weaver_test field_weaver_test.cpp)
+
 add_executable(birdseye_mailbox_test birdseye_mailbox_test.cpp)
 
 add_executable(camera_snapshot_mailbox_test camera_snapshot_mailbox_test.cpp)

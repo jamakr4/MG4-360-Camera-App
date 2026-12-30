@@ -3,6 +3,7 @@
 #include "side_camera_preview.h"
 #include "birdseye_mailbox.h"
 #include "camera_snapshot_mailbox.h"
+#include "field_weaver.h"
 #include "main_rear_crop.h"
 
 #include <pthread.h>
@@ -1055,17 +1056,13 @@ namespace camera_stream_manager
         /** Shown by the CPU-by-task log; 15 characters at most. */
         void nameThread(const char* name) { pthread_setname_np(pthread_self(), name); }
 
-        /** OpenCV's workers take the name of the thread that first needs them: give them their own. */
-        void nameOpenCvPool() {
+        /**
+         * Each camera, display and recorder already has its own thread. OpenCV splitting every
+         * small frame again over all cores costs more in waking and waiting than it saves.
+         */
+        void keepOpenCvOnCallingThread() {
             static std::once_flag once;
-            std::call_once(once, [] {
-                nameThread("opencv");
-                try {
-                    cv::parallel_for_(cv::Range(0, 64), [](const cv::Range&) {});
-                } catch (...) {
-                    // Only the names are lost.
-                }
-            });
+            std::call_once(once, [] { cv::setNumThreads(1); });
         }
 
         class FrameConsumer
@@ -3370,93 +3367,19 @@ namespace camera_stream_manager
                 }
             }
 
-            /**
-             * How much a pixel must change between one frame and the next to count as moving.
-             *
-             * <p>In luma levels, over 1/25 s. Sensor noise is two or three even in poor light, so
-             * twelve is clear of it while still catching a slow pan.
-             */
-            static constexpr int MOTION_THRESHOLD = 12;
-
-            /**
-             * Rebuilds the full frame from the two fields in the buffer, without combing.
-             *
-             * <p>The even lines are the top field and are always taken as they are: they were
-             * captured, they are real. Every odd line has two candidates - the bottom field line
-             * that was captured at that position, and the average of the top-field lines above
-             * and below it.
-             *
-             * <p>Which one is right depends on whether anything moved in the 1/50 s between the
-             * two fields. Weaving a still scene doubles the vertical resolution honestly; weaving
-             * a moving one serrates every edge, because the two halves of the picture are showing
-             * different moments. So the choice is made per pixel, by asking whether the captured
-             * line disagrees with *both* of its neighbours in the same direction - which is what a
-             * combed edge looks like and what a vertical detail does not.
-             *
-             * <p>Where it disagrees, the interpolation is used: that is exactly the picture this
-             * app recorded before, so the worst case of this whole change is the old behaviour,
-             * on the pixels that would have combed.
-             */
+            /** Rebuilds the full frame from the two fields in the buffer, without combing: see
+             *  field_weaver.h. One colour conversion, after the weaving. */
             void deinterlaceLocked(const cv::Mat &packedFrame)
             {
-                const int code = rgbaConversionCode(packedFormat_);
-                const cv::Mat packedTop = packedFrame(cv::Rect(0, 0, cropWidth_, fieldHeight_));
-                const cv::Mat packedBot = packedFrame(cv::Rect(0, fieldHeight_, cropWidth_, fieldHeight_));
-
-                cv::cvtColor(packedTop, rgbaTopField_, code);
-                cv::cvtColor(packedBot, rgbaBotField_, code);
-
-                // Luma straight out of the packed pairs: UYVY carries it in channel 1, so this is
-                // a strided read rather than another colour conversion.
-                cv::extractChannel(packedTop, lumaTopField_, 1);
-                cv::extractChannel(packedBot, lumaBotField_, 1);
-
-                const int last = fieldHeight_ - 1;
-                interpolated_.create(fieldHeight_, cropWidth_, CV_8UC4);
-                cv::addWeighted(rgbaTopField_.rowRange(0, last), 0.5,
-                                rgbaTopField_.rowRange(1, fieldHeight_), 0.5, 0.0,
-                                interpolated_.rowRange(0, last));
-                // The last odd line has no top-field line below it to average with.
-                rgbaTopField_.row(last).copyTo(interpolated_.row(last));
-
-                // Motion is found by comparing this frame's top field with the last one: same
-                // lines, same parity, so a difference can only be movement or noise - never
-                // vertical detail.
-                //
-                // The first attempt asked instead whether a bottom-field pixel sat outside both
-                // of its top-field neighbours, which needs no history but cannot tell a moving
-                // edge from a sharp one. On the car it did exactly the wrong thing both ways:
-                // interpolated half of a still lawn, throwing away the detail this whole change
-                // exists to recover, and left the combing on a walking leg untouched - because at
-                // the edge of a moving object the two neighbours straddle the edge, the two
-                // differences take opposite signs, and the test cancels itself out.
-                if (lumaTopPrev_.size() == lumaTopField_.size() && lumaTopPrev_.type() == lumaTopField_.type())
-                {
-                    cv::absdiff(lumaTopField_, lumaTopPrev_, motionDiff_);
-                    cv::compare(motionDiff_, MOTION_THRESHOLD, combMask_, cv::CMP_GT);
-                    // Combing shows at the edges of a moving thing, and those edges move too.
-                    // Growing the mask by a pixel keeps the fringe from being woven.
-                    cv::dilate(combMask_, combMask_, cv::Mat());
-                }
-                else
-                {
-                    // No previous frame to compare against: interpolate everything, which is what
-                    // the app produced before any of this.
-                    combMask_.create(fieldHeight_, cropWidth_, CV_8UC1);
-                    combMask_.setTo(cv::Scalar(255));
-                }
-                lumaTopField_.copyTo(lumaTopPrev_);
-
-                rgbaScratch_.create(cropHeight_, cropWidth_, CV_8UC4);
-                // Views onto alternate lines of the output: same data, twice the row step. Lets
-                // both fields be written with one copy each instead of a loop over 480 rows.
-                cv::Mat evenLines(fieldHeight_, cropWidth_, CV_8UC4,
-                                  rgbaScratch_.data, rgbaScratch_.step[0] * 2);
-                cv::Mat oddLines(fieldHeight_, cropWidth_, CV_8UC4,
-                                 rgbaScratch_.data + rgbaScratch_.step[0], rgbaScratch_.step[0] * 2);
-                rgbaTopField_.copyTo(evenLines);
-                rgbaBotField_.copyTo(oddLines);
-                interpolated_.copyTo(oddLines, combMask_);
+                const bool hasPrevious = lumaTopPrev_.rows == fieldHeight_ && lumaTopPrev_.cols == cropWidth_;
+                // No previous frame to compare against: every odd line is interpolated.
+                lumaTopPrev_.create(fieldHeight_, cropWidth_, CV_8UC1);
+                weaveWork_.create(1, static_cast<int>(field_weaver::workBytes(cropWidth_, fieldHeight_)), CV_8UC1);
+                wovenFrame_.create(fieldHeight_ * 2, cropWidth_, CV_8UC2);
+                field_weaver::weave(packedFrame.data, packedFrame.ptr(fieldHeight_), packedFrame.step[0],
+                        cropWidth_, fieldHeight_, packedFormat_ == PackedFormat::UYVY ? 1 : 0, hasPrevious,
+                        lumaTopPrev_.data, weaveWork_.data, wovenFrame_.data);
+                cv::cvtColor(wovenFrame_, rgbaScratch_, rgbaConversionCode(packedFormat_));
             }
 
             bool hasPreviewLocked() const { return mainPreview_ != nullptr; }
@@ -3468,7 +3391,7 @@ namespace camera_stream_manager
 
             void threadLoop()
             {
-                nameOpenCvPool();
+                keepOpenCvOnCallingThread();
                 nameThread(("capture-" + std::to_string(videoIndex_)).c_str());
                 // OpenCV is linked statically here and reports every failure by throwing:
                 // an unexpected frame size, a conversion code it does not know, a failed
@@ -3729,14 +3652,9 @@ namespace camera_stream_manager
                 }
 
                 rgbaScratch_.release();
-                rgbaTopField_.release();
-                rgbaBotField_.release();
-                lumaTopField_.release();
-                lumaBotField_.release();
-                interpolated_.release();
+                wovenFrame_.release();
                 lumaTopPrev_.release();
-                motionDiff_.release();
-                combMask_.release();
+                weaveWork_.release();
                 srcWidth_ = 0;
                 srcHeight_ = 0;
                 srcStrideBytes_ = 0;
@@ -3820,14 +3738,9 @@ namespace camera_stream_manager
             int64_t lastDisplayUs_ = 0;  // capture thread only
             // Deinterlacing scratch. Allocated once and reused: four cameras at 25 fps is no
             // place to be asking the allocator for anything.
-            cv::Mat rgbaTopField_;
-            cv::Mat rgbaBotField_;
-            cv::Mat lumaTopField_;
-            cv::Mat lumaBotField_;
-            cv::Mat interpolated_;
+            cv::Mat wovenFrame_;
             cv::Mat lumaTopPrev_;
-            cv::Mat motionDiff_;
-            cv::Mat combMask_;
+            cv::Mat weaveWork_;
         };
 
         std::mutex gManagerMutex;
