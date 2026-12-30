@@ -119,6 +119,11 @@ public final class GuidedParkingView extends FrameLayout {
     private List<double[]> raisedStart = new ArrayList<>();
     private double[][] kerbStart;
     private long nextVisionMs, nextLogMs, requestedMs;
+    /** CPU use, read only where the load average is unreadable (worker thread). */
+    private com.drivehub.kamera.dev.SystemPerformanceSampler cpu;
+    private double cpuPercent = Double.NaN;
+    private long nextCpuMs;
+    private static final long CPU_MS = 2000;
     /** How far off the locked target may be (worker), and the last camera measurement of the motion. */
     private final TargetConfidence confidence = new TargetConfidence();
     private long confidenceMs, lastSeenMs;
@@ -537,6 +542,9 @@ public final class GuidedParkingView extends FrameLayout {
         long now = SystemClock.elapsedRealtime();
         work.post(() -> {
             nextVisionMs = now;
+            cpu = null;
+            cpuPercent = Double.NaN;
+            nextCpuMs = 0;
             nextLogMs = now + LOG_MS;
             kerbStart = null;
             raisedStart = new ArrayList<>();
@@ -767,10 +775,10 @@ public final class GuidedParkingView extends FrameLayout {
         if (now >= nextLogMs) {
             DevRuntimeLog.add("Guide", String.format(Locale.US,
                     "cpu %.1f%% of a core (worker %.1f ms/cycle), vision every %d ms, stereo %s, cycles %d/%d, "
-                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, pose %.0f,%.0f, camera odometry %d/%d, anchor %d (%d grids), sensors %d, target ±%.0f mm%s",
+                            + "plan %.1f ms, kerb %s, raised %d, memory %d, load %.2f, cpu %.0f%%, pose %.0f,%.0f, camera odometry %d/%d, anchor %d (%d grids), sensors %d, target ±%.0f mm%s",
                     budget.share() * 100, cycleNs / 1e6 / Math.max(1, cycles), budget.periodMs(),
                     budget.stereoAllowed() ? "on" : "off", visionCycles, cycles, planMs, kerbStart != null ? "yes" : "no",
-                    raisedNow.size(), r.memory.size(), GuideBudget.loadAverage(), pose[0], pose[1], voHits,
+                    raisedNow.size(), r.memory.size(), GuideBudget.loadAverage(), cpuPercent, pose[0], pose[1], voHits,
                     voHits + voMisses, anchorHits, vo == null ? 0 : vo.anchorCount(), pdcHits, confidence.mm(),
                     r.lost ? " (lost)" : ""));
             nextLogMs = now + LOG_MS;
@@ -817,11 +825,23 @@ public final class GuidedParkingView extends FrameLayout {
             budget.spent(Debug.threadCpuTimeNanos() - cpu0 + c.sampleNs);
             visionCycles++;
         }
-        if (now >= nextVisionMs && !wantFrame && GuideBudget.visionAllowed(GuideBudget.loadAverage())) {
+        if (now >= nextVisionMs && !wantFrame && headUnitFree(now)) {
             requestedMs = now;
             wantFrame = true;
             nextVisionMs = now + budget.periodMs();
         }
+    }
+
+    /** Whether the head unit has room for camera work now. */
+    private boolean headUnitFree(long now) {
+        double load = GuideBudget.loadAverage();
+        if (Double.isNaN(load) && now >= nextCpuMs) {
+            if (cpu == null)
+                cpu = new com.drivehub.kamera.dev.SystemPerformanceSampler(getContext());
+            cpuPercent = cpu.cpuPercent();
+            nextCpuMs = now + CPU_MS;
+        }
+        return GuideBudget.visionAllowed(load, cpuPercent);
     }
 
     /**

@@ -27,10 +27,16 @@ public final class SideGuideOverlay extends View {
     private LongFunction<SteeringGuidance.Frame> guidance=now->null;
     private BooleanSupplier corrected=()->false;
     private boolean active;
+    /** What path holds: shown now, and drawn for which scene, curvature and size. */
+    private boolean shown;
+    private RivelaScene drawnScene;
+    private double drawnCurvature=Double.NaN;
+    private int drawnWidth,drawnHeight;
     private final Runnable tick=new Runnable() {
         @Override public void run() {
             if(!active)return;
-            invalidate();postOnAnimation(this);
+            if(prepare())invalidate();
+            postOnAnimation(this);
         }
     };
 
@@ -50,24 +56,34 @@ public final class SideGuideOverlay extends View {
     void pauseDisplay() {active=false;removeCallbacks(tick);invalidate();}
     @Override protected void onDetachedFromWindow() {pauseDisplay();super.onDetachedFromWindow();}
 
-    @Override protected void onDraw(Canvas canvas) {
-        if(!active||!corrected.getAsBoolean())return;
-        RivelaScene s=scene.get();
-        SteeringGuidance.Frame frame=guidance.apply(SystemClock.elapsedRealtime());
-        if(s==null||frame==null||!frame.guidanceAvailable||frame.direction!=WheelGuides.Direction.FORWARD)return;
+    /** Brings the lines up to date; true when the picture differs from the last one. Run on every
+     *  screen frame, so an unchanged picture must cost no redraw. */
+    private boolean prepare() {
+        RivelaScene s=active&&corrected.getAsBoolean()?scene.get():null;
+        SteeringGuidance.Frame frame=s==null?null:guidance.apply(SystemClock.elapsedRealtime());
+        boolean before=shown;
+        shown=frame!=null&&frame.guidanceAvailable&&frame.direction==WheelGuides.Direction.FORWARD;
+        if(!shown||before&&s==drawnScene&&getWidth()==drawnWidth&&getHeight()==drawnHeight
+                &&!CameraGuidelines.moved(drawnCurvature,frame.wheels.curvaturePerMm))return shown!=before;
+        drawnScene=s;drawnCurvature=frame.wheels.curvaturePerMm;drawnWidth=getWidth();drawnHeight=getHeight();
         // Layout units of SideCameraPanel: two 254-wide tiles, 8 apart.
         float unit=getWidth()/(2f*SideCameraGeometry.TILE_WIDTH+8),tileW=SideCameraGeometry.TILE_WIDTH*unit,tileH=getHeight();
         paint.setStrokeWidth(4*unit);
+        path.reset();
         for(int camera=0;camera<2;camera++) {
             float[] line=MirrorGuides.line(s.calibration,camera,frame.wheels.curvaturePerMm);
             if(line.length<4)continue;
             float left=camera*(tileW+8*unit);
-            path.reset();
             for(int i=0;i<line.length;i+=2) {
                 float x=left+line[i]*tileW,y=line[i+1]*tileH;
                 if(i==0)path.moveTo(x,y);else path.lineTo(x,y);
             }
-            canvas.drawPath(path,paint);
         }
+        return true;
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        prepare();
+        if(shown)canvas.drawPath(path,paint);
     }
 }

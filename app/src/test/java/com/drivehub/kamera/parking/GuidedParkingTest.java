@@ -305,8 +305,18 @@ public class GuidedParkingTest {
             cheap.spent(1_000_000L);
         assertEquals(GuideBudget.MIN_PERIOD_MS, cheap.periodMs());
         assertTrue(cheap.stereoAllowed());
-        assertFalse(GuideBudget.visionAllowed(5.2));
-        assertTrue(GuideBudget.visionAllowed(Double.NaN));
+        assertFalse(GuideBudget.visionAllowed(5.2, Double.NaN));
+        assertTrue(GuideBudget.visionAllowed(2, 98)); // a readable load average decides alone
+        // Unreadable load average: the CPU use decides, and with neither the share cap holds.
+        assertFalse(GuideBudget.visionAllowed(Double.NaN, 98));
+        assertTrue(GuideBudget.visionAllowed(Double.NaN, 60));
+        assertTrue(GuideBudget.visionAllowed(Double.NaN, Double.NaN));
+    }
+
+    @Test public void linesAreDrawnAgainOnlyWhenTheWheelsMoved() {
+        assertTrue(com.drivehub.kamera.steering.CameraGuidelines.moved(Double.NaN, 0));
+        assertFalse(com.drivehub.kamera.steering.CameraGuidelines.moved(1e-5, 1e-5 + 5e-8));
+        assertTrue(com.drivehub.kamera.steering.CameraGuidelines.moved(1e-5, 1.1e-5));
     }
 
     // --- helpers -------------------------------------------------------------------------

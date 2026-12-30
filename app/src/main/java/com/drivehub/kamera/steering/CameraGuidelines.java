@@ -20,6 +20,10 @@ public final class CameraGuidelines {
     public static final double DASH_MM=300,DASH_GAP_MM=200;
     /** Below this sideways drift at the end of the reach, the arc and the straight lines are one. */
     public static final double STRAIGHT_DRIFT_MM=100;
+    /** Under this, lines drawn for one curvature stand for the other: 3 mm apart at the longest reach. */
+    static final double SAME_CURVATURE_PER_MM=1e-7;
+    /** Whether lines drawn for one curvature must be drawn again: the steering filter never quite settles. */
+    public static boolean moved(double drawn,double now) {return !(Math.abs(now-drawn)<=SAME_CURVATURE_PER_MM);}
     private final WheelGuides guides=new WheelGuides();
 
     public List<PdcBars.Bar> lines(SteeringModel.Solution pose,double centerX,double centerY,

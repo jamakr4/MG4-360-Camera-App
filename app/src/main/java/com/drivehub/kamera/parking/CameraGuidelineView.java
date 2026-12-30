@@ -33,6 +33,8 @@ public final class CameraGuidelineView extends View {
     private Supplier<CameraIndex> selectedCamera=()->null;
     private LongSupplier mainFrameAge=()->-1;
     private boolean active;
+    /** What the last prepare() found to draw. */
+    private boolean steeringShown,guideShown;
     private RivelaScene cachedScene;
     private CameraIndex cachedCamera;
     private double cachedCurvature=Double.NaN;
@@ -50,7 +52,8 @@ public final class CameraGuidelineView extends View {
     private final Runnable tick=new Runnable() {
         @Override public void run() {
             if(!active)return;
-            invalidate();postOnAnimation(this);
+            if(prepare())invalidate();
+            postOnAnimation(this);
         }
     };
 
@@ -75,29 +78,45 @@ public final class CameraGuidelineView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if(!active)return;
+        prepare();
+        if(steeringShown)draw(canvas,paths,colors);
+        if(guideShown)draw(canvas,guidePaths,guideColors);
+    }
+
+    /** Brings the lines up to date; true when the picture differs from the last one. Run on every
+     *  screen frame, so an unchanged picture must cost no redraw. */
+    private boolean prepare() {
+        boolean steering=steeringShown,parking=guideShown;
+        steeringShown=guideShown=false;
+        boolean changed=active&&prepareLines();
+        return changed||steering!=steeringShown||parking!=guideShown;
+    }
+
+    private boolean prepareLines() {
         CameraIndex camera=selectedCamera.get();
-        if(camera!=CameraIndex.FRONT&&camera!=CameraIndex.REAR)return;
+        if(camera!=CameraIndex.FRONT&&camera!=CameraIndex.REAR)return false;
         WheelGuides.Direction direction=camera==CameraIndex.FRONT
                 ?WheelGuides.Direction.FORWARD:WheelGuides.Direction.REVERSE;
         long age=mainFrameAge.getAsLong();
-        if(age<0||age>500)return;
+        if(age<0||age>500)return false;
         RivelaScene scene=calibratedScene.get();
-        if(scene==null)return;
-        drawSteering(canvas,camera,direction,scene);
-        drawGuide(canvas,camera,scene);
+        if(scene==null)return false;
+        boolean steering=prepareSteering(camera,direction,scene),parking=prepareGuide(camera,scene);
+        return steering||parking;
     }
 
     /** The guide's path does not wait for a steering sample or the matching gear: it is what to do next. */
-    private void drawGuide(Canvas canvas,CameraIndex camera,RivelaScene scene) {
-        if(guide==null||!guide.isGuiding())return;
+    private boolean prepareGuide(CameraIndex camera,RivelaScene scene) {
+        if(guide==null||!guide.isGuiding())return false;
+        guideShown=true;
         List<PdcBars.Bar> lines=guide.groundLines(scene.car.centerX,scene.car.centerY);
         if(lines!=guideLines||scene!=guideScene||camera!=guideCamera||getWidth()!=guideViewWidth||getHeight()!=guideViewHeight) {
             guidePaths.clear();guideColors.clear();
             project(lines,camera,scene,guidePaths,guideColors);
             guideLines=lines;guideScene=scene;guideCamera=camera;guideViewWidth=getWidth();guideViewHeight=getHeight();
+            return true;
         }
-        draw(canvas,guidePaths,guideColors);
+        return false;
     }
 
     private void project(List<PdcBars.Bar> lines,CameraIndex camera,RivelaScene scene,List<Path> paths,List<Integer> colors) {
@@ -119,14 +138,15 @@ public final class CameraGuidelineView extends View {
         }
     }
 
-    private void drawSteering(Canvas canvas,CameraIndex camera,WheelGuides.Direction direction,RivelaScene scene) {
+    private boolean prepareSteering(CameraIndex camera,WheelGuides.Direction direction,RivelaScene scene) {
         SteeringGuidance.Frame frame=guidance.apply(SystemClock.elapsedRealtime());
-        if(frame==null||!frame.guidanceAvailable||frame.direction!=direction)return;
+        if(frame==null||!frame.guidanceAvailable||frame.direction!=direction)return false;
+        steeringShown=true;
         WheelGuides.Geometry type=UiPrefs.getParkingGuideGeometry(prefs);
         int reachM=UiPrefs.getParkingGuideReverseReachM(prefs);
         // The parking guide already shows the whole manoeuvre: no second projection over its path.
         boolean straighten=direction==WheelGuides.Direction.REVERSE&&(guide==null||!guide.isGuiding());
-        if(straighten!=cachedStraighten||scene!=cachedScene||camera!=cachedCamera||frame.wheels.curvaturePerMm!=cachedCurvature
+        if(straighten!=cachedStraighten||scene!=cachedScene||camera!=cachedCamera||CameraGuidelines.moved(cachedCurvature,frame.wheels.curvaturePerMm)
                 ||type!=cachedGeometry||reachM!=cachedReachM||getWidth()!=cachedViewWidth||getHeight()!=cachedViewHeight) {
             paths.clear();colors.clear();
             project(straighten?geometry.reverseLines(frame.wheels,scene.car.centerX,scene.car.centerY,type,reachM)
@@ -136,8 +156,9 @@ public final class CameraGuidelineView extends View {
             cachedCamera=camera;
             cachedGeometry=type;cachedReachM=reachM;
             cachedViewWidth=getWidth();cachedViewHeight=getHeight();
+            return true;
         }
-        draw(canvas,paths,colors);
+        return false;
     }
 
     /** Match the main preview: front is unmirrored, rear is horizontally mirrored. */
