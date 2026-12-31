@@ -48,8 +48,8 @@ public class GuideMemoryTest {
     @Test public void theReversePathShowsOnTheRearCameraAndTheForwardOneOnTheFront() {
         RivelaScene scene = scene();
         GuidedParkingView.Result back = result(-4000, 1500, Math.toRadians(-20)), ahead = result(5000, 500, 0);
-        assertEquals(-1, back.instruction.gear);
-        assertEquals(1, ahead.instruction.gear);
+        assertEquals(-1, back.step.leg.gear);
+        assertEquals(1, ahead.step.leg.gear);
         assertTrue(seen(scene, 3, back) > 0);
         assertEquals(0, seen(scene, 2, back));
         assertTrue(seen(scene, 2, ahead) > 0);
@@ -112,21 +112,14 @@ public class GuideMemoryTest {
         GuidedParkingView.Result r = new GuidedParkingView.Result();
         r.hasTarget = r.fits = true;
         r.clear = plan.clear;
-        r.instruction = plan.instruction();
+        GuideCoach.Step step = new GuideCoach.Step();
+        step.ahead = plan;
+        step.leg = plan.legs.get(0);
         r.corners = new double[4][];
         double[][] corners = GuideTarget.corners(new double[] { x, y, heading });
         for (int i = 0; i < 4; i++)
             r.corners[i] = GuidePlanner.toCar(corners[i][0], corners[i][1]);
-        for (double[] wheel : GuidedParkingView.WHEELS) {
-            List<double[]> trace = new ArrayList<>();
-            for (double[] p : plan.poses)
-                trace.add(GuidedParkingView.wheelPoint(p, wheel[0], wheel[1]));
-            r.wheels.add(trace);
-        }
-        for (double[] p : plan.poses) {
-            r.axle.add(GuidePlanner.toCar(p[0], p[1]));
-            r.dirs.add(new double[] { p[3] });
-        }
+        GuidedParkingView.follow(r, new double[3], step);
         return r;
     }
 }

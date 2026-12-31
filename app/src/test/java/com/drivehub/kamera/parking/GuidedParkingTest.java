@@ -36,25 +36,15 @@ public class GuidedParkingTest {
         GuidePlanner.Plan plan = GuidePlanner.plan(-3000, 0, 0, new ArrayList<>());
         assertTrue(plan.clear);
         assertEquals(3000, plan.lengthMm(), 1);
-        GuidePlanner.Instruction first = plan.instruction();
+        GuidePlanner.Leg first = plan.legs.get(0);
         assertEquals('S', first.wheel);
         assertEquals(-1, first.gear);
-    }
-
-    @Test public void theSnakeStopsAtTheNextChangeOfGear() {
-        List<double[]> dirs = new ArrayList<>();
-        for (double g : new double[] { -1, 1, -1, -1, -1, 1, 1 })
-            dirs.add(new double[] { g });
-        // A short forward nudge the instruction skips, then the reverse move up to the cusp.
-        assertEquals(4, GuidedParkingView.legEnd(dirs, -1));
-        assertEquals(2, GuidedParkingView.legEnd(dirs.subList(0, 3), -1));
-        assertEquals(1, GuidedParkingView.legEnd(dirs, 1));
     }
 
     @Test public void arrivedSaysNothingMore() {
         GuidePlanner.Plan plan = GuidePlanner.plan(80, -50, Math.toRadians(1), new ArrayList<>());
         assertTrue(plan.arrived);
-        assertNull(plan.instruction());
+        assertTrue(plan.legs.isEmpty());
     }
 
     /** A 7 m space on the right, a car parked at each end: the plan starts in R and clears both. */
@@ -67,8 +57,8 @@ public class GuidedParkingTest {
         // Back of the parked rear bumper +0.6 m, body centred on the parked cars' line.
         double[] target = GuideTarget.fromRear(slotRear + 700, laneY, 0);
         GuidePlanner.Plan plan = GuidePlanner.plan(target[0], target[1], target[2], obstacles);
-        assertTrue("no clear path: " + plan.path, plan.clear);
-        assertEquals(-1, plan.instruction().gear);
+        assertTrue("no clear path: " + plan, plan.clear);
+        assertEquals(-1, plan.legs.get(0).gear);
     }
 
     /** 5.0 m for a 4.29 m car: no single pass fits, the plan backs and fills in several moves. */
@@ -81,8 +71,8 @@ public class GuidedParkingTest {
         double[] tap = GuidePlanner.toPlan(1982, 3900);
         double[] target = GuideTarget.fromTap(GuideTarget.Manoeuvre.PARALLEL, tap[0], tap[1]);
         GuidePlanner.Plan plan = GuidePlanner.plan(target[0], target[1], target[2], obstacles);
-        assertTrue("no clear path: " + plan.path, plan.clear);
-        assertTrue("one pass cannot fit: " + plan.path, plan.path.cusps() >= 2);
+        assertTrue("no clear path: " + plan, plan.clear);
+        assertTrue("one pass cannot fit: " + plan, plan.cusps() >= 2);
         double[] end = plan.poses.get(plan.poses.size() - 1);
         assertEquals(target[0], end[0], 50);
         assertEquals(target[1], end[1], 50);

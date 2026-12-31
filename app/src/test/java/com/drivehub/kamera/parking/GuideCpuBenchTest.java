@@ -81,9 +81,10 @@ public class GuideCpuBenchTest {
         assertTrue(sample < 2_000_000L);
         assertTrue(kerb < 5_000_000L);
         assertTrue(stereo < 20_000_000L);
-        assertTrue(plan < 10_000_000L);
-        assertTrue(reprises < 30_000_000L);
-        assertTrue(blocked < 60_000_000L);
+        // A new plan is made when the driver leaves the old one, not at each cycle, on its own thread.
+        assertTrue(plan < 40_000_000L);
+        assertTrue(reprises < 60_000_000L);
+        assertTrue(blocked < 100_000_000L);
     }
 
     private static long best(int runs, Runnable work) {
