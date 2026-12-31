@@ -119,9 +119,11 @@ public final class GuidedParkingView extends FrameLayout {
     private final GuideCoach coach = new GuideCoach();
     private int placedSeen, markedSeen;
     private long hitsSeen, anchorsSeen;
-    /** Where the middle parking sensors saw something: straight behind or ahead, plan frame of the start. */
+    /** Where the middle parking sensors saw something: straight behind or ahead, {x, y} in the plan frame of the start, and when. */
     private final List<double[]> sensed = new ArrayList<>();
     private static final int MAX_SENSED = 100;
+    /** Not seen again for this long, it is forgotten: someone walking past must not close the way for good. A knob. */
+    static final long SENSED_MS = 15_000;
     private String said = "";
 
     // Camera thread.
@@ -883,12 +885,10 @@ public final class GuidedParkingView extends FrameLayout {
         // The arc of a corner sensor lies ahead of the car while what it saw stands beside it: the
         // middle sensors only. What the cameras found standing is traced, not yet trusted.
         if (now - livePdcMs <= LIVE_PDC_MS)
-            for (double[] p : livePdc) {
-                double[] q = groundPoint(pose, p);
-                if (Math.abs(p[0]) <= GuidePlanner.CAR.widthMm / 4 && sensed.stream().noneMatch(
-                        o -> Math.hypot(o[0] - q[0], o[1] - q[1]) < ParkingScene.GRID_MM))
-                    sensed.add(q);
-            }
+            for (double[] p : livePdc)
+                if (Math.abs(p[0]) <= GuidePlanner.CAR.widthMm / 4)
+                    sense(sensed, groundPoint(pose, p), now);
+        sensed.removeIf(p -> now - p[2] > SENSED_MS);
         while (sensed.size() > MAX_SENSED)
             sensed.remove(0);
         double[] spot = ground(pose, goal);
@@ -896,7 +896,7 @@ public final class GuidedParkingView extends FrameLayout {
         // The driver chose the space: something sensed inside it does not close it.
         for (double[] p : sensed)
             if (!GuideCoach.inside(spot, java.util.Collections.singletonList(p), -GuidePlanner.MARGIN_MM))
-                points.add(p);
+                points.add(new double[] { p[0], p[1] });
         for (double[] m : marks)
             for (int i = 0; i < 8; i++)
                 points.add(GuidePlanner.toPlan(m[0] + MARK_MM * Math.cos(i * Math.PI / 4), m[1] + MARK_MM * Math.sin(i * Math.PI / 4)));
@@ -918,6 +918,16 @@ public final class GuidedParkingView extends FrameLayout {
             trace.scene(now, "raised", stood);
         }
         return step;
+    }
+
+    /** Something seen at q: known already, it is only seen again. */
+    static void sense(List<double[]> sensed, double[] q, long now) {
+        for (double[] p : sensed)
+            if (Math.hypot(p[0] - q[0], p[1] - q[1]) < ParkingScene.GRID_MM) {
+                p[2] = now;
+                return;
+            }
+        sensed.add(new double[] { q[0], q[1], now });
     }
 
     /** A pose in the plan frame of the car at that scene pose, in the ground plan frame. */

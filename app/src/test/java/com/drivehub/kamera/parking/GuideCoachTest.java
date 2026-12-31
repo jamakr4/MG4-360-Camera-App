@@ -154,6 +154,66 @@ public class GuideCoachTest {
         assertNotEquals(0, step.legMm, 1);
     }
 
+    /** The wheel let go between two looks is not a new full lock: no plan with a radius of tens of metres. */
+    @Test public void aWheelLetGoIsNotThisDriversFullLock() {
+        GuideCoach coach = new GuideCoach();
+        coach.reset(BAY);
+        double[] car = new double[3], goal = { -4000, 6500, -Math.PI / 2 };
+        look(coach, 0, car, goal, 2, 0);
+        assertEquals(GuideCoach.Action.GO, look(coach, 250, car, goal, 2, 510).action);
+        double learnt = coach.radiusMm();
+        for (float steer : new float[] { 100, 0, -200 }) {
+            assertEquals(GuideCoach.Action.TURN, look(coach, 500, car, goal, 2, steer).action);
+            assertEquals(learnt, coach.radiusMm(), 1);
+            look(coach, 750, car, goal, 2, 510);
+        }
+    }
+
+    @Test public void whatIsSeenAgainIsNotForgotten() {
+        List<double[]> sensed = new ArrayList<>();
+        GuidedParkingView.sense(sensed, new double[] { 1000, 0 }, 0);
+        GuidedParkingView.sense(sensed, new double[] { 1050, 0 }, 9000);
+        GuidedParkingView.sense(sensed, new double[] { 2000, 0 }, 9000);
+        assertEquals(2, sensed.size());
+        assertEquals(1000, sensed.get(0)[0], 0);
+        assertEquals(9000, sensed.get(0)[2], 0);
+    }
+
+    private static final double[] HEMMED = { -4000, 6500, -Math.PI / 2 };
+
+    /** Obstacles all around the car, 15 cm away. */
+    private static List<double[]> hemmedIn() {
+        double front = GuidePlanner.CAR.lengthMm - GuideTarget.OVERHANG + 150, back = -GuideTarget.OVERHANG - 150,
+                side = GuidePlanner.CAR.widthMm / 2 + 150;
+        List<double[]> out = GuideDriver.wall(back, side, front, side);
+        out.addAll(GuideDriver.wall(back, -side, front, -side));
+        out.addAll(GuideDriver.wall(back, -side, back, side));
+        out.addAll(GuideDriver.wall(front, -side, front, side));
+        return out;
+    }
+
+    /** Someone walked past behind the car: once gone, the way is open again without moving the car. */
+    @Test public void aWayThatOpensUpIsFoundStanding() {
+        GuideCoach coach = new GuideCoach();
+        coach.reset(BAY);
+        assertEquals(GuideCoach.Action.BLOCKED, coach.update(0, new double[3], HEMMED, hemmedIn(), 2, 0, 0).action);
+        assertNotEquals(GuideCoach.Action.BLOCKED, look(coach, 1250, new double[3], HEMMED, 2, 0).action);
+    }
+
+    /** No way costs the most to find out: not again at every look, whatever the gear. */
+    @Test public void noWayIsNotSearchedAgainForNothing() {
+        for (int gear : new int[] { 2, 4 }) {
+            GuideCoach coach = new GuideCoach();
+            coach.reset(BAY);
+            coach.update(0, new double[3], HEMMED, hemmedIn(), 6 - gear, 0, 0);
+            GuideCoach.Step step = null;
+            for (int t = 250; t <= 5000; t += 250)
+                step = coach.update(t, new double[3], HEMMED, hemmedIn(), gear, 0, 0);
+            assertEquals(GuideCoach.Action.BLOCKED, step.action);
+            assertTrue("gear " + gear + ": " + step.plans + " plans", step.plans <= 2);
+        }
+    }
+
     private static GuideCoach.Step look(GuideCoach coach, long now, double[] car, double[] goal, int gear, float steer) {
         return coach.update(now, car, goal, new ArrayList<>(), gear, 0, steer);
     }

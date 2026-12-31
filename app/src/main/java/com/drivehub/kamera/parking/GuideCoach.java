@@ -71,7 +71,9 @@ final class GuideCoach {
     private GuidePlanner.Plan plan;
     private GuidePlanner.Leg last;
     private double[] planGoal, plannedAt, lastPose;
-    private int leg, lastGear, plans, shifts;
+    private int leg, lastGear, plannedGear, plans, shifts;
+    /** What the last plan had to clear. */
+    private List<double[]> plannedPoints;
     private long plannedMs, lastMs;
     private double laneHeading, freeMm, planMs, radius, reactionS, toldSpeed;
     private int spaceSide;
@@ -155,10 +157,12 @@ final class GuideCoach {
         double[] at = null;
         if (plan == null || goalMoved)
             why = plan == null ? startReason : "target moved";
+        else if (!plan.clear)
+            // The dearest search: made again only once something changed.
+            why = now - plannedMs >= BLOCKED_REPLAN_MS && (!near(plannedAt, car, 100, 2) || plannedGear != lastGear
+                    || !same(plannedPoints, points)) ? "blocked" : null;
         else if (chosenGear && engaged != asked)
             why = "driver's gear";
-        else if (!plan.clear)
-            why = now - plannedMs >= BLOCKED_REPLAN_MS && !near(plannedAt, car, 100, 2) ? "blocked" : null;
         else {
             at = progress(car);
             step.offMm = at[1];
@@ -208,6 +212,8 @@ final class GuideCoach {
             planMs = (System.nanoTime() - t) / 1e6;
             planGoal = goal.clone();
             plannedAt = car.clone();
+            plannedPoints = points;
+            plannedGear = lastGear;
             plannedMs = now;
             plans++;
             if (!moving && plan.cusps() + (plan.legs.isEmpty() || plan.legs.get(0).gear == lastGear ? 0 : 1) > 0
@@ -253,7 +259,9 @@ final class GuideCoach {
     /** What this driver calls full lock, once the wheel is there: true when the plan has to change for it. */
     private boolean learnRadius(float steerDeg) {
         char wheel = plan.legs.get(leg).wheel;
-        if (wheel != GuidePlanner.L && wheel != GuidePlanner.R || Float.isNaN(steerDeg))
+        // Let go since the last look, the wheel says nothing about this driver's full lock.
+        if (wheel != GuidePlanner.L && wheel != GuidePlanner.R || Float.isNaN(steerDeg)
+                || !wheelReady(plan.legs.get(leg), steerDeg, true))
             return false;
         double now = 1 / Math.abs(steering.motionCurvature(steerDeg));
         if (Math.abs(now / radius - 1) < 0.03)
@@ -351,6 +359,10 @@ final class GuideCoach {
             legs.add(i > leg ? l : new GuidePlanner.Leg(l.wheel, l.gear, Math.max(2, at[0]), l.curvature));
         }
         return new GuidePlanner.Plan(car, legs, plan.clear, false);
+    }
+
+    private static boolean same(List<double[]> a, List<double[]> b) {
+        return Arrays.deepEquals(a.toArray(), b.toArray());
     }
 
     private static boolean near(double[] a, double[] b, double mm, double deg) {
