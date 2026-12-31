@@ -76,6 +76,8 @@
     <string name="settings_section_oem_avm">Caméra 360° d’origine</string>
     <string name="settings_oem_avm_coexist">Autoriser l’application caméra 360° d’origine</string>
     <string name="settings_oem_avm_coexist_hint">Lorsque cette option est activée, les caméras sont libérées quand la vue 360° d’origine en a besoin. Sinon, cette application réserve les quatre caméras, même en arrière-plan et sans enregistrement. La marche arrière ouvre notre caméra arrière. La désactivation de la caméra d’origine persiste après les redémarrages et la désinstallation de cette application. Réactivez cette option ou utilisez « Rétablir la caméra d’origine » avant de désinstaller l’application ou de mettre à jour le véhicule.</string>
+    <string name="settings_rhd_mode">Mode conduite à droite (RHD)</string>
+    <string name="settings_rhd_mode_hint">Pour les véhicules avec volant à droite : intervertit les caméras de roues/latérales et la vue aérienne sur l’écran principal.</string>
     <string name="settings_smooth_entry">Transitions douces</string>
     <string name="settings_smooth_entry_hint">Affiche et masque progressivement les aperçus des caméras des clignotants et de l’IPK.</string>
     <string name="settings_lock_tile_resizing">Verrouiller la taille des fenêtres</string>

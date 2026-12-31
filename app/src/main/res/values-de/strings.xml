@@ -78,6 +78,8 @@
     <string name="settings_section_oem_avm">OEM 360°-Kamera</string>
     <string name="settings_oem_avm_coexist">OEM-360°-App weiter nutzen</string>
     <string name="settings_oem_avm_coexist_hint">Wenn aktiv, werden die Kameras bei Bedarf an die OEM-360°-Ansicht übergeben. Wenn deaktiviert, hält unsere App alle vier Kameras, auch im Hintergrund und ohne Aufnahme. R öffnet unsere Rückkameraansicht. Die Deaktivierung der OEM-Kamera bleibt nach Neustarts und nach der Deinstallation dieser App bestehen. Vor einer Deinstallation oder einem Fahrzeug-Firmwareupdate diese Option wieder einschalten oder „OEM-Kamera wiederherstellen“ verwenden.</string>
+    <string name="settings_rhd_mode">Rechtslenker-Modus (RHD)</string>
+    <string name="settings_rhd_mode_hint">Für Rechtslenker-Fahrzeuge: Tauscht auf dem Hauptbildschirm die Felgen-/Seitenkameras mit der Vogelperspektive.</string>
     <string name="settings_smooth_entry">Smooth Entry</string>
     <string name="settings_smooth_entry_hint">Blendet die Blinkerkamera und IPK-Kameravorschauen sanft ein und aus.</string>
     <string name="settings_lock_tile_resizing">Tile-Größe sperren</string>

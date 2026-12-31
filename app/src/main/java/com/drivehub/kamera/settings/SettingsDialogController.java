@@ -242,6 +242,7 @@ public final class SettingsDialogController {
         v.swSafetyWarning = dialog.findViewById(R.id.switchSafetyWarning);
         v.swParkingHighlightMissingAreas = dialog.findViewById(R.id.switchParkingHighlightMissingAreas);
         v.swShowStatusBar = dialog.findViewById(R.id.switchShowStatusBar);
+        v.swRhdMode = dialog.findViewById(R.id.switchRhdMode);
         v.swSmoothEntry = dialog.findViewById(R.id.switchSmoothEntry);
         v.swLockTileResizing = dialog.findViewById(R.id.switchLockTileResizing);
         v.swLockTileMoving = dialog.findViewById(R.id.switchLockTileMoving);
@@ -369,6 +370,9 @@ public final class SettingsDialogController {
             UiPrefs.setSafetyWarningEnabled(prefs, checked);
             onSafetyWarningChanged.run();
         });
+        v.swRhdMode.setChecked(UiPrefs.isRhdModeEnabled(prefs));
+        v.swRhdMode.setOnCheckedChangeListener((btn, checked) ->
+                UiPrefs.setRhdModeEnabled(prefs, checked));
         if (v.swSmoothEntry != null) {
             v.swSmoothEntry.setChecked(UiPrefs.isSmoothEntryEnabled(prefs));
             v.swSmoothEntry.setOnCheckedChangeListener((btn, checked) ->
@@ -678,6 +682,7 @@ public final class SettingsDialogController {
                         dialog.findViewById(R.id.switchGuidelineSpeedLimit),
                         dialog.findViewById(R.id.switchAmbientBrightness),
                         views.swShowStatusBar,
+                        views.swRhdMode,
                         views.swSmoothEntry,
                         views.swLockTileResizing,
                         views.swLockTileMoving,
@@ -960,6 +965,7 @@ public final class SettingsDialogController {
         Switch swSafetyWarning;
         Switch swParkingHighlightMissingAreas;
         Switch swShowStatusBar;
+        Switch swRhdMode;
         Switch swSmoothEntry;
         Switch swLockTileResizing;
         Switch swLockTileMoving;

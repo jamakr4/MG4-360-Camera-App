@@ -78,6 +78,8 @@
     <string name="settings_section_oem_avm">OEM 360° AVM</string>
     <string name="settings_oem_avm_coexist">Allow OEM 360° camera app</string>
     <string name="settings_oem_avm_coexist_hint">When enabled, cameras are released when the OEM 360° view needs them. When disabled, this app reserves all four cameras, including in the background and without recording. Reverse gear opens our rear-camera view. OEM camera deactivation persists across restarts and after uninstalling this app. Re-enable this setting or use “Restore OEM camera” before uninstalling or updating vehicle firmware.</string>
+    <string name="settings_rhd_mode">Right-hand drive (RHD) layout</string>
+    <string name="settings_rhd_mode_hint">For right-hand-drive vehicles: swaps the wheel/side cameras and the bird’s-eye view on the main screen.</string>
     <string name="settings_smooth_entry">Smooth Entry</string>
     <string name="settings_smooth_entry_hint">Gently fades the turn-signal camera and IPK camera previews in and out.</string>
     <string name="settings_lock_tile_resizing">Lock tile resizing</string>
