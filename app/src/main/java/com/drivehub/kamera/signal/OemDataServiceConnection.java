@@ -88,8 +88,15 @@ final class OemDataServiceConnection implements AutoCloseable {
 
     private synchronized void confirm(ServiceConnection expected, IBinder endpoint, boolean empty) {
         if (closed || connection != expected) return;
-        binder = endpoint; nullBinder = empty; confirmedAt = clock.getAsLong(); attempts = 0;
-        log.accept(empty ? "OEM data service confirmed (null binder)" : "OEM data service confirmed (binder)");
+        long now = clock.getAsLong();
+        boolean news = isNews(confirmedAt, now, nullBinder, empty);
+        binder = endpoint; nullBinder = empty; confirmedAt = now; attempts = 0;
+        if (news) log.accept(empty ? "OEM data service confirmed (null binder)" : "OEM data service confirmed (binder)");
+    }
+
+    /** The probe answers every second: only a first, changed or late answer is worth a log line. */
+    static boolean isNews(long confirmedAt, long now, boolean wasEmpty, boolean empty) {
+        return confirmedAt < 0 || now - confirmedAt > PROOF_MS || wasEmpty != empty;
     }
 
     private synchronized void lost(ServiceConnection expected, String reason) {

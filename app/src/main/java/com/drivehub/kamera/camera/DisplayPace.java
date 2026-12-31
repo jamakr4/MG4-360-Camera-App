@@ -19,20 +19,24 @@ import java.util.Locale;
  */
 public final class DisplayPace {
     static final int FULL = 0, LIGHT = 1, LOW = 2;
-    /** Use of all cores together, percent. BUSY is below GuideBudget's 85 so guide vision can resume. */
-    static final double BUSY = 80;
-    /** Above the 56 to 65 % the car shows with four cameras open, or the full pace never comes back. */
-    static final double CALM = 70;
+    /**
+     * Use of all cores together, percent. BUSY is below GuideBudget's 92 so guide vision can resume.
+     * With cameras open cars run at 54 to 81 %: slowing down there cost half of the preview frames
+     * for about 7 points of CPU.
+     */
+    static final double BUSY = 90, CALM = 80;
     static final long SAMPLE_MS = 2000;
     /** The CPU-by-task log takes every fifth sample: 10 s. */
     private static final int LOG_SAMPLES = 5;
+    /** Busy samples in a row before the light pace (6 s), then before the low one (20 s more). */
+    static final int BUSY_SAMPLES = 3, LOW_SAMPLES = 10;
     /** Calm samples before speeding up again; doubles each time that brought the load back. */
-    static final int CALM_SAMPLES = 5, MAX_CALM_SAMPLES = 40;
+    static final int CALM_SAMPLES = 3, MAX_CALM_SAMPLES = 12;
 
     private static volatile int current = FULL;
     private static boolean started;
 
-    private int level = FULL, calm, calmNeeded = CALM_SAMPLES;
+    private int level = FULL, busy, calm, calmNeeded = CALM_SAMPLES;
     private boolean spedUp;
 
     /** One reading of the CPU; an unreadable one (NaN) changes nothing. */
@@ -40,12 +44,16 @@ public final class DisplayPace {
         if (Double.isNaN(cpuPercent)) return level;
         if (cpuPercent > BUSY) {
             calm = 0;
-            if (level < LOW) {
+            if (level < LOW && ++busy >= (level == FULL ? BUSY_SAMPLES : LOW_SAMPLES)) {
                 level++;
+                busy = 0;
                 if (spedUp) calmNeeded = Math.min(MAX_CALM_SAMPLES, calmNeeded * 2);
                 spedUp = false;
             }
-        } else if (cpuPercent >= CALM || level == FULL) {
+            return level;
+        }
+        busy = 0;
+        if (cpuPercent >= CALM || level == FULL) {
             calm = 0;
         } else if (++calm >= calmNeeded) {
             level--;

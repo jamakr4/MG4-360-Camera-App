@@ -18,8 +18,9 @@ final class GuideBudget {
     static final long MIN_PERIOD_MS = 250, MAX_PERIOD_MS = 4000, START_PERIOD_MS = 500;
     /** MT2712: six cores. Above this one-minute load the head unit is busy enough. */
     static final double MAX_LOAD = 4.0;
-    /** The same limit where the load average is unreadable: use of all cores together, percent. */
-    static final double MAX_CPU_PERCENT = 85;
+    /** The same limit where the load average is unreadable: use of all cores together, percent.
+     * Above DisplayPace.BUSY: the displays slow down before the guide loses its camera work. */
+    static final double MAX_CPU_PERCENT = 92;
 
     private long periodMs = START_PERIOD_MS;
     private boolean stereo = true;
