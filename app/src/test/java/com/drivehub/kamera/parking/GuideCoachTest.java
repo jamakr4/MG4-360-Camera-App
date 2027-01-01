@@ -84,6 +84,14 @@ public class GuideCoachTest {
         assertTrue(d.toString(), d.said.get(0).contains("GO DS"));
     }
 
+    /** 2026-12-31, 20:05: the space chosen from beside it. The old plan reversed at full lock from there. */
+    @Test public void aParallelSpaceChosenFromBesideItIsDrivenPastFirst() {
+        double[] goal = { -718, -1671, Math.toRadians(-6) };
+        drives(PARALLEL, goal, 3, 5, cars(PARALLEL, goal, goal[2], 900));
+        GuideDriver d = new GuideDriver().drive(PARALLEL, goal, 100);
+        assertTrue(d.toString(), d.said.get(0).contains("GO DS"));
+    }
+
     @Test public void aMarkedPostIsGoneAround() {
         // Where the nose passes when the car reverses into the bay without knowing.
         List<double[]> post = GuideDriver.post(6500, -1700);

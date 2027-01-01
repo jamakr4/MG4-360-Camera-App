@@ -226,7 +226,8 @@ public final class ManoeuvreRecorder {
 
     /** Copies the recorded manoeuvres next to an exported diagnostic; returns how many. */
     public static int exportTo(Context context, File target) throws IOException {
-        File[] files = directory(context).listFiles((d, name) -> name.endsWith(".csv") || name.endsWith(GroundRecorder.SUFFIX));
+        File[] files = directory(context).listFiles((d, name) -> name.endsWith(".csv") || name.endsWith(GroundRecorder.SUFFIX)
+                || name.endsWith(GuideScreens.SUFFIX));
         if (files == null || files.length == 0)
             return 0;
         if (!target.isDirectory() && !target.mkdirs())

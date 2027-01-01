@@ -125,6 +125,8 @@ public final class GuidedParkingView extends FrameLayout {
     /** Not seen again for this long, it is forgotten: someone walking past must not close the way for good. A knob. */
     static final long SENSED_MS = 15_000;
     private String said = "";
+    /** What the driver saw each time the words changed, for the diagnostic. */
+    private final GuideScreens screens = new GuideScreens();
 
     // Camera thread.
     private HandlerThread eyesThread;
@@ -619,6 +621,7 @@ public final class GuidedParkingView extends FrameLayout {
             said = "";
             nextLogMs = now + LOG_MS;
             trace.open(dir, stamp, now);
+            screens.open(dir, stamp, now);
         });
         work.post(cycle);
         eyes.post(() -> {
@@ -694,7 +697,10 @@ public final class GuidedParkingView extends FrameLayout {
         thread = eyesThread = null;
         work = eyes = null;
         if (h != null)
-            h.post(trace::close);
+            h.post(() -> {
+                trace.close();
+                screens.close();
+            });
         if (e != null)
             e.post(film::close);
         if (t != null)
@@ -905,6 +911,7 @@ public final class GuidedParkingView extends FrameLayout {
         String words = step.action + (step.leg == null ? "" : " " + step.leg.wheel + (step.leg.gear < 0 ? " R" : " D"));
         if (!words.equals(said)) {
             said = words;
+            screens.take(now);
             DevRuntimeLog.add("Guide", String.format(Locale.US, "%s, %.1f m left, plan %d (%s, %.0f ms): %s", words,
                     step.remainingMm / 1000, step.plans, step.reason, step.planMs, step.ahead));
             // Enough to make the same plan again at a desk.
