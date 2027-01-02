@@ -19,6 +19,10 @@ add_library(cameraprobe SHARED
         ipk_rearview.cpp
 )
 
+# The per-pixel loops run on every camera frame. -mtune only orders instructions for the MT2712's
+# small in-order cores: the code still runs on any arm64 head unit.
+target_compile_options(cameraprobe PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O3 -mtune=cortex-a35>)
+
 find_library(log-lib log)
 find_library(android-lib android)
 find_library(media-lib mediandk)

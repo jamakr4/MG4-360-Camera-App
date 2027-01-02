@@ -37,6 +37,12 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        // Release without the self-updater (#148): src/ota is not compiled in, so the APK can only
+        // change when the owner installs a new one by hand.
+        stable {
+            initWith release
+            matchingFallbacks = ['release']
+        }
     }
     buildFeatures {
         buildConfig true
@@ -44,6 +50,9 @@ android {
     sourceSets {
         // Local reference montage; keep private images out of release APKs.
         debug.assets.srcDir 'src/androidTest/assets/reference'
+        // The self-updater; the stable build type gets a stand-in from src/stable instead.
+        debug.java.srcDir 'src/ota/java'
+        release.java.srcDir 'src/ota/java'
     }
     androidResources {
         // Local export sources stay available to tools but are never runtime APK assets.

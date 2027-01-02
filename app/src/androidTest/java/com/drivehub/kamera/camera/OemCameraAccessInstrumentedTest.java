@@ -44,7 +44,7 @@ public class OemCameraAccessInstrumentedTest {
                 Surface surface = ((SurfaceView) activity.findViewById(R.id.surfaceView)).getHolder().getSurface();
                 {
                     assertFalse(CameraProbe.attachPreview(17, surface));
-                    assertFalse(CameraProbe.attachEnhancedPreview(16, surface));
+                    assertFalse(CameraProbe.attachPreview(16, surface));
                     assertFalse(CameraProbe.attachPreviewSink(17, 12, surface));
                     assertFalse(CameraProbe.attachCombinedPreview(surface, 720, 480, 25, "", false, 15));
                 }

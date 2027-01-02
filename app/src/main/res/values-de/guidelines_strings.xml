@@ -31,5 +31,5 @@
     <string name="guidelines_style_outer_lines">Außenlinien</string>
     <string name="guidelines_reverse_reach">Reichweite der Rückfahrkamera-Linien</string>
     <string name="guidelines_reverse_reach_value">%1$d m</string>
-    <string name="guidelines_reverse_reach_hint">Wie weit die Rückfahrlinien auf der Rückfahrkamera reichen, in Metern Weg der Hinterachse. Standard 3 m.</string>
+    <string name="guidelines_reverse_reach_hint">Wie weit die Rückfahrlinien auf der Rückfahrkamera reichen, in Metern Weg der Hinterachse. Standard 3 m. Bänder: Weg mit dem aktuellen Lenkeinschlag. Gestrichelt: Weg, wenn Sie jetzt geradeaus lenken.</string>
 </resources>

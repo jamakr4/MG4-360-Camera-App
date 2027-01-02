@@ -42,7 +42,16 @@ public final class PdcOverlayView extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private String lastStatus="";
-    private final Runnable tick=new Runnable(){public void run(){if(!active)return;updateStatus();invalidate();main.postDelayed(this,50);}};
+    private boolean drawn;
+    private final Runnable tick=new Runnable(){public void run(){
+        if(!active)return;
+        updateStatus();
+        // Redrawing costs a whole window frame: only while there is something to show, and once to clear it.
+        boolean shown=pdc!=null&&pdc.isEnabled()&&rearShown.getAsBoolean();
+        if(shown||drawn)invalidate();
+        drawn=shown;
+        main.postDelayed(this,50);
+    }};
     public PdcOverlayView(Context context,AttributeSet attrs) {super(context,attrs);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
     /** rearShown includes reverse gear; the age must belong to the displayed main output. */
     public void bind(Supplier<RivelaScene> calibratedScene,PdcGeometry pdc,TextView status,
@@ -76,12 +85,36 @@ public final class PdcOverlayView extends View {
             status.setContentDescription(spoken);
         }
     }
+    static final int[] CROSS_TRAFFIC_COLOUR={0,0xE6FFB300,0xF2FF3B30};
+    /**
+     * The OEM rear cross-traffic alert, on the edge the traffic comes from. The feed is mirrored,
+     * so the car's left is the screen's left. Drawn even without a fresh frame or calibration.
+     */
+    private void drawCrossTraffic(Canvas canvas) {
+        long now=SystemClock.elapsedRealtime();
+        float w=getWidth(),h=getHeight(),band=w*.05f;
+        for(int side=0;side<2;side++) {
+            int level=RearCrossTraffic.level(side,now);
+            if(level==0)continue;
+            // Level 2 blinks at 4 Hz on the 50 ms redraw tick; level 1 stays steady.
+            if(level==2&&(now/125)%2==1)continue;
+            paint.setColor(CROSS_TRAFFIC_COLOUR[level]);
+            float outer=side==RearCrossTraffic.LEFT?0:w,inner=side==RearCrossTraffic.LEFT?band:w-band;
+            canvas.drawRect(Math.min(outer,inner),0,Math.max(outer,inner),h,paint);
+            // An arrow pointing inwards, the way the traffic is coming.
+            float tip=side==RearCrossTraffic.LEFT?band*3:w-band*3;
+            path.reset();path.moveTo(inner,h*.35f);path.lineTo(tip,h*.5f);path.lineTo(inner,h*.65f);path.close();
+            canvas.drawPath(path,paint);
+        }
+    }
+
     public static float[] imageToView(float u,float v,int width,int height) {
         return com.drivehub.kamera.tow.TowModeGeometry.FULL.imageToView(u,v,width,height);
     }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if(!active||pdc==null||!pdc.isEnabled()||!rearShown.getAsBoolean()){recordProjection("inactive or not showing rear in R",0,0);return;}
+        drawCrossTraffic(canvas);
         long age=mainPreviewFrameAgeMs.getAsLong();
         if(age<0||age>500){recordProjection("no fresh main camera frame",0,0);return;}
         RivelaScene scene=calibratedScene.get();if(scene==null){recordProjection("no calibration",0,0);return;}

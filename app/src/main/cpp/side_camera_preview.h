@@ -120,7 +120,12 @@ inline void compose(const cv::Mat& rgba, bool left, bool wheels, const Crops& cr
                     bool highlightMissingAreas = false,
                     const side_camera_advanced::Maps* advanced = nullptr, unsigned advancedAxes = 0,
                     bool correctSides = false) {
-    cv::rotate(rgba, upright, left ? cv::ROTATE_90_COUNTERCLOCKWISE : cv::ROTATE_90_CLOCKWISE);
+    // The lens maps sample the camera image directly: turn it only for a view that needs it.
+    bool turned = false;
+    auto turn = [&] {
+        if (!turned) cv::rotate(rgba, upright, left ? cv::ROTATE_90_COUNTERCLOCKWISE : cv::ROTATE_90_CLOCKWISE);
+        turned = true;
+    };
     output.create(HEIGHT, WIDTH, CV_8UC4);
     if (wheels) {
         output.setTo(cv::Scalar(0, 0, 0, 255));
@@ -128,7 +133,7 @@ inline void compose(const cv::Mat& rgba, bool left, bool wheels, const Crops& cr
         cv::Mat rear = output(cv::Rect(0, WHEEL_HEIGHT + GAP, WIDTH, WHEEL_HEIGHT));
         const bool rotateFront = (alignment & ALIGN_FRONT) && frontDegrees != 0;
         const bool rotateRear = (alignment & ALIGN_REAR) && rearDegrees != 0;
-        if (rotateFront || rotateRear) transforms.update(upright.size(), left, crops, frontDegrees, rearDegrees);
+        if (rotateFront || rotateRear) transforms.update({rgba.rows, rgba.cols}, left, crops, frontDegrees, rearDegrees);
         if (highlightMissingAreas && (rotateFront || rotateRear)) transforms.prepareHighlight();
         const int side=left?0:2;
         bool frontAdvanced=(advancedAxes&ALIGN_FRONT)&&advanced&&advanced->wheel[side].draw(rgba,front,highlightMissingAreas);
@@ -136,24 +141,30 @@ inline void compose(const cv::Mat& rgba, bool left, bool wheels, const Crops& cr
         if (frontAdvanced) {
             // Full nonlinear lens remap already wrote this fixed tile.
         } else if (rotateFront) {
+            turn();
             cv::warpAffine(upright, front, transforms.front, front.size(), cv::INTER_LINEAR,
                     cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0, 255));
             if (highlightMissingAreas) cv::add(front, transforms.frontMissingTint, front);
         } else {
+            turn();
             cv::resize(upright(region(upright, crops, 1)), front, front.size(), 0, 0, cv::INTER_LINEAR);
         }
         if (rearAdvanced) {
             // The other axle may independently retain its original or basic rendering.
         } else if (rotateRear) {
+            turn();
             cv::warpAffine(upright, rear, transforms.rear, rear.size(), cv::INTER_LINEAR,
                     cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0, 255));
             if (highlightMissingAreas) cv::add(rear, transforms.rearMissingTint, rear);
         } else {
+            turn();
             cv::resize(upright(region(upright, crops, 2)), rear, rear.size(), 0, 0, cv::INTER_LINEAR);
         }
     } else {
-        if(!(correctSides&&advanced&&advanced->side[left?0:1].draw(rgba,output,highlightMissingAreas)))
+        if(!(correctSides&&advanced&&advanced->side[left?0:1].draw(rgba,output,highlightMissingAreas))) {
+            turn();
             cv::resize(upright(region(upright, crops, 0)), output, output.size(), 0, 0, cv::INTER_LINEAR);
+        }
     }
 }
 }

@@ -24,7 +24,16 @@ public final class TrailerOverlayView extends View {
     private boolean running;
     private TextView status;
     private View reset;
-    private final Runnable tick=new Runnable(){public void run(){if(!running)return;updateStatus();invalidate();main.postDelayed(this,50);}};
+    private boolean drawn;
+    private final Runnable tick=new Runnable(){public void run(){
+        if(!running)return;
+        updateStatus();
+        // Redrawing costs a whole window frame: only with a trailer to show, and once to clear it.
+        boolean visible=shown.getAsBoolean()&&source.get().active;
+        if(visible||drawn)invalidate();
+        drawn=visible;
+        main.postDelayed(this,50);
+    }};
     public TrailerOverlayView(Context c,AttributeSet a){super(c,a);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
     public void bind(Supplier<RivelaScene> scene,BooleanSupplier shown,LongSupplier age,TextView status,View reset){this.scene=scene;this.shown=shown;frameAge=age;this.status=status;this.reset=reset;}
     public void setSource(Supplier<TrailerEstimate.Frame> source){this.source=source;}

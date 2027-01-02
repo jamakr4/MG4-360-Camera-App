@@ -895,7 +895,7 @@ public class RecordingService extends Service {
             if (UiPrefs.isOemCameraAccessBlocked(prefs())) return START_STICKY;
             synchronized (stateLock) {
                 // Other lifecycle/foreground fallbacks must not override an outstanding ACTION_START.
-                if (oemAwaitingStop && UiPrefs.isOemAvmCoexistEnabled(prefs())) return START_STICKY;
+                if (oemAwaitingStop && UiPrefs.isOemAllowed(prefs())) return START_STICKY;
                 oemPauseRequested = false;
                 oemAwaitingStop = false;
                 oemAskedAt = oemGoneAt = oemSeenAt = 0;

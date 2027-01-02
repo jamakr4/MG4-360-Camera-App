@@ -10,8 +10,9 @@ import com.drivehub.kamera.dev.DevRuntimeLog;
 import java.util.function.BooleanSupplier;
 
 /**
- * Polls rear sectors (in R), front sectors (in R or slow, see pdcWindow), minimum distances and status off
- * the UI thread.
+ * Polls rear sectors (in R), minimum distances and status off the UI thread. No front source: the
+ * MG4 (SWI68) has no front parking sensors, the OEM 360 shows nothing nose to a wall (2026-12-11).
+ * The front fields of [PdcSnapshot] stay for a car that has them and for replays.
  */
 public final class PdcReader {
     public static final int STATUS = 0x2140b970, CLOSEST_CM = 0x2140b97b;
@@ -21,20 +22,16 @@ public final class PdcReader {
         void sample(PdcSnapshot snapshot);
     }
 
-    /** Four front sectors then the front closest cm, or null when unavailable. */
-    interface FrontSource {
-        int[] read();
-
-        void close();
-
-        String diagnostic();
-    }
-
     /** The OEM front sensors work in slow manoeuvres; above this the front bars would only distract. */
     static final float FRONT_MAX_KMH = 10;
 
-    /** Reverse, or a known speed slow enough for front PDC. Unknown speed counts as moving (#147). */
+    /** pdcWindow, or a replay in progress. */
     public static boolean pdcWindow() {
+        return ManoeuvreReplay.active() || realWindow();
+    }
+
+    /** Reverse, or a known speed slow enough for front PDC. Unknown speed counts as moving (#147). */
+    public static boolean realWindow() {
         if (SignalService.isReverseActive())
             return true;
         float kmh = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
@@ -54,13 +51,14 @@ public final class PdcReader {
 
     public static String diagnostic() {
         return sourceState + "\n" + latest.diagnostic(SystemClock.elapsedRealtime())
-                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors onl; not calibratedy"
+                + "\nSpatial positions: new table; valid closest cm replaces nearest-level sectors only; not calibrated"
+                + "\nRCTA left/right: " + RearCrossTraffic.level(RearCrossTraffic.LEFT, SystemClock.elapsedRealtime())
+                + "/" + RearCrossTraffic.level(RearCrossTraffic.RIGHT, SystemClock.elapsedRealtime())
                 + "\n" + PdcOverlayView.projectionDiagnostic();
     }
 
     private final Source source;
-    private final FrontSource front;
-    private final BooleanSupplier reverse, window;
+    private final BooleanSupplier reverse;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("Rear-PDC-reader");
@@ -70,19 +68,12 @@ public final class PdcReader {
     private String lastState = "";
 
     public PdcReader(Context context, Listener listener) {
-        this(new SystemPropertyPdcSource(), new FrontPdcSource(context), SignalService::isReverseActive,
-                PdcReader::pdcWindow, listener);
+        this(new SystemPropertyPdcSource(), SignalService::isReverseActive, listener);
     }
 
     PdcReader(Source source, BooleanSupplier reverse, Listener listener) {
-        this(source, null, reverse, reverse, listener);
-    }
-
-    PdcReader(Source source, FrontSource front, BooleanSupplier reverse, BooleanSupplier window, Listener listener) {
         this.source = source;
-        this.front = front;
         this.reverse = reverse;
-        this.window = window;
         this.listener = listener;
         thread.start();
         io = new Handler(thread.getLooper());
@@ -102,8 +93,6 @@ public final class PdcReader {
         io.removeCallbacksAndMessages(null);
         publish(PdcSnapshot.EMPTY, "paused", token);
         io.post(source::close);
-        if (front != null)
-            io.post(front::close);
     }
 
     public void close() {
@@ -127,30 +116,25 @@ public final class PdcReader {
     private void tick(int token) {
         if (token != generation)
             return;
+        if (ManoeuvreReplay.active()) {
+            ManoeuvreLog row = ManoeuvreReplay.step(SystemClock.elapsedRealtime());
+            if (row != null) {
+                publish(row.pdc.restamp(SystemClock.elapsedRealtime()), "REPLAY " + ManoeuvreReplay.source(), token);
+                if (token == generation)
+                    io.postDelayed(() -> tick(token), 100);
+                return;
+            }
+        }
         PdcSnapshot value = PdcSnapshot.EMPTY;
         String state = "outside R";
         try {
-            boolean inReverse = reverse.getAsBoolean(), inWindow = inReverse || window.getAsBoolean();
-            if (inReverse) {
+            if (reverse.getAsBoolean()) {
                 value = source.read();
                 state = source.diagnostic();
             } else
                 source.close();
-            long now = SystemClock.elapsedRealtime();
-            if (value == null || !value.fresh(now))
+            if (value == null || !value.fresh(SystemClock.elapsedRealtime()))
                 value = PdcSnapshot.EMPTY;
-            if (front != null) {
-                if (inWindow) {
-                    // A missing rear sample must not hide valid front sectors.
-                    if (value == PdcSnapshot.EMPTY)
-                        value = new PdcSnapshot(new int[] { -1, -1, -1, -1 }, -1, -1, now);
-                    int[] frontValues = front.read();
-                    if (frontValues != null)
-                        value = value.withFront(frontValues);
-                    state += "; " + front.diagnostic();
-                } else
-                    front.close();
-            }
         } catch (RuntimeException | LinkageError failure) {
             value = PdcSnapshot.EMPTY;
             state = failure.getClass().getSimpleName() + ": " + failure.getMessage();
@@ -159,7 +143,7 @@ public final class PdcReader {
         if (!value.fresh(SystemClock.elapsedRealtime()))
             value = PdcSnapshot.EMPTY;
         else if (!reverse.getAsBoolean())
-            value = window.getAsBoolean() ? value.frontOnly() : PdcSnapshot.EMPTY;
+            value = PdcSnapshot.EMPTY;
         if (!state.equals(lastState)) {
             DevRuntimeLog.add("Rear PDC", state);
             lastState = state;

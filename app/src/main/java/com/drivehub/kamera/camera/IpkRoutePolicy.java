@@ -24,7 +24,7 @@ public final class IpkRoutePolicy {
     }
 
     public static int previewHeight(int width) {
-        // Both fast and enhanced capture represent the full logical 720 x 480 rear image.
+        // The capture represents the full logical 720 x 480 rear image.
         return Math.max(1, Math.round(width * (480f / 720f)));
     }
 }

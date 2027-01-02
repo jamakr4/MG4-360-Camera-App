@@ -22,6 +22,24 @@ public class SteeringModelTest {
         }
     }
 
+    /** MG4 published turning circle 10.6 m kerb to kerb (MG launch material, EV Database, Carwow 10.5-10.6). */
+    @Test public void theCarTurnsOnThePublishedCircleNotOnTheGuidelineRadius() {
+        double right = model.motionCurvature(-516.95f), left = model.motionCurvature(516.95f);
+        assertEquals(-right, left, 1e-15);
+        assertTrue(right > 0);
+        double rearAxle = 1 / right, g = model.geometry.frontTrackMm / 2;
+        assertEquals(3882.4, rearAxle, 1);
+        double kerbToKerb = 2 * Math.hypot(rearAxle + g, model.geometry.wheelbaseMm) / 1000;
+        assertEquals(10.6, kerbToKerb, 0.2);
+        // The guideline radius is wider than the car (4.18 m), the old planner radius tighter (3.27 m).
+        assertTrue(1 / model.solve(-516.95f).curvaturePerMm > rearAxle + 250);
+        assertEquals(0, model.motionCurvature(0f), 0);
+        assertTrue(Double.isNaN(model.motionCurvature(Float.NaN)));
+        // Small angles: the same as the guideline model's centre, both tend to tan(a)/L.
+        double small = model.motionCurvature(-20f), oem = model.solve(-20f).curvaturePerMm;
+        assertEquals(oem, small, oem * 0.05);
+    }
+
     @Test public void oemRadiusIncludesInnerGuidelineReferenceInsteadOfAssumingAnEquivalentWheel() {
         SteeringModel.Solution right=model.solve(-516.95f);
         assertTrue(right.valid);

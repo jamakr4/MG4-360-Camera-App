@@ -30,6 +30,22 @@ public final class SteeringModel {
         return tangent / (geometry.wheelbaseMm + geometry.oemRadiusOffsetMm() * tangent);
     }
 
+    /**
+     * How the car itself turns, for dead reckoning and path planning; positive right, per mm, NaN
+     * when the input is unusable. {@link #solve} keeps the OEM guideline convention (rear-axle
+     * radius L/tan(a) + width/2 + 150 mm, 4.18 m at full lock), which draws like the native lines
+     * but is not the car: MG publishes a 10.6 m kerb-to-kerb turning circle, a rear-axle radius of
+     * about 3.8 m. Reading the curve's angle as the inner front wheel (Ackermann) gives
+     * L/tan(a) + front track/2: 3.88 m at full lock, a 10.77 m circle at the outer front wheel.
+     */
+    public double motionCurvature(float sensorDegrees) {
+        sensorDegrees = OemSteeringCurve.clampSensorDegrees(sensorDegrees);
+        if (!Float.isFinite(sensorDegrees)) return Double.NaN;
+        if (sensorDegrees == 0) return 0;
+        double tangent = Math.tan(Math.toRadians(OemSteeringCurve.magnitudeDegrees(Math.abs(sensorDegrees))));
+        // SAIC input positive left; curvature positive right, as solve().
+        return Math.copySign(tangent / (geometry.wheelbaseMm + geometry.frontTrackMm / 2 * tangent), -sensorDegrees);
+    }
     /** Also used by the common display filter; no independent wheel-angle smoothing. */
     public Solution fromCurvature(double k) {
         if (!Double.isFinite(k) || Math.abs(k) > maxCurvature + 1e-15) return INVALID;

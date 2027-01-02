@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Reads system and app performance counters. All calls must run off the main thread. */
-final class SystemPerformanceSampler {
+public final class SystemPerformanceSampler {
 
     private final ActivityManager activityManager;
     private final HardwarePropertiesManager hardwarePropertiesManager;
@@ -59,7 +59,7 @@ final class SystemPerformanceSampler {
         }
     }
 
-    SystemPerformanceSampler(Context context) {
+    public SystemPerformanceSampler(Context context) {
         activityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
         hardwarePropertiesManager = (HardwarePropertiesManager)
                 context.getSystemService(Context.HARDWARE_PROPERTIES_SERVICE);
@@ -84,6 +84,13 @@ final class SystemPerformanceSampler {
                 loadAverageOneMinute,
                 cpuTemperatureCelsius,
                 thermalStatus);
+    }
+
+    /** All cores' use since the previous call, 0..100; NaN on the first call or when unreadable. */
+    public double cpuPercent() {
+        systemCpuPercent = Double.NaN;
+        refreshCpu();
+        return systemCpuPercent;
     }
 
     private void refreshCpu() {

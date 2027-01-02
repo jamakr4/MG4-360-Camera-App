@@ -20,6 +20,8 @@ public final class CameraProbe {
     public static native long[] cameraHealth();
     public static native String drainCameraEvents();
     public static native void enableAmbientSampling(boolean enabled);
+    /** Least time between two frames each camera shows; 0 = every frame. Recorders keep them all. */
+    public static native void setPreviewGapMs(int gapMs);
     /** Copies the latest luma grid and returns boot-time ms, or zero for no new sample. */
     public static native long readAmbientMirror(int video, long afterMs, byte[] luma);
 
@@ -28,8 +30,6 @@ public final class CameraProbe {
 
     /** Attaches a preview consumer to the given /dev/video index. */
     public static native boolean attachPreview(int videoIndex, android.view.Surface surface);
-
-    public static native boolean attachEnhancedPreview(int videoIndex, android.view.Surface surface);
 
     /** Detaches the preview consumer from the given /dev/video index. */
     public static native void detachPreview(int videoIndex);

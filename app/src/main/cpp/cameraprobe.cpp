@@ -147,14 +147,6 @@ Java_com_drivehub_kamera_CameraProbe_attachPreview(JNIEnv* env, jclass /*clazz*/
 }
 
 extern "C"
-JNIEXPORT jboolean JNICALL
-Java_com_drivehub_kamera_CameraProbe_attachEnhancedPreview(JNIEnv* env, jclass /*clazz*/,
-                                                           jint videoIndex, jobject surface) {
-    return camera_stream_manager::attachPreview(env, static_cast<int>(videoIndex), surface, true)
-           ? JNI_TRUE : JNI_FALSE;
-}
-
-extern "C"
 JNIEXPORT void JNICALL
 Java_com_drivehub_kamera_CameraProbe_detachPreview(JNIEnv* /*env*/, jclass /*clazz*/,
                                                    jint videoIndex) {
@@ -332,6 +324,11 @@ Java_com_drivehub_kamera_CameraProbe_drainCameraEvents(JNIEnv* env, jclass) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_drivehub_kamera_CameraProbe_enableAmbientSampling(JNIEnv*, jclass, jboolean enabled) {
     camera_stream_manager::enableAmbientSampling(enabled);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_drivehub_kamera_CameraProbe_setPreviewGapMs(JNIEnv*, jclass, jint gapMs) {
+    camera_stream_manager::setPreviewGapMs(gapMs);
 }
 
 extern "C" JNIEXPORT jlong JNICALL

@@ -38,6 +38,8 @@ bool attachBirdseye(int owner, int camera, bool fullSnapshot = false);
 // Ownership-only consumers: no image copies, conversion, GL or encoder.
 std::array<int64_t,24> cameraHealth();
 void enableAmbientSampling(bool enabled);
+// Least time between two frames each camera shows on screen; 0 = every frame. Never recorders.
+void setPreviewGapMs(int gapMs);
 bool readAmbientMirror(int videoIndex, int64_t afterMs, AmbientMirrorTap::Reading& result);
 std::string drainCameraEvents();
 bool holdCamera(int owner,int camera);
@@ -49,7 +51,7 @@ int64_t copyBirdseye(int owner, int camera, uint8_t* destination, size_t capacit
 bool latestBirdseye(int owner, int64_t (&latestUs)[4]);
 int64_t birdseyeClockUs();
 
-bool attachPreview(JNIEnv* env, int videoIndex, jobject surface, bool enhanced = false);
+bool attachPreview(JNIEnv* env, int videoIndex, jobject surface);
 void detachPreview(int videoIndex);
 // Capture age of the last frame posted by the current main output, -1 if unavailable.
 int64_t mainPreviewFrameAgeMs(int videoIndex);

@@ -1,0 +1,5 @@
+# Compiled ahead of time by ART instead of being interpreted first. AndroidX's profile installer
+# hands the profile over at the first start; Android compiles at its next idle maintenance, or
+# at once with: adb shell cmd package compile -m speed-profile -f com.drivehub.kamera
+HSPLcom/drivehub/kamera/**->**(**)**
+Lcom/drivehub/kamera/**;

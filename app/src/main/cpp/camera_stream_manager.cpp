@@ -3,8 +3,10 @@
 #include "side_camera_preview.h"
 #include "birdseye_mailbox.h"
 #include "camera_snapshot_mailbox.h"
+#include "field_weaver.h"
 #include "main_rear_crop.h"
 
+#include <pthread.h>
 #include <android/hardware_buffer.h>
 #include <android/log.h>
 #include <android/native_window.h>
@@ -1051,6 +1053,18 @@ namespace camera_stream_manager
             bool stopped_ = false;
         };
 
+        /** Shown by the CPU-by-task log; 15 characters at most. */
+        void nameThread(const char* name) { pthread_setname_np(pthread_self(), name); }
+
+        /**
+         * Each camera, display and recorder already has its own thread. OpenCV splitting every
+         * small frame again over all cores costs more in waking and waiting than it saves.
+         */
+        void keepOpenCvOnCallingThread() {
+            static std::once_flag once;
+            std::call_once(once, [] { cv::setNumThreads(1); });
+        }
+
         class FrameConsumer
         {
         public:
@@ -1059,6 +1073,9 @@ namespace camera_stream_manager
             virtual void processFrameAt(const cv::Mat& frame, int64_t /*capturedUs*/) { processFrame(frame); }
             virtual int64_t presentedFrameUs() const { return 0; }
             virtual bool isPreview() const { return false; }
+            /** A picture on a screen: on a busy head unit it may skip frames (see setPreviewGapMs).
+             *  Recorders and raw taps always get every frame. */
+            virtual bool isDisplay() const { return false; }
             virtual bool isCameraLease() const { return false; }
             virtual int64_t lastPreviewPostUs() const { return 0; }
             virtual std::array<int64_t, 4> previewStats() const { return {0, 0, 0, 0}; }
@@ -1151,6 +1168,8 @@ namespace camera_stream_manager
             std::atomic<bool> stopped_{false};
         };
 
+        /** Least time between two frames shown by one camera; 0 shows them all. */
+        std::atomic<int64_t> gPreviewGapUs{0};
         std::atomic<bool> gSideCameraWheels{false};
         std::atomic<bool> gSideCameraCorrection{true};
         struct SideWheelStyle {
@@ -1178,6 +1197,7 @@ namespace camera_stream_manager
                 std::thread([self] { self->run(); }).detach();
             }
             bool isPreview() const override { return true; }
+            bool isDisplay() const override { return true; }
             bool wantsPackedFrame() const override { return ipkRearview_; }
             bool isLatestFrameTap() const override { return ipkRearview_; }
             int64_t lastPreviewPostUs() const override { return lastPostUs_.load(); }
@@ -1198,9 +1218,9 @@ namespace camera_stream_manager
                 if(!ipkRearview_||!ipk_rearview::validPacked(packed)) {
                     requestStop();return;
                 }
-                // Same first field as Fast preview, independent of Main/Enhanced consumers.
+                // Both fields, as the OEM rear view shows them, independent of the main preview.
                 // Copy before V4L2 reuses its buffer; conversion belongs to this output's worker.
-                frames_.submit(captured,[&]{return Frame{ipk_rearview::copyFirstField(packed),captured};});
+                frames_.submit(captured,[&]{return Frame{ipk_rearview::copyFrame(packed),captured};});
             }
             void requestStop() override {
                 stopping_.store(true);
@@ -1216,9 +1236,19 @@ namespace camera_stream_manager
             void finalize() override { requestStop(); }
         private:
             void run() {
+                nameThread(side_ >= 0 ? "preview-side" : ipkRearview_ ? "preview-ipk" : "preview-main");
                 try {
                     Frame frame;
                     int width = 0, height = 0;
+                    // The output before this one may still hold the surface for a frame (front to rear
+                    // camera on a shift into R): giving up on the first refusal left the view black.
+                    int64_t refusedSinceUs = 0;
+                    auto refused = [&] {
+                        const int64_t now = nowUs();
+                        if (refusedSinceUs == 0) refusedSinceUs = now;
+                        width = height = 0;
+                        return now - refusedSinceUs < WINDOW_RETRY_US;
+                    };
                     cv::Mat upright, composed, ipkRgba;
                     side_camera_preview::WheelTransforms wheelTransforms;
                     while (frames_.take(frame)) {
@@ -1247,14 +1277,20 @@ namespace camera_stream_manager
                             width = display.cols;
                             height = display.rows;
                             if (ANativeWindow_setBuffersGeometry(window_, width, height,
-                                    AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM) != 0) break;
+                                    AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM) != 0) {
+                                if (refused()) continue;
+                                break;
+                            }
                         }
                         if (mirror_&&!ipkRearview_) cv::flip(display, display, 1);
                         ANativeWindow_Buffer out{};
                         const int64_t postStart = nowUs();
                         // This can block on a suspended display. Only this output's worker
                         // waits; it owns its window and survives detachment until the call ends.
-                        if (ANativeWindow_lock(window_, &out, nullptr) != 0) break;
+                        if (ANativeWindow_lock(window_, &out, nullptr) != 0) {
+                            if (refused()) continue;
+                            break;
+                        }
                         if (stopping_.load() || nowUs() - frame.capturedUs > 500000) {
                             std::memset(out.bits, 0, static_cast<size_t>(out.stride) * out.height * 4U);
                         } else {
@@ -1264,7 +1300,15 @@ namespace camera_stream_manager
                                 std::memcpy(static_cast<uint8_t *>(out.bits) + y * out.stride * 4U,
                                             display.ptr(y), bytes);
                         }
-                        if (ANativeWindow_unlockAndPost(window_) != 0) break;
+                        if (ANativeWindow_unlockAndPost(window_) != 0) {
+                            if (refused()) continue;
+                            break;
+                        }
+                        if (refusedSinceUs != 0) {
+                            logi("preview video output back after %lld ms",
+                                    static_cast<long long>((nowUs() - refusedSinceUs) / 1000));
+                            refusedSinceUs = 0;
+                        }
                         const int64_t posted = nowUs();
                         if (!stopping_.load() && posted - frame.capturedUs <= 500000) {
                             lastLatencyUs_.store(posted - frame.capturedUs);
@@ -1286,6 +1330,8 @@ namespace camera_stream_manager
                 }
                 done_.notify_all();
             }
+            /** A surface refusing this long is gone, not busy. */
+            static constexpr int64_t WINDOW_RETRY_US = 3000000;
             ANativeWindow *window_;
             const bool mirror_;
             const int side_;
@@ -1387,14 +1433,7 @@ namespace camera_stream_manager
                 cv::Mat chroma;    // U and V interleaved, as NV12 wants them
                 uint64_t lastFingerprint = 0;
                 bool hasFingerprint = false;
-                // For the comb test below. Allocated once and reused: four cameras at 30 fps is
-                // no place to be asking the allocator for anything.
-                cv::Mat deltaAbove;
-                cv::Mat deltaBelow;
-                cv::Mat combAbove;
-                cv::Mat combBelow;
-                cv::Mat combMask;
-                cv::Mat interpolated;
+                cv::Mat work;      // for field_weaver, allocated once and reused
             };
             std::array<CellStaging, 4> staging_{};
 
@@ -1521,6 +1560,7 @@ namespace camera_stream_manager
              */
             void previewLoop()
             {
+                nameThread("rec-preview");
                 while (!stopRequested_.load() && !isFinalized())
                 {
                     if (!hasPreviewWindow())
@@ -1707,8 +1747,8 @@ namespace camera_stream_manager
 
                 // The V4L2 buffer is device memory, and on this SoC it is not cached: every
                 // read of it costs many times what the same read from ordinary memory would.
-                // One sequential copy, taken before any lock, and everything after this works
-                // on cached bytes.
+                // The capture loop reads it once and hands every consumer that cached copy; this
+                // sink keeps its own because the loop reuses it for the next frame.
                 //
                 // This is what the last two builds got wrong. Writing NV12 straight from the
                 // mapped buffer replaced one pass over it (a single cvtColor) with three - luma,
@@ -1762,24 +1802,20 @@ namespace camera_stream_manager
              */
             void prepareCell(CellStaging &staging, int srcRows)
             {
-                cv::extractChannel(staging.packed, staging.luma, 1);
-                if (staging.luma.rows == cellHeight_ && (cellHeight_ % 2) == 0)
+                if (staging.packed.rows == cellHeight_ && (cellHeight_ % 2) == 0)
                 {
                     const int fieldRows = cellHeight_ / 2;
-                    softenCombing(staging, fieldRows);
                     staging.lumaFull.create(cellHeight_, cellWidth_, CV_8UC1);
-                    // Two views of the same buffer, each stepping over every other row: the
-                    // first field lands on the even lines and the second on the odd ones,
-                    // without a pass to interleave them afterwards.
-                    cv::Mat evenLines(fieldRows, cellWidth_, CV_8UC1,
-                                      staging.lumaFull.data, staging.lumaFull.step[0] * 2);
-                    cv::Mat oddLines(fieldRows, cellWidth_, CV_8UC1,
-                                     staging.lumaFull.data + staging.lumaFull.step[0],
-                                     staging.lumaFull.step[0] * 2);
-                    staging.luma.rowRange(0, fieldRows).copyTo(evenLines);
-                    staging.luma.rowRange(fieldRows, cellHeight_).copyTo(oddLines);
+                    staging.chroma.create(fieldRows, cellWidth_ / 2, CV_8UC2);
+                    staging.work.create(1, static_cast<int>(field_weaver::nv12WorkBytes(cellWidth_)), CV_8UC1);
+                    const long long combed = field_weaver::weaveNv12(staging.packed.data, staging.packed.step[0],
+                            cellWidth_, fieldRows, COMB_THRESHOLD, staging.work.data,
+                            staging.lumaFull.data, staging.chroma.data);
+                    countComb(combed, static_cast<long long>(cellWidth_) * (fieldRows - 1));
+                    return;
                 }
-                else if (staging.luma.rows != cellHeight_)
+                cv::extractChannel(staging.packed, staging.luma, 1);
+                if (staging.luma.rows != cellHeight_)
                 {
                     // A field arriving at half the cell height is stretched to fill it.
                     // Bilinear on purpose: there is no detail to recover here, and a sharper
@@ -1804,64 +1840,6 @@ namespace camera_stream_manager
                 cv::extractChannel(quads, staging.chromaU, 0);
                 cv::extractChannel(quads, staging.chromaV, 2);
                 cv::merge(std::vector<cv::Mat>{staging.chromaU, staging.chromaV}, staging.chroma);
-            }
-
-            /**
-             * Replaces the rows where weaving would show, and leaves the rest alone.
-             *
-             * <p>The two fields are a fiftieth of a second apart, so anything that moved between
-             * them lands in a different place on each - and interleaving that produces the comb
-             * everybody recognises. Measured on a real drive: weaving without this gave 131% more
-             * vertical detail and, in the metre of asphalt ahead of the bumper, four times the
-             * combing of the car's own bodywork. Detail that cares how fast the scene is moving
-             * is not detail.
-             *
-             * <p>The test is spatial and needs no history. A row from the second field belongs
-             * between its two neighbours from the first: genuine vertical detail sits inside that
-             * pair, a combed row falls outside <b>both</b> of them, in the same direction. Where
-             * that happens the row is replaced by the average of its neighbours - which is
-             * exactly the picture this app recorded before, so the worst case here is the old
-             * behaviour, applied only to the pixels that would have combed.
-             *
-             * <p>Cheap, and deliberately so: half a dozen passes over a cached 720x240 plane,
-             * against the 8 ms the uncached read already costs. The expensive part of this
-             * feature was paid for before we got here.
-             */
-            void softenCombing(CellStaging &staging, int fieldRows)
-            {
-                if (fieldRows < 2)
-                {
-                    return;
-                }
-                const cv::Mat fieldA = staging.luma.rowRange(0, fieldRows);
-                cv::Mat fieldB = staging.luma.rowRange(fieldRows, fieldRows * 2);
-
-                // A row of the second field sits between these two rows of the first.
-                const cv::Mat above = fieldA.rowRange(0, fieldRows - 1);
-                const cv::Mat below = fieldA.rowRange(1, fieldRows);
-                cv::Mat middle = fieldB.rowRange(0, fieldRows - 1);
-
-                cv::subtract(middle, above, staging.deltaAbove, cv::noArray(), CV_16S);
-                cv::subtract(middle, below, staging.deltaBelow, cv::noArray(), CV_16S);
-
-                // Outside both neighbours, in the same direction, by more than the threshold.
-                cv::compare(staging.deltaAbove, COMB_THRESHOLD, staging.combAbove, cv::CMP_GT);
-                cv::compare(staging.deltaBelow, COMB_THRESHOLD, staging.combBelow, cv::CMP_GT);
-                cv::bitwise_and(staging.combAbove, staging.combBelow, staging.combMask);
-
-                cv::compare(staging.deltaAbove, -COMB_THRESHOLD, staging.combAbove, cv::CMP_LT);
-                cv::compare(staging.deltaBelow, -COMB_THRESHOLD, staging.combBelow, cv::CMP_LT);
-                cv::bitwise_and(staging.combAbove, staging.combBelow, staging.combAbove);
-                cv::bitwise_or(staging.combMask, staging.combAbove, staging.combMask);
-
-                // One pixel of margin along the row: an edge caught at its centre and missed at
-                // its shoulders leaves a speckled seam, which reads worse than either choice.
-                cv::dilate(staging.combMask, staging.combMask,
-                           cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 1)));
-
-                cv::addWeighted(above, 0.5, below, 0.5, 0.0, staging.interpolated);
-                staging.interpolated.copyTo(middle, staging.combMask);
-                countComb(cv::countNonZero(staging.combMask), staging.combMask.total());
             }
 
             /**
@@ -2007,6 +1985,7 @@ namespace camera_stream_manager
 
             void encodeLoop()
             {
+                nameThread("rec-encode");
                 awaitFirstPicture();
                 while (!stopRequested_.load() && !isFinalized())
                 {
@@ -2767,7 +2746,7 @@ namespace camera_stream_manager
                 requestStopAndJoin();
             }
 
-            bool attachPreview(JNIEnv *env, jobject surface, bool enhanced)
+            bool attachPreview(JNIEnv *env, jobject surface)
             {
                 if (surface == nullptr) return false;
                 ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
@@ -2788,7 +2767,6 @@ namespace camera_stream_manager
                     std::lock_guard<std::mutex> lock(mutex_);
                     previous = std::move(mainPreview_);
                     mainPreview_ = preview;
-                    enhancedPreview_ = enhanced;
                     lumaTopPrev_.release();
                     stopRequested_.store(false);
                     started = ensureStartedLocked();
@@ -3345,93 +3323,19 @@ namespace camera_stream_manager
                 }
             }
 
-            /**
-             * How much a pixel must change between one frame and the next to count as moving.
-             *
-             * <p>In luma levels, over 1/25 s. Sensor noise is two or three even in poor light, so
-             * twelve is clear of it while still catching a slow pan.
-             */
-            static constexpr int MOTION_THRESHOLD = 12;
-
-            /**
-             * Rebuilds the full frame from the two fields in the buffer, without combing.
-             *
-             * <p>The even lines are the top field and are always taken as they are: they were
-             * captured, they are real. Every odd line has two candidates - the bottom field line
-             * that was captured at that position, and the average of the top-field lines above
-             * and below it.
-             *
-             * <p>Which one is right depends on whether anything moved in the 1/50 s between the
-             * two fields. Weaving a still scene doubles the vertical resolution honestly; weaving
-             * a moving one serrates every edge, because the two halves of the picture are showing
-             * different moments. So the choice is made per pixel, by asking whether the captured
-             * line disagrees with *both* of its neighbours in the same direction - which is what a
-             * combed edge looks like and what a vertical detail does not.
-             *
-             * <p>Where it disagrees, the interpolation is used: that is exactly the picture this
-             * app recorded before, so the worst case of this whole change is the old behaviour,
-             * on the pixels that would have combed.
-             */
+            /** Rebuilds the full frame from the two fields in the buffer, without combing: see
+             *  field_weaver.h. One colour conversion, after the weaving. */
             void deinterlaceLocked(const cv::Mat &packedFrame)
             {
-                const int code = rgbaConversionCode(packedFormat_);
-                const cv::Mat packedTop = packedFrame(cv::Rect(0, 0, cropWidth_, fieldHeight_));
-                const cv::Mat packedBot = packedFrame(cv::Rect(0, fieldHeight_, cropWidth_, fieldHeight_));
-
-                cv::cvtColor(packedTop, rgbaTopField_, code);
-                cv::cvtColor(packedBot, rgbaBotField_, code);
-
-                // Luma straight out of the packed pairs: UYVY carries it in channel 1, so this is
-                // a strided read rather than another colour conversion.
-                cv::extractChannel(packedTop, lumaTopField_, 1);
-                cv::extractChannel(packedBot, lumaBotField_, 1);
-
-                const int last = fieldHeight_ - 1;
-                interpolated_.create(fieldHeight_, cropWidth_, CV_8UC4);
-                cv::addWeighted(rgbaTopField_.rowRange(0, last), 0.5,
-                                rgbaTopField_.rowRange(1, fieldHeight_), 0.5, 0.0,
-                                interpolated_.rowRange(0, last));
-                // The last odd line has no top-field line below it to average with.
-                rgbaTopField_.row(last).copyTo(interpolated_.row(last));
-
-                // Motion is found by comparing this frame's top field with the last one: same
-                // lines, same parity, so a difference can only be movement or noise - never
-                // vertical detail.
-                //
-                // The first attempt asked instead whether a bottom-field pixel sat outside both
-                // of its top-field neighbours, which needs no history but cannot tell a moving
-                // edge from a sharp one. On the car it did exactly the wrong thing both ways:
-                // interpolated half of a still lawn, throwing away the detail this whole change
-                // exists to recover, and left the combing on a walking leg untouched - because at
-                // the edge of a moving object the two neighbours straddle the edge, the two
-                // differences take opposite signs, and the test cancels itself out.
-                if (lumaTopPrev_.size() == lumaTopField_.size() && lumaTopPrev_.type() == lumaTopField_.type())
-                {
-                    cv::absdiff(lumaTopField_, lumaTopPrev_, motionDiff_);
-                    cv::compare(motionDiff_, MOTION_THRESHOLD, combMask_, cv::CMP_GT);
-                    // Combing shows at the edges of a moving thing, and those edges move too.
-                    // Growing the mask by a pixel keeps the fringe from being woven.
-                    cv::dilate(combMask_, combMask_, cv::Mat());
-                }
-                else
-                {
-                    // No previous frame to compare against: interpolate everything, which is what
-                    // the app produced before any of this.
-                    combMask_.create(fieldHeight_, cropWidth_, CV_8UC1);
-                    combMask_.setTo(cv::Scalar(255));
-                }
-                lumaTopField_.copyTo(lumaTopPrev_);
-
-                rgbaScratch_.create(cropHeight_, cropWidth_, CV_8UC4);
-                // Views onto alternate lines of the output: same data, twice the row step. Lets
-                // both fields be written with one copy each instead of a loop over 480 rows.
-                cv::Mat evenLines(fieldHeight_, cropWidth_, CV_8UC4,
-                                  rgbaScratch_.data, rgbaScratch_.step[0] * 2);
-                cv::Mat oddLines(fieldHeight_, cropWidth_, CV_8UC4,
-                                 rgbaScratch_.data + rgbaScratch_.step[0], rgbaScratch_.step[0] * 2);
-                rgbaTopField_.copyTo(evenLines);
-                rgbaBotField_.copyTo(oddLines);
-                interpolated_.copyTo(oddLines, combMask_);
+                const bool hasPrevious = lumaTopPrev_.rows == fieldHeight_ && lumaTopPrev_.cols == cropWidth_;
+                // No previous frame to compare against: every odd line is interpolated.
+                lumaTopPrev_.create(fieldHeight_, cropWidth_, CV_8UC1);
+                weaveWork_.create(1, static_cast<int>(field_weaver::workBytes(cropWidth_, fieldHeight_)), CV_8UC1);
+                wovenFrame_.create(fieldHeight_ * 2, cropWidth_, CV_8UC2);
+                field_weaver::weave(packedFrame.data, packedFrame.ptr(fieldHeight_), packedFrame.step[0],
+                        cropWidth_, fieldHeight_, packedFormat_ == PackedFormat::UYVY ? 1 : 0, hasPrevious,
+                        lumaTopPrev_.data, weaveWork_.data, wovenFrame_.data);
+                cv::cvtColor(wovenFrame_, rgbaScratch_, rgbaConversionCode(packedFormat_));
             }
 
             bool hasPreviewLocked() const { return mainPreview_ != nullptr; }
@@ -3443,6 +3347,8 @@ namespace camera_stream_manager
 
             void threadLoop()
             {
+                keepOpenCvOnCallingThread();
+                nameThread(("capture-" + std::to_string(videoIndex_)).c_str());
                 // OpenCV is linked statically here and reports every failure by throwing:
                 // an unexpected frame size, a conversion code it does not know, a failed
                 // allocation. Nothing in this file used to catch any of it, so a bad frame from
@@ -3562,6 +3468,11 @@ namespace camera_stream_manager
                             }
                         }
 
+                        // Decided before the RGBA conversion: a frame nobody shows costs none.
+                        const bool displayDue = workStartUs - lastDisplayUs_
+                                >= gPreviewGapUs.load(std::memory_order_relaxed);
+                        if (displayDue) lastDisplayUs_ = workStartUs;
+
                         std::vector<std::shared_ptr<FrameConsumer>> consumers;
                         bool needRgba;
                         {
@@ -3569,16 +3480,26 @@ namespace camera_stream_manager
                             // The per-camera preview is RGBA and so is any consumer that has not
                             // asked for the packed buffer. If neither is here, the conversion
                             // below is work nobody would look at.
-                            needRgba = hasPreviewLocked();
+                            needRgba = displayDue && hasPreviewLocked();
                             consumers.reserve(consumers_.size());
                             for (const auto &entry : consumers_)
                             {
+                                if (!displayDue && entry.second != nullptr && entry.second->isDisplay()) continue;
                                 consumers.push_back(entry.second);
                                 if (entry.second != nullptr && !entry.second->wantsPackedFrame())
                                 {
                                     needRgba = true;
                                 }
                             }
+                        }
+
+                        // The camera buffer is uncached device memory: about 8 ms to read once, on the
+                        // car. Read it once here; the taps, displays and recorders share the copy.
+                        const bool pixelsWanted = needRgba || std::any_of(consumers.begin(), consumers.end(),
+                                [](const auto& consumer) { return consumer != nullptr && !consumer->isCameraLease(); });
+                        if (pixelsWanted) {
+                            packedCrop.copyTo(cachedFrame_);
+                            packedCrop = cachedFrame_;
                         }
 
                         if (packedFormat_ == PackedFormat::UYVY) {
@@ -3597,7 +3518,9 @@ namespace camera_stream_manager
                         if (needRgba)
                         {
                             std::lock_guard<std::mutex> lock(mutex_);
-                            if (hasPreviewLocked() && enhancedPreview_ && packedCrop.rows == fieldHeight_ * 2)
+                            // Both fields whenever the camera sends them: one field alone halves the
+                            // height the OEM screens show.
+                            if (packedCrop.rows == fieldHeight_ * 2)
                             {
                                 deinterlaceLocked(packedCrop);
                             }
@@ -3609,7 +3532,7 @@ namespace camera_stream_manager
                                 rgbaScratch_.create(previewSrc.rows, cropWidth_, CV_8UC4);
                                 cv::cvtColor(previewSrc, rgbaScratch_, rgbaConversionCode(packedFormat_));
                             }
-                            queuePreviewLocked(rgbaScratch_, workStartUs);
+                            if (displayDue) queuePreviewLocked(rgbaScratch_, workStartUs);
                         }
 
                         for (const auto &consumer : consumers)
@@ -3694,14 +3617,10 @@ namespace camera_stream_manager
                 }
 
                 rgbaScratch_.release();
-                rgbaTopField_.release();
-                rgbaBotField_.release();
-                lumaTopField_.release();
-                lumaBotField_.release();
-                interpolated_.release();
+                cachedFrame_.release();
+                wovenFrame_.release();
                 lumaTopPrev_.release();
-                motionDiff_.release();
-                combMask_.release();
+                weaveWork_.release();
                 srcWidth_ = 0;
                 srcHeight_ = 0;
                 srcStrideBytes_ = 0;
@@ -3772,7 +3691,6 @@ namespace camera_stream_manager
             uint32_t fieldOrder_ = V4L2_FIELD_NONE;
             std::vector<MappedBuffer> buffers_;
             std::shared_ptr<ParallelPreviewConsumer> mainPreview_;
-            bool enhancedPreview_ = false;
             std::unordered_map<int, std::shared_ptr<FrameConsumer>> consumers_;
             std::atomic<int64_t> lastValidFrameUs_{0}, validFrames_{0};
             std::atomic<int> lastCaptureError_{0};
@@ -3783,16 +3701,13 @@ namespace camera_stream_manager
             int64_t keepWarmDeadlineUs_ = 0;
             std::thread worker_;
             cv::Mat rgbaScratch_;
+            cv::Mat cachedFrame_;
+            int64_t lastDisplayUs_ = 0;  // capture thread only
             // Deinterlacing scratch. Allocated once and reused: four cameras at 25 fps is no
             // place to be asking the allocator for anything.
-            cv::Mat rgbaTopField_;
-            cv::Mat rgbaBotField_;
-            cv::Mat lumaTopField_;
-            cv::Mat lumaBotField_;
-            cv::Mat interpolated_;
+            cv::Mat wovenFrame_;
             cv::Mat lumaTopPrev_;
-            cv::Mat motionDiff_;
-            cv::Mat combMask_;
+            cv::Mat weaveWork_;
         };
 
         std::mutex gManagerMutex;
@@ -4081,6 +3996,10 @@ namespace camera_stream_manager
         return posted ? (nowUs() - posted) / 1000 : -1;
     }
 
+    void setPreviewGapMs(int gapMs) {
+        gPreviewGapUs.store(std::max(0, gapMs) * int64_t{1000});
+    }
+
     void setSideCameraHighlightMissingAreas(bool enabled) {
         gSideCameraHighlightMissingAreas.store(enabled);
     }
@@ -4137,11 +4056,11 @@ namespace camera_stream_manager
         for (int side = 0; side < 2; ++side) detachSideCameraPreviewLocked(side);
     }
 
-    bool attachPreview(JNIEnv *env, int videoIndex, jobject surface, bool enhanced)
+    bool attachPreview(JNIEnv *env, int videoIndex, jobject surface)
     {
         if (gCameraAccess.blocked()) return false;
         auto session = getOrCreateSession(videoIndex);
-        const bool ok = session->attachPreview(env, surface, enhanced);
+        const bool ok = session->attachPreview(env, surface);
         if (!ok)
         {
             eraseSessionIfIdle(videoIndex, session);

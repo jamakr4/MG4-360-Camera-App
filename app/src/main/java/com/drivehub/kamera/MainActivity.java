@@ -240,7 +240,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
             updateTowMode();
         }
         if (UiPrefs.KEY_OEM_CAMERA_ACCESS_BLOCKED.equals(key) || UiPrefs.KEY_OEM_AVM_ACTIVE.equals(key)
-                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) startPreviewIfReady();
+                || UiPrefs.KEY_OEM_AVM_COEXIST.equals(key) || UiPrefs.KEY_OEM_MANUAL_VISIT.equals(key) || UiPrefs.KEY_EXTERNAL_CAMERA_PAUSED.equals(key)) startPreviewIfReady();
     };
 
     public static void setSettingsDialogOpen(boolean open) {
@@ -256,15 +256,115 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
             if (!SignalService.ACTION_ROUTE_CAMERA.equals(intent.getAction())) return;
-            int idx = intent.getIntExtra(SignalService.EXTRA_CAMERA_INDEX, currentVideoIndex);
-            if (idx == currentVideoIndex) return;
-            currentVideoIndex = idx;
-            if (tvStatus != null) {
-                tvStatus.setText(getString(R.string.main_preview_status, cameraLabel(currentVideoIndex)));
-            }
-            startPreviewIfReady();
+            // The side camera stays while the driver picks a space on it. Guided to it, the camera is the
+            // gear's: the turn signal would otherwise put a side camera over the path to follow.
+            if (spotPicker != null && spotPicker.isOpen() || birdseyeView.guide().isGuiding()) return;
+            routeMainCamera(intent.getIntExtra(SignalService.EXTRA_CAMERA_INDEX, currentVideoIndex));
         }
     };
+
+    private void routeMainCamera(int idx) {
+        if (idx == currentVideoIndex) return;
+        currentVideoIndex = idx;
+        if (tvStatus != null) {
+            tvStatus.setText(getString(R.string.main_preview_status, cameraLabel(currentVideoIndex)));
+        }
+        startPreviewIfReady();
+    }
+
+    // --- Guided parking: the space picked on a side camera, then the gear's camera ---------------
+
+    private com.drivehub.kamera.parking.SpotPickerView spotPicker;
+    private com.drivehub.kamera.birdseye.MainCameraLayout mainLayout;
+    /** The picker is for a stopped car: above this, or with no speed reading, it does not open and closes. */
+    private static final float SPOT_PICK_MAX_KMH = 10;
+    private static final long SPOT_CHECK_MS = 500, GUIDE_FOLLOW_MS = 250;
+    private boolean guideReverse;
+
+    /**
+     * Side camera on the main view, enlarged over the window, the picker over it. Refused, visibly,
+     * unless the car is stopped. Returns whether the picker opened.
+     */
+    private boolean pickSpot(boolean left, String from) {
+        SharedPreferences prefs = UiPrefs.getPrefs(this);
+        // Not under the settings dialog, nor while another window covers the view.
+        if (!UiPrefs.isDevGuidedParkingEnabled(prefs) || !previewResumed || isSettingsDialogOpen()) return false;
+        float speed = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
+        if (!(speed <= SPOT_PICK_MAX_KMH)) {
+            Toast.makeText(this, R.string.guide_pick_stop, Toast.LENGTH_SHORT).show();
+            DevRuntimeLog.add("Guide", "spot pick refused (" + from + "), speed " + speed);
+            return true; // refused visibly: the double tap must not also enlarge the side panel
+        }
+        // The guide lives on the 2D top view.
+        if (prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D, false))
+            prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_3D, false).commit();
+        if (!spotPicker.open(left, birdseyeView.guide(), this::spotPicked)) {
+            Toast.makeText(this, R.string.guide_pick_no_calibration, Toast.LENGTH_SHORT).show();
+            return true;
+        }
+        routeMainCamera((left ? CameraIndex.LEFT : CameraIndex.RIGHT).getVideoIndex());
+        mainLayout.enlarge(R.id.mainCameraPanel);
+        previewRetryHandler.removeCallbacks(spotSpeedCheck);
+        previewRetryHandler.postDelayed(spotSpeedCheck, SPOT_CHECK_MS);
+        DevRuntimeLog.add("Guide", "spot pick " + (left ? "left" : "right") + " (" + from + ")");
+        return true;
+    }
+
+    private final Runnable spotSpeedCheck = new Runnable() {
+        @Override public void run() {
+            if (!spotPicker.isOpen()) return;
+            float speed = com.drivehub.kamera.helper.vehiclesensors.VehicleSpeedReader.readSpeedKmhOrNaN();
+            if (!(speed <= SPOT_PICK_MAX_KMH)) {
+                Toast.makeText(MainActivity.this, R.string.guide_pick_stop, Toast.LENGTH_SHORT).show();
+                spotPicker.close(false);
+                return;
+            }
+            previewRetryHandler.postDelayed(this, SPOT_CHECK_MS);
+        }
+    };
+
+    /** Picked or cancelled: back to the gear's camera; picked, the camera then follows the gear. */
+    private void spotPicked(boolean confirmed) {
+        previewRetryHandler.removeCallbacks(spotSpeedCheck);
+        mainLayout.restore(); // the top view comes back beside the gear's camera
+        DevRuntimeLog.add("Guide", confirmed ? "spot confirmed" : "spot pick cancelled");
+        showGearCamera();
+    }
+
+    /** The gear's camera now, then on each change of gear while the guide is on. */
+    private void showGearCamera() {
+        guideReverse = com.drivehub.kamera.parking.GuidedParkingView.reverse();
+        routeMainCamera((guideReverse ? CameraIndex.REAR : CameraIndex.FRONT).getVideoIndex());
+        previewRetryHandler.removeCallbacks(guideFollow);
+        if (birdseyeView.guide().isGuiding()) previewRetryHandler.postDelayed(guideFollow, GUIDE_FOLLOW_MS);
+    }
+
+    /** While guided: R shows the rear camera, any other gear the front one, on each change of gear. */
+    private final Runnable guideFollow = new Runnable() {
+        @Override public void run() {
+            if (!previewResumed || !birdseyeView.guide().isGuiding()) return;
+            boolean reverse = com.drivehub.kamera.parking.GuidedParkingView.reverse();
+            // Picking again while guided: the side camera stays, closing the picker sets the gear's.
+            if (reverse != guideReverse && !spotPicker.isOpen()) {
+                guideReverse = reverse;
+                routeMainCamera((reverse ? CameraIndex.REAR : CameraIndex.FRONT).getVideoIndex());
+            }
+            previewRetryHandler.postDelayed(this, GUIDE_FOLLOW_MS);
+        }
+    };
+
+    private final com.drivehub.kamera.parking.ObstacleCameraPolicy obstacleCamera =
+            new com.drivehub.kamera.parking.ObstacleCameraPolicy();
+
+    /** #156: the PDC reader publishes on the main thread, so the main view can follow it here. */
+    private void onPdcSnapshot(com.drivehub.kamera.parking.PdcSnapshot snapshot) {
+        birdseyeView.setPdcSnapshot(snapshot);
+        if (!UiPrefs.isParkingObstacleCameraEnabled(UiPrefs.getPrefs(this))) return;
+        // Picking a space, or guided to it: the camera is the side picked, then the gear's.
+        if (spotPicker.isOpen() || birdseyeView.guide().isGuiding()) return;
+        int target = obstacleCamera.decide(snapshot, SystemClock.elapsedRealtime(), currentVideoIndex);
+        if (target != com.drivehub.kamera.parking.ObstacleCameraPolicy.NONE) routeMainCamera(target);
+    }
 
     private final BroadcastReceiver recordingStatusReceiver = new BroadcastReceiver() {
         @Override
@@ -379,7 +479,14 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
                     return camera==CameraIndex.REAR&&towCrop==com.drivehub.kamera.tow.TowModeGeometry.FOCUSED?null:camera;},
                 ()->previewResumed&&previewRunning&&activePreviewCameraIndex==currentVideoIndex
                         ?CameraProbe.previewSinkCaptureAgeMs(activePreviewCameraIndex,CameraProbe.MAIN_ACTIVITY_SINK):-1);
-        pdcReader=new com.drivehub.kamera.parking.PdcReader(this,birdseyeView::setPdcSnapshot);
+        sideCameraPanel.bindGuides(birdseyeView::scene,birdseyeView::cameraGuidanceFrame);
+        spotPicker=findViewById(R.id.spotPicker);
+        birdseyeView.guide().onPickSide=left->pickSpot(left,"arrow");
+        cameraGuidelines.bindGuide(birdseyeView.guide());
+        birdseyeView.guide().onHiddenEnd=()->steeringReader.stop();
+        mainLayout=findViewById(R.id.main);
+        mainLayout.onSidePick=left->pickSpot(left,"double tap");
+        pdcReader=new com.drivehub.kamera.parking.PdcReader(this,this::onPdcSnapshot);
         steeringReader=new com.drivehub.kamera.steering.SteeringReader(this,birdseyeView::setSteeringSnapshot);
         SurfaceView surfaceView = findViewById(R.id.surfaceView);
         surfaceHolder = surfaceView.getHolder();
@@ -488,6 +595,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         birdseyeView.resumeDisplay();
         cameraGuidelines.resumeDisplay();
         steeringReader.start();
+        if (birdseyeView.guide().isGuiding() && !spotPicker.isOpen()) showGearCamera();
         trailerOverlay.resumeDisplay();
         towUiHandler.removeCallbacks(towUiTick);towUiHandler.post(towUiTick);
         startPreviewIfReady();
@@ -506,7 +614,8 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         sideCameraPanel.pauseDisplay();
         birdseyeView.pauseDisplay();
         cameraGuidelines.pauseDisplay();
-        steeringReader.stop();
+        // A manoeuvre under way keeps its position while another screen is in front.
+        if (!birdseyeView.guide().isGuiding()) steeringReader.stop();
         trailerOverlay.pauseDisplay();towUiHandler.removeCallbacks(towUiTick);
         super.onPause();
     }
@@ -571,6 +680,8 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         SignalService.requestRecheck();
         otaController.stop();
         try { unregisterReceiver(hardKeyCloseReceiver); } catch (IllegalArgumentException ignored) { }
+        spotPicker.close(false);
+        previewRetryHandler.removeCallbacks(guideFollow);
         try { unregisterReceiver(parkingCloseReceiver); } catch (IllegalArgumentException ignored) { }
         try { unregisterReceiver(parkCloseReceiver); } catch (IllegalArgumentException ignored) { }
         try {
@@ -595,6 +706,7 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         SignalService.traceCameraEvent("MainActivity onDestroy");
         if (exitFrame != null) exitFrame.clear();
         super.onDestroy();
+        birdseyeView.guide().onHiddenEnd=null; // closed below; the guide itself ends with its window
         settingsDialog.dismiss();
         sMainVisible = false;
         otaController.stop();

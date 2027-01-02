@@ -15,9 +15,9 @@ constexpr int WIDTH=260, HEIGHT=173, FLOATS=WIDTH*HEIGHT*2;
 inline bool validPacked(const cv::Mat& frame) {
     return frame.cols==720&&(frame.rows==240||frame.rows==480)&&frame.type()==CV_8UC2;
 }
-inline cv::Mat copyFirstField(const cv::Mat& packed) {
+inline cv::Mat copyFrame(const cv::Mat& packed) {
     if(!validPacked(packed))throw std::invalid_argument("Invalid IPK UYVY frame");
-    return (packed.rows==480?packed.rowRange(0,240):packed).clone();
+    return packed.clone();
 }
 
 class LensMap {
@@ -69,7 +69,7 @@ inline cv::Mat render(cv::Mat rgba,const LensMap* map,cv::Mat& scratch) {
     cv::flip(rgba,rgba,1);return rgba;
 }
 
-// Runs only on the IPK output worker. Capture publishes an owned first-field copy;
+// Runs only on the IPK output worker. Capture publishes an owned frame copy;
 // another display's conversion, frame size or blocked BufferQueue cannot alter it.
 inline cv::Mat renderPacked(const cv::Mat& uyvy,const LensMap* map,cv::Mat& converted,cv::Mat& scratch) {
     if(!validPacked(uyvy))

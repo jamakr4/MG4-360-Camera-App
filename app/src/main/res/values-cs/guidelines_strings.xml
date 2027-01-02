@@ -31,5 +31,5 @@
     <string name="guidelines_style_outer_lines">Vnější čáry</string>
     <string name="guidelines_reverse_reach">Dosah drah zadní kamery</string>
     <string name="guidelines_reverse_reach_value">%1$d m</string>
-    <string name="guidelines_reverse_reach_hint">Jak daleko sahají couvací dráhy v zadní kameře, v metrech pohybu zadní nápravy. Výchozí 3 m.</string>
+    <string name="guidelines_reverse_reach_hint">Jak daleko sahají couvací dráhy v zadní kameře, v metrech pohybu zadní nápravy. Výchozí 3 m. Pásy: dráha při současném natočení volantu. Čárkovaně: dráha, když volant teď srovnáte.</string>
 </resources>
