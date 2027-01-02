@@ -616,7 +616,7 @@ public final class GuidedParkingView extends FrameLayout {
         long now = SystemClock.elapsedRealtime();
         java.io.File dir = ManoeuvreRecorder.directory(getContext());
         String stamp = GuideTrace.stamp();
-        if (UiPrefs.isDevGuideVoiceEnabled(UiPrefs.getPrefs(getContext())))
+        if (UiPrefs.isGuideVoiceEnabled(UiPrefs.getPrefs(getContext())))
             voice.start();
         work.post(() -> {
             voice.reset();

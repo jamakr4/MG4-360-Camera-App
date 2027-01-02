@@ -168,6 +168,16 @@
 
         <include layout="@layout/view_guideline_width" />
         <include layout="@layout/view_guideline_appearance" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:gravity="center_vertical"
+            android:minHeight="72dp" android:orientation="horizontal">
+            <TextView style="@style/DrivehubSettingsCardRowLabel"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:labelFor="@id/switchParkingGuideVoice" android:text="@string/settings_parking_guide_voice" />
+            <Switch android:id="@+id/switchParkingGuideVoice" style="@style/DrivehubSettingsSwitch"
+                android:contentDescription="@string/settings_parking_guide_voice" />
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout

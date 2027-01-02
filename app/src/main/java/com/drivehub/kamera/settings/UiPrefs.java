@@ -553,11 +553,11 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_DEV_GUIDED_PARKING, false);
     }
 
-    /** Dev: the guide's instructions said aloud by the car's own voice as well. */
-    public static final String KEY_DEV_GUIDE_VOICE = "devGuideVoice";
+    /** The guide's instructions said aloud by the car's own voice as well. Key kept from the Dev tab. */
+    public static final String KEY_GUIDE_VOICE = "devGuideVoice";
 
-    public static boolean isDevGuideVoiceEnabled(SharedPreferences prefs) {
-        return prefs.getBoolean(KEY_DEV_GUIDE_VOICE, false);
+    public static boolean isGuideVoiceEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_GUIDE_VOICE, false);
     }
 
     /**

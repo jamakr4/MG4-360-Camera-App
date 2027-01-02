@@ -431,7 +431,7 @@
     <string name="settings_dev_reverse_companion_hint">In R mit erlaubter OEM-Kamera zeigt diese App oben links über der Original-Rückansicht eine Draufsicht: den Weg, den das Auto beim aktuellen Lenkwinkel rückwärts fährt, und die PDC-Bögen in ihrem Abstand. Berührungen gehen an den OEM-Bildschirm.</string>
     <string name="settings_dev_reverse_companion_cluster">Draufsicht auf dem Fahrerdisplay (hinter dem Lenkrad); die Einparktasten bleiben auf dem Mitteldisplay</string>
     <string name="settings_dev_guided_parking">Einparkführung mit Ziel in der 2D-Ansicht (experimentell: die Kameras halten das Ziel am Boden)</string>
-    <string name="settings_dev_guide_voice">Einparkführung: Anweisungen auch ansagen</string>
+    <string name="settings_parking_guide_voice">Einparkführung: Anweisungen auch ansagen</string>
     <string name="settings_dev_reversing_aids">Rückfahrhilfen in der 2D-Ansicht bei R (Fahrschlauch, Meterstriche, Ausschwenken der Front)</string>
     <string name="settings_dev_manoeuvre_replay">Manöver-Wiedergabe</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Manöver wiedergeben</string>
