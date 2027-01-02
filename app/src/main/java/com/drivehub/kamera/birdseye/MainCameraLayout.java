@@ -1,6 +1,7 @@
 package com.drivehub.kamera.birdseye;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.GestureDetector;
@@ -19,12 +20,14 @@ import com.drivehub.kamera.R;
 import com.drivehub.kamera.parking.GuidedParkingView;
 import com.drivehub.kamera.parking.PdcOverlayView;
 import com.drivehub.kamera.parking.SpotPickerView;
+import com.drivehub.kamera.settings.UiPrefs;
+import com.drivehub.kamera.side.SideCameraPanel;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 540px wheelcam + 930px single camera + 450px birdseye, uniformly fitted.
+/** 540px wheelcam + 930px single camera + 450px birdseye, uniformly fitted. RHD swaps the outer panels.
  *  A double tap on a panel enlarges it over the whole window; another restores all three.
  *  While enlarged, two fingers zoom the image and one finger then moves it (not the 3D view,
  *  which has its own pinch, nor an active parking guide, which owns its touches).
@@ -45,8 +48,16 @@ public final class MainCameraLayout extends ViewGroup {
     /** Left (true) or right tile double-tapped; returns true when it took the tap (picker opened or refused). */
     public java.util.function.Predicate<Boolean> onSidePick;
 
+    private final SharedPreferences prefs;
+    private boolean rhd;
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferencesListener = (p, key) -> {
+        if (UiPrefs.KEY_RHD_MODE.equals(key)) post(this::updateRhdMode);
+    };
+
     public MainCameraLayout(Context context, AttributeSet attrs) {
         super(context, attrs);
+        prefs = UiPrefs.getPrefs(context);
+        rhd = UiPrefs.isRhdModeEnabled(prefs);
         doubleTap = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDoubleTap(MotionEvent e) { toggle(e.getX(), e.getY()); return true; }
         });
@@ -148,6 +159,32 @@ public final class MainCameraLayout extends ViewGroup {
     }
     private static boolean contains(View v, float x, float y) {
         return v.getVisibility() == VISIBLE && x >= v.getLeft() && x < v.getRight() && y >= v.getTop() && y < v.getBottom();
+    }
+    @Override protected void onFinishInflate() {
+        super.onFinishInflate();
+        mirrorControls();
+    }
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        prefs.registerOnSharedPreferenceChangeListener(preferencesListener);
+        updateRhdMode();
+    }
+    @Override protected void onDetachedFromWindow() {
+        prefs.unregisterOnSharedPreferenceChangeListener(preferencesListener);
+        super.onDetachedFromWindow();
+    }
+    private void updateRhdMode() {
+        boolean enabled = UiPrefs.isRhdModeEnabled(prefs);
+        if (rhd == enabled) return;
+        rhd = enabled;
+        mirrorControls();
+        requestLayout();
+    }
+    /** Keeps the outer panels' buttons on the outside edges in both layouts. */
+    private void mirrorControls() {
+        View side = findViewById(R.id.sideCameraPanel), birdseye = findViewById(R.id.birdseyeView);
+        if (side instanceof SideCameraPanel) ((SideCameraPanel) side).setControlsMirrored(rhd);
+        if (birdseye instanceof BirdseyeView) ((BirdseyeView) birdseye).setControlsMirrored(rhd);
     }
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
@@ -304,7 +341,7 @@ public final class MainCameraLayout extends ViewGroup {
         return view instanceof GLSurfaceView || view.getId() == R.id.surfaceView;
     }
     private MainCameraGeometry geometry(int width, int height) {
-        return new MainCameraGeometry(width-getPaddingLeft()-getPaddingRight(), height-getPaddingTop()-getPaddingBottom());
+        return new MainCameraGeometry(width-getPaddingLeft()-getPaddingRight(), height-getPaddingTop()-getPaddingBottom(), rhd);
     }
     private static final int[] REFERENCE_WIDTH = {540, 930, 450};
     /** The enlarged panel keeps its 640-high reference shape, centred: camera images would otherwise

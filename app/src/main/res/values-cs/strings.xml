@@ -79,6 +79,8 @@
     <string name="settings_section_oem_avm">Originální 360° systém AVM</string>
     <string name="settings_oem_avm_coexist">Povolit originální 360° kameru</string>
     <string name="settings_oem_avm_coexist_hint">Při zapnutí se kamery uvolní, když je potřebuje originální 360° zobrazení. Při vypnutí si tato aplikace vyhradí všechny čtyři kamery, i na pozadí a bez nahrávání. Zpátečka otevře zadní kameru této aplikace. Deaktivace originální kamery přetrvává po restartu i odinstalování aplikace. Před odinstalováním nebo aktualizací firmwaru vozu toto nastavení znovu zapněte nebo použijte „Obnovit originální kameru“.</string>
+    <string name="settings_rhd_mode">Režim pro pravostranné řízení (RHD)</string>
+    <string name="settings_rhd_mode_hint">Pro vozidla s volantem vpravo: na hlavní obrazovce prohodí kamery kol/boků a pohled z ptačí perspektivy.</string>
     <string name="settings_smooth_entry">Plynulé přechody</string>
     <string name="settings_smooth_entry_hint">Plynulé zobrazení a skrytí náhledů kamer při odbočování a kamer v IPK.</string>
     <string name="settings_lock_tile_resizing">Zamknout velikost okna</string>

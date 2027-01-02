@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.View;
 import android.view.SurfaceView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -76,6 +77,7 @@ public final class BirdseyeView extends FrameLayout {
     private volatile RivelaScene scene;
     private Button modeToggle,wideToggle;
     private ImageButton guidesToggle;
+    private boolean controlsMirrored;
     private boolean trailerWide;
     private boolean guidesEnabled=true,guideSpeedLimitEnabled;
     private boolean wideZoomDirty;
@@ -143,12 +145,7 @@ public final class BirdseyeView extends FrameLayout {
             modeToggle.setContentDescription(getContext().getString(mode ? R.string.surround_mode_2d : R.string.surround_mode_3d));
             styleModeToggle();
         }
-        if(guidesToggle!=null) {
-            LayoutParams beside=(LayoutParams)(mode?modeToggle:wideToggle).getLayoutParams();
-            LayoutParams params=(LayoutParams)guidesToggle.getLayoutParams();
-            params.rightMargin=beside.rightMargin+beside.width+Math.round(8*getResources().getDisplayMetrics().density);
-            guidesToggle.setLayoutParams(params);
-        }
+        placeToggles(mode);
         applyGuides();
         if(mode)prepareThreeD();
         fitGround();
@@ -242,6 +239,25 @@ public final class BirdseyeView extends FrameLayout {
     }
     private BirdseyeMesh fullMesh;
 
+    /** Moves the toggle row to the left edge, in mirrored order, for the RHD layout. */
+    public void setControlsMirrored(boolean mirrored) {
+        if(controlsMirrored==mirrored)return;
+        controlsMirrored=mirrored;
+        placeToggles(prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false));
+    }
+    /** Mode, wide (2D only) and guides, from the panel's outer edge inwards. */
+    private void placeToggles(boolean threeD) {
+        int gap=Math.round(8*getResources().getDisplayMetrics().density),edge=gap;
+        for(View toggle:new View[]{modeToggle,wideToggle,guidesToggle}) {
+            if(toggle==null||(toggle==wideToggle&&threeD))continue;
+            LayoutParams params=(LayoutParams)toggle.getLayoutParams();
+            params.gravity=Gravity.TOP|(controlsMirrored?Gravity.LEFT:Gravity.RIGHT);
+            params.leftMargin=controlsMirrored?edge:0;
+            params.rightMargin=controlsMirrored?0:edge;
+            toggle.setLayoutParams(params);
+            edge+=params.width+gap;
+        }
+    }
     private void applyGuides() {
         boolean enabled=prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_GUIDES,true);
         guidesEnabled=enabled;
@@ -448,7 +464,7 @@ public final class BirdseyeView extends FrameLayout {
         modeToggle.setPadding(0, 0, 0, 0);
         int size=Math.round(48*getResources().getDisplayMetrics().density);
         LayoutParams toggleParams = new LayoutParams(size*3/2, size, Gravity.TOP|Gravity.END);
-        toggleParams.topMargin = toggleParams.rightMargin = Math.round(8*getResources().getDisplayMetrics().density);
+        toggleParams.topMargin = Math.round(8*getResources().getDisplayMetrics().density);
         addView(modeToggle, toggleParams);
         modeToggle.setOnClickListener(v -> {
             boolean enable=!prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_3D,false);
@@ -460,7 +476,6 @@ public final class BirdseyeView extends FrameLayout {
         wideToggle.setMinWidth(0);wideToggle.setMinHeight(0);wideToggle.setPadding(0,0,0,0);
         LayoutParams wideParams=new LayoutParams(size*2,size,Gravity.TOP|Gravity.END);
         wideParams.topMargin=toggleParams.topMargin;
-        wideParams.rightMargin=toggleParams.rightMargin+size*3/2+Math.round(8*getResources().getDisplayMetrics().density);
         addView(wideToggle,wideParams);
         wideToggle.setOnClickListener(v->prefs.edit().putBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,
                 !prefs.getBoolean(UiPrefs.KEY_PARKING_SURROUND_WIDE,true)).apply());

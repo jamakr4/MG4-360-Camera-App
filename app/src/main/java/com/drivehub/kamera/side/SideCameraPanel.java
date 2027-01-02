@@ -13,6 +13,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.core.view.ViewCompat;
@@ -31,6 +32,7 @@ public final class SideCameraPanel extends ViewGroup {
     private boolean wheels;
     private boolean displaying;
     private boolean closing;
+    private boolean controlsMirrored;
     private AdvancedWheelProjection advanced;
     private final SharedPreferences.OnSharedPreferenceChangeListener preferencesListener = (p, key) -> {
         if (UiPrefs.KEY_MAIN_SIDE_CAMERA_WHEELS.equals(key) || UiPrefs.KEY_ACCENT_COLOR.equals(key)) {
@@ -71,6 +73,13 @@ public final class SideCameraPanel extends ViewGroup {
         sidesButton.setOnClickListener(v -> selectMode(false));
         updateMode();
         updateWheelAlignment();
+    }
+
+    /** Mirrors the buttons only; the left and right camera images keep their places. */
+    public void setControlsMirrored(boolean mirrored) {
+        if (controlsMirrored == mirrored) return;
+        controlsMirrored = mirrored;
+        requestLayout();
     }
 
     public void resumeDisplay() {
@@ -180,7 +189,8 @@ public final class SideCameraPanel extends ViewGroup {
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             int[] rect = bounds(child.getId());
-            int x = offsetX + Math.round(rect[0] * scale);
+            boolean mirror = controlsMirrored && (child instanceof Button || child instanceof ImageButton);
+            int x = offsetX + Math.round((mirror ? 540 - rect[0] - rect[2] : rect[0]) * scale);
             int y = offsetY + Math.round(rect[1] * scale);
             child.layout(x, y, x + child.getMeasuredWidth(), y + child.getMeasuredHeight());
         }

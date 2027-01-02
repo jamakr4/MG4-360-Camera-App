@@ -128,6 +128,7 @@ public final class UiPrefs {
     public static final float DEFAULT_PARKING_REAR_WHEEL_ANGLE = -45f;
     public static final String KEY_SHOW_STATUS_BAR = "showStatusBar";
     public static final String KEY_ALLOW_BETA_UPDATES = "allowBetaUpdates";
+    public static final String KEY_RHD_MODE = "rhdMode";
     public static final String KEY_SMOOTH_ENTRY = "smoothEntry";
     public static final String KEY_OVERLAY_RESIZE_LOCKED = "overlayResizeLocked";
     public static final String KEY_OVERLAY_MOVE_LOCKED = "overlayMoveLocked";
@@ -420,6 +421,14 @@ public final class UiPrefs {
 
     public static void setSafetyWarningEnabled(SharedPreferences prefs, boolean enabled) {
         prefs.edit().putBoolean(KEY_SAFETY_WARNING, enabled).apply();
+    }
+
+    public static boolean isRhdModeEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_RHD_MODE, false);
+    }
+
+    public static void setRhdModeEnabled(SharedPreferences prefs, boolean enabled) {
+        prefs.edit().putBoolean(KEY_RHD_MODE, enabled).apply();
     }
 
     public static boolean isSmoothEntryEnabled(SharedPreferences prefs) {
