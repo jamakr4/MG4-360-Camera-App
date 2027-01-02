@@ -32,7 +32,10 @@ final class GuideScreens {
     static final int KEEP_FILES = 120;
     /** The new words need this long to reach the screen. */
     private static final long DRAWN_MS = 300;
-    private static final int RGBA_8888 = 1;
+    /** Same four bytes, the last one unused in the second. */
+    private static final int RGBA_8888 = 1, RGBX_8888 = 2;
+    /** Why there is no picture: the last reason, for the export. */
+    static final String ERROR_FILE = "screen-error.txt";
 
     /** One screen as screencap writes it. */
     static final class Screen {
@@ -91,9 +94,27 @@ final class GuideScreens {
         } catch (IOException | RuntimeException | OutOfMemoryError failure) {
             Log.w(TAG, "No picture of the screen", failure);
             DevRuntimeLog.add("Guide", "no picture of the screen: " + failure);
+            tell(new File(file.getParentFile(), ERROR_FILE), file.getName() + ": " + failure, process);
         } finally {
             if (process != null)
                 process.destroy();
+        }
+    }
+
+    private static void tell(File file, String what, java.lang.Process process) {
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write((what + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            // Closed first: a screencap still writing its picture would never end.
+            if (process != null) {
+                process.getInputStream().close();
+                InputStream said = process.getErrorStream();
+                byte[] some = new byte[2000];
+                int n = said.read(some);
+                if (n > 0)
+                    out.write(some, 0, n);
+            }
+        } catch (IOException ignored) {
+            // The runtime log has the reason too.
         }
     }
 
@@ -105,7 +126,7 @@ final class GuideScreens {
         screen.width = Integer.reverseBytes(data.readInt());
         screen.height = Integer.reverseBytes(data.readInt());
         int format = Integer.reverseBytes(data.readInt());
-        if (format != RGBA_8888 || screen.width <= 0 || screen.height <= 0 || screen.width > 8192 || screen.height > 8192)
+        if (format != RGBA_8888 && format != RGBX_8888 || screen.width <= 0 || screen.height <= 0 || screen.width > 8192 || screen.height > 8192)
             throw new IOException("Screen of " + screen.width + "x" + screen.height + ", format " + format);
         int size = screen.width * screen.height * 4, length = 0, n;
         byte[] bytes = new byte[size + 4];

@@ -553,6 +553,13 @@ public final class UiPrefs {
         return prefs.getBoolean(KEY_DEV_GUIDED_PARKING, false);
     }
 
+    /** Dev: the guide's instructions said aloud by the car's own voice as well. */
+    public static final String KEY_DEV_GUIDE_VOICE = "devGuideVoice";
+
+    public static boolean isDevGuideVoiceEnabled(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_DEV_GUIDE_VOICE, false);
+    }
+
     /**
      * Dev: reversing aids (path corridor, a mark every metre, nose swing, distance to contact) on
      * the 2D top view in R. Off by default: on top of the wheel guides they crowd the small view.

@@ -127,6 +127,7 @@ public final class GuidedParkingView extends FrameLayout {
     private String said = "";
     /** What the driver saw each time the words changed, for the diagnostic. */
     private final GuideScreens screens = new GuideScreens();
+    private final GuideVoice voice = new GuideVoice(getContext());
 
     // Camera thread.
     private HandlerThread eyesThread;
@@ -615,7 +616,10 @@ public final class GuidedParkingView extends FrameLayout {
         long now = SystemClock.elapsedRealtime();
         java.io.File dir = ManoeuvreRecorder.directory(getContext());
         String stamp = GuideTrace.stamp();
+        if (UiPrefs.isDevGuideVoiceEnabled(UiPrefs.getPrefs(getContext())))
+            voice.start();
         work.post(() -> {
+            voice.reset();
             hitsSeen = anchorsSeen = pdcHits = 0;
             sensed.clear();
             said = "";
@@ -690,6 +694,7 @@ public final class GuidedParkingView extends FrameLayout {
 
     private void stop() {
         removeCallbacks(motion);
+        voice.stop();
         wantFrame = false;
         ready = null;
         HandlerThread t = thread, et = eyesThread;
@@ -727,7 +732,35 @@ public final class GuidedParkingView extends FrameLayout {
         }
     }
 
-    private final Runnable cycle = this::cycle;
+    private final Runnable cycle = () -> safely(this::cycle, work, this.cycle);
+
+    /**
+     * A fault in the guide ends neither the app nor the cameras with it (2027-01-02: the rear view
+     * went with the guide). It shows as unavailable, and the next look tries again.
+     */
+    private void safely(Runnable body, Handler h, Runnable again) {
+        try {
+            body.run();
+        } catch (RuntimeException failure) {
+            com.drivehub.kamera.dev.CrashFile.write(getContext(), "guide fault", failure);
+            DevRuntimeLog.add("Guide", "fault: " + failure);
+            if (h == null)
+                return;
+            if (h == work) {
+                coach.replan("fault");
+                Result r = new Result();
+                r.pose = scene.pose();
+                r.hasTarget = r.lost = true;
+                result = r;
+                say(r);
+                postInvalidate();
+            }
+            h.removeCallbacks(again);
+            h.postDelayed(again, FAULT_MS);
+        }
+    }
+
+    private static final long FAULT_MS = 1000;
 
     private void cycle() {
         Handler h = work;
@@ -849,6 +882,7 @@ public final class GuidedParkingView extends FrameLayout {
             }
         }
         result = r;
+        say(r);
         postInvalidate();
         trace.row(now, reverse(), speed, steer, locked, pose, driver, voHits, voMisses, lastCorrectionMm, kerbStart != null,
                 gear, r.step, manoeuvre.name(), coach.radiusMm(), coach.reactionS(), sensed.size(), r.raised.size(),
@@ -876,6 +910,27 @@ public final class GuidedParkingView extends FrameLayout {
         if (hidden)
             return;
         h.postDelayed(cycle, Math.max(PLAN_MS, Math.min(MAX_PLAN_MS, (long) (spent / 1e6 / MAX_PLAN_SHARE))));
+    }
+
+    /** Aloud, what {@link #drawInstruction} shows. */
+    private void say(Result r) {
+        if (!r.hasTarget)
+            return;
+        GuideCoach.Step s = r.step;
+        int words = r.lost ? R.string.guide_unavailable : r.arrived ? R.string.guide_arrived
+                : !r.fits ? R.string.guide_too_small : s.action == GuideCoach.Action.STOP ? R.string.guide_stop_now
+                : !r.clear || s.leg == null ? R.string.guide_blocked
+                : s.action == GuideCoach.Action.SHIFT ? R.string.guide_shift
+                : s.action == GuideCoach.Action.TURN ? (s.leg.wheel == GuidePlanner.L ? R.string.guide_left
+                        : s.leg.wheel == GuidePlanner.R ? R.string.guide_right : R.string.guide_straight)
+                : s.leg.gear < 0 ? R.string.guide_back : R.string.guide_ahead;
+        String text = words == R.string.guide_shift ? getContext().getString(words, s.leg.gear < 0 ? "R" : "D")
+                : getContext().getString(words);
+        String what = text;
+        if (words == R.string.guide_back || words == R.string.guide_ahead)
+            text = getContext().getString(R.string.guide_say_metres, text,
+                    String.format(Locale.getDefault(), "%.1f", s.remainingMm / 1000));
+        voice.say(what, text);
     }
 
     /** One look of the coach, in the ground plan frame: the plan frame of the car where the guide came on. */
@@ -984,7 +1039,7 @@ public final class GuidedParkingView extends FrameLayout {
     /** The target the magnet produced last cycle, start frame as {@link #target} (worker thread). */
     private volatile double[][] lastSnapped;
 
-    private final Runnable look = this::look;
+    private final Runnable look = () -> safely(this::look, eyes, this.look);
 
     /** The camera thread's cycle. */
     private void look() {
@@ -1591,12 +1646,12 @@ public final class GuidedParkingView extends FrameLayout {
         } else if (!r.fits) {
             main = getContext().getString(R.string.guide_too_small);
             colour = 0xFFFF9800;
-        } else if (!r.clear || r.step.leg == null) {
-            main = getContext().getString(R.string.guide_blocked);
-            colour = 0xFFFF5252;
         } else if (r.step.action == GuideCoach.Action.STOP) {
             size = 26;
             main = getContext().getString(R.string.guide_stop_now);
+            colour = 0xFFFF5252;
+        } else if (!r.clear || r.step.leg == null) {
+            main = getContext().getString(R.string.guide_blocked);
             colour = 0xFFFF5252;
         } else if (r.step.action == GuideCoach.Action.SHIFT) {
             size = 26;

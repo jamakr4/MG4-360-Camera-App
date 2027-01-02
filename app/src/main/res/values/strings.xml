@@ -433,6 +433,7 @@
     <string name="settings_dev_reverse_companion_hint">In R with Allow OEM on, draws a top view in the top-left corner above the stock rear view: the path the steering will take the car along in reverse, and the PDC arcs at their distance. Touches pass through to the OEM screen.</string>
     <string name="settings_dev_reverse_companion_cluster">Top view on the driver\'s screen (behind the wheel); the Parallel park buttons stay on the centre screen</string>
     <string name="settings_dev_guided_parking">Guided parking with a target on the 2D view (experimental: the cameras hold the target on the ground)</string>
+    <string name="settings_dev_guide_voice">Guided parking: say the instructions aloud</string>
     <string name="settings_dev_reversing_aids">Reversing aids on the 2D view in R (path corridor, metre marks, nose swing)</string>
     <string name="settings_dev_manoeuvre_replay">Manoeuvre replay</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Replay a manoeuvre</string>
@@ -454,6 +455,7 @@
     <string name="guide_back">Reverse</string>
     <string name="guide_stop_now">STOP</string>
     <string name="guide_stop_in">STOP in %1$s m</string>
+    <string name="guide_say_metres">%1$s, %2$s metres</string>
     <string name="guide_mark_hint">Tap a post or an obstacle on the picture to go around it</string>
     <string name="guide_arrived">Wheels straight: target reached</string>
     <string name="guide_blocked">No clear path: move the target</string>

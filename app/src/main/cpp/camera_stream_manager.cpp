@@ -1240,6 +1240,15 @@ namespace camera_stream_manager
                 try {
                     Frame frame;
                     int width = 0, height = 0;
+                    // The output before this one may still hold the surface for a frame (front to rear
+                    // camera on a shift into R): giving up on the first refusal left the view black.
+                    int64_t refusedSinceUs = 0;
+                    auto refused = [&] {
+                        const int64_t now = nowUs();
+                        if (refusedSinceUs == 0) refusedSinceUs = now;
+                        width = height = 0;
+                        return now - refusedSinceUs < WINDOW_RETRY_US;
+                    };
                     cv::Mat upright, composed, ipkRgba;
                     side_camera_preview::WheelTransforms wheelTransforms;
                     while (frames_.take(frame)) {
@@ -1268,14 +1277,20 @@ namespace camera_stream_manager
                             width = display.cols;
                             height = display.rows;
                             if (ANativeWindow_setBuffersGeometry(window_, width, height,
-                                    AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM) != 0) break;
+                                    AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM) != 0) {
+                                if (refused()) continue;
+                                break;
+                            }
                         }
                         if (mirror_&&!ipkRearview_) cv::flip(display, display, 1);
                         ANativeWindow_Buffer out{};
                         const int64_t postStart = nowUs();
                         // This can block on a suspended display. Only this output's worker
                         // waits; it owns its window and survives detachment until the call ends.
-                        if (ANativeWindow_lock(window_, &out, nullptr) != 0) break;
+                        if (ANativeWindow_lock(window_, &out, nullptr) != 0) {
+                            if (refused()) continue;
+                            break;
+                        }
                         if (stopping_.load() || nowUs() - frame.capturedUs > 500000) {
                             std::memset(out.bits, 0, static_cast<size_t>(out.stride) * out.height * 4U);
                         } else {
@@ -1285,7 +1300,15 @@ namespace camera_stream_manager
                                 std::memcpy(static_cast<uint8_t *>(out.bits) + y * out.stride * 4U,
                                             display.ptr(y), bytes);
                         }
-                        if (ANativeWindow_unlockAndPost(window_) != 0) break;
+                        if (ANativeWindow_unlockAndPost(window_) != 0) {
+                            if (refused()) continue;
+                            break;
+                        }
+                        if (refusedSinceUs != 0) {
+                            logi("preview video output back after %lld ms",
+                                    static_cast<long long>((nowUs() - refusedSinceUs) / 1000));
+                            refusedSinceUs = 0;
+                        }
                         const int64_t posted = nowUs();
                         if (!stopping_.load() && posted - frame.capturedUs <= 500000) {
                             lastLatencyUs_.store(posted - frame.capturedUs);
@@ -1307,6 +1330,8 @@ namespace camera_stream_manager
                 }
                 done_.notify_all();
             }
+            /** A surface refusing this long is gone, not busy. */
+            static constexpr int64_t WINDOW_RETRY_US = 3000000;
             ANativeWindow *window_;
             const bool mirror_;
             const int side_;

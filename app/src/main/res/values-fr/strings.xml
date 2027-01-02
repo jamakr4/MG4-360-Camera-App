@@ -353,6 +353,7 @@
     <string name="settings_dev_reverse_companion_hint">En R avec la caméra OEM autorisée, affiche en haut à gauche, par-dessus la vue arrière d\'origine, une vue de dessus : la trajectoire que prendra la voiture en reculant selon l\'angle du volant, et les arcs PDC à leur distance. Les appuis passent à l\'écran d\'origine.</string>
     <string name="settings_dev_reverse_companion_cluster">Vue de dessus sur l\'écran conducteur (derrière le volant) ; les boutons Créneau restent sur l\'écran central</string>
     <string name="settings_dev_guided_parking">Guidage avec cible sur la vue 2D (expérimental : les caméras tiennent la cible au sol)</string>
+    <string name="settings_dev_guide_voice">Guidage : dire aussi les consignes à voix haute</string>
     <string name="settings_dev_reversing_aids">Aides au recul sur la vue 2D en R (couloir de trajectoire, repères au mètre, débord de l’avant)</string>
     <string name="settings_dev_manoeuvre_replay">Rejeu de manœuvre</string>
     <string name="settings_dev_manoeuvre_replay_enabled">Rejouer une manœuvre</string>
@@ -374,6 +375,7 @@
     <string name="guide_back">Reculez</string>
     <string name="guide_stop_now">STOP</string>
     <string name="guide_stop_in">STOP dans %1$s m</string>
+    <string name="guide_say_metres">%1$s, %2$s mètres</string>
     <string name="guide_mark_hint">Touchez un poteau ou un obstacle sur l\'image pour le contourner</string>
     <string name="guide_arrived">Roues droites, cible atteinte</string>
     <string name="guide_blocked">Pas de passage libre : déplacez la cible</string>

@@ -740,6 +740,12 @@ public final class SettingsDialogController {
             guided.setOnCheckedChangeListener((button, enabled) ->
                     prefs.edit().putBoolean(UiPrefs.KEY_DEV_GUIDED_PARKING, enabled).apply());
         }
+        Switch voice = dialog.findViewById(R.id.switchDevGuideVoice);
+        if (voice != null) {
+            voice.setChecked(UiPrefs.isDevGuideVoiceEnabled(prefs));
+            voice.setOnCheckedChangeListener((button, enabled) ->
+                    prefs.edit().putBoolean(UiPrefs.KEY_DEV_GUIDE_VOICE, enabled).apply());
+        }
         Switch aids = dialog.findViewById(R.id.switchDevReversingAids);
         if (aids != null) {
             aids.setChecked(UiPrefs.isDevReversingAidsEnabled(prefs));

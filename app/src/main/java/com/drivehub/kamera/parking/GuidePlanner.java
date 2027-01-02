@@ -48,6 +48,11 @@ final class GuidePlanner {
     static final double WHEEL_COST = 1500;
     /** Per mm the body swings past the side the car has already been on: a post may stand there. */
     static final double SWING_COST = 3;
+    /**
+     * Next to a parallel space the nose needs about this much; past it the car crosses the street,
+     * and no plan goes as far as the last one: the other kerb may be there. Knobs.
+     */
+    static final double STREET_MM = 1300, STREET_COST = 20, STREET_END_MM = 2000;
     /** Per mm closer to an obstacle than the easy margin. */
     static final double NEAR_COST = 20;
     /** Per mm (and per 1/60 degree) the plan stops off the target, instead of a move too short to drive. */
@@ -65,6 +70,8 @@ final class GuidePlanner {
 
     /** Moves shorter than this are not worth asking for. */
     static final double SHORT_MM = 400, SHORT_DEG = 5;
+    /** "Full lock, 10 cm" is no help: such a move is for a space nothing else gets into. */
+    static final double MIN_LEG_MM = 300, TINY_COST = 4000;
     static final double MAX_STRAIGHT_MM = 12_000;
     /** Collision checks one search may spend: the head unit's bound, whatever the obstacles. */
     static final int MAX_CHECKS = 1000, LINK_CHECKS = 40;
@@ -184,6 +191,7 @@ final class GuidePlanner {
         double laneHeading;
         int spaceSide;
         double freeMm;
+        boolean parallel;
     }
 
     private GuidePlanner() {}
@@ -240,6 +248,8 @@ final class GuidePlanner {
             legs.add(out);
             legs.addAll(rest.legs);
             escape = new Plan(car, legs, true, false);
+            if (crosses(escape.poses, now))
+                escape = null;
         }
         if (escape != null)
             return escape;
@@ -347,12 +357,12 @@ final class GuidePlanner {
                 break;
             Plan plan = new Plan(car, c.legs, true, false);
             double room = obstacles.room(plan.poses, MARGIN_MM);
-            if (room < 0) {
+            if (room < 0 || crosses(plan.poses, now)) {
                 if (fallback == null)
                     fallback = new Plan(car, c.legs, false, false);
                 continue;
             }
-            plan.cost = c.cost + SWING_COST * swing(plan.poses, now) + NEAR_COST * (EASY_MARGIN_MM - room);
+            plan.cost = c.cost + swingCost(plan.poses, now) + NEAR_COST * (EASY_MARGIN_MM - room);
             if (best == null || plan.cost < best.cost)
                 best = plan;
         }
@@ -439,7 +449,7 @@ final class GuidePlanner {
         for (int i = 0; i < legs.size(); i++) {
             Leg leg = legs.get(i);
             double lock = leg.curvature * RADIUS_MM;
-            sum += leg.mm + WHEEL_COST * Math.abs(lock - wheel) + ACTION_COST;
+            sum += leg.mm + WHEEL_COST * Math.abs(lock - wheel) + ACTION_COST + (leg.mm < MIN_LEG_MM ? TINY_COST : 0);
             if (gear != 0 && leg.gear != gear)
                 sum += i == 0 && now.rolled ? AGAINST_GEAR_COST : CUSP_COST;
             Leg before = i == 0 ? now.last : legs.get(i - 1);
@@ -452,6 +462,15 @@ final class GuidePlanner {
         if (now.shown != null && (now.shown.gear != first.gear || now.shown.wheel != first.wheel))
             sum += CHANGE_COST;
         return sum + WHEEL_COST / 2 * Math.abs(wheel);
+    }
+
+    private static boolean crosses(List<double[]> poses, Situation now) {
+        return now.parallel && swing(poses, now) > STREET_END_MM;
+    }
+
+    private static double swingCost(List<double[]> poses, Situation now) {
+        double swing = swing(poses, now);
+        return SWING_COST * swing + (now.parallel ? STREET_COST * Math.max(0, swing - STREET_MM) : 0);
     }
 
     /** How far the body goes past the outer side the car was already on, mm. */
@@ -521,9 +540,10 @@ final class GuidePlanner {
                     legs.addAll(back);
                     Plan plan = new Plan(car, legs, true, false);
                     double[] end = plan.poses.get(plan.poses.size() - 1);
-                    if (Math.hypot(end[0] - goal[0], end[1] - goal[1]) > SHORT_MM || obstacles.room(plan.poses, MARGIN_MM) < 0)
+                    if (Math.hypot(end[0] - goal[0], end[1] - goal[1]) > SHORT_MM || obstacles.room(plan.poses, MARGIN_MM) < 0
+                            || crosses(plan.poses, now))
                         continue;
-                    plan.cost = cost(plan.legs, now) + SWING_COST * swing(plan.poses, now);
+                    plan.cost = cost(plan.legs, now) + swingCost(plan.poses, now);
                     if (best == null || plan.cost < best.cost)
                         best = plan;
                     break;
@@ -553,7 +573,9 @@ final class GuidePlanner {
                     legs.add(move);
                     legs.addAll(rest.legs);
                     Plan plan = new Plan(car, legs, true, false);
-                    plan.cost = cost(plan.legs, now) + SWING_COST * swing(plan.poses, now);
+                    if (crosses(plan.poses, now))
+                        continue;
+                    plan.cost = cost(plan.legs, now) + swingCost(plan.poses, now);
                     if (best == null || plan.cost < best.cost)
                         best = plan;
                 }

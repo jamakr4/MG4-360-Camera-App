@@ -6,6 +6,7 @@ import android.app.Application;
 public final class CameraHandoffApplication extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        com.drivehub.kamera.dev.CrashFile.install(this);
         CameraHandoffController.initialize(this);
         DisplayPace.start(this);
     }

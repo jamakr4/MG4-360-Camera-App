@@ -226,15 +226,25 @@ public final class ManoeuvreRecorder {
 
     /** Copies the recorded manoeuvres next to an exported diagnostic; returns how many. */
     public static int exportTo(Context context, File target) throws IOException {
-        File[] files = directory(context).listFiles((d, name) -> name.endsWith(".csv") || name.endsWith(GroundRecorder.SUFFIX)
-                || name.endsWith(GuideScreens.SUFFIX));
+        File[] files = directory(context).listFiles(File::isFile);
         if (files == null || files.length == 0)
             return 0;
         if (!target.isDirectory() && !target.mkdirs())
             throw new IOException("Cannot create " + target);
         for (File source : files)
-            Files.copy(source.toPath(), new File(target, source.getName()).toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            copy(source, new File(target, source.getName()));
         return files.length;
+    }
+
+    /** Down to the disk: the car switched off after an export left every file empty (owner, 2027-01-02). */
+    static void copy(File source, File target) throws IOException {
+        long size = source.length();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
+            Files.copy(source.toPath(), out);
+            out.getFD().sync();
+        }
+        // A recording under way may have grown since.
+        if (target.length() < size)
+            throw new IOException(target.length() + " of " + size + " bytes in " + target);
     }
 }

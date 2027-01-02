@@ -92,6 +92,42 @@ public class GuideCoachTest {
         assertTrue(d.toString(), d.said.get(0).contains("GO DS"));
     }
 
+    /**
+     * Owner, 2027-01-02: the guide sent the car across the street, full lock away from the space. It
+     * took the place ahead for occupied in the car's own lane, so straight on was "not possible".
+     */
+    @Test public void aParallelSpaceNeverSendsTheCarAcrossTheStreet() {
+        for (int side = -1; side <= 1; side += 2)
+            for (double x = -3000; x <= 1000; x += 1000)
+                for (double y = 1600; y <= 3400; y += 300) {
+                    GuideCoach coach = new GuideCoach();
+                    coach.reset(PARALLEL);
+                    GuideCoach.Step step = coach.update(1000, new double[3], new double[] { x, side * y, 0 }, new ArrayList<>(),
+                            GuideCoach.GEAR_DRIVE, 0, 0);
+                    String what = x + ", " + side * y + ": " + step.ahead;
+                    assertTrue(what, step.ahead.clear);
+                    double start = GuidePlanner.outer(new double[3], 0, side), most = start;
+                    for (double[] p : step.ahead.poses)
+                        most = Math.max(most, GuidePlanner.outer(p, 0, side));
+                    assertTrue(what + " swings " + (most - start), most - start <= 1500);
+                }
+    }
+
+    /** Rolling through the space left an empty plan, and the next look at it ended the app. */
+    @Test public void rollingThroughTheSpaceSaysStop() {
+        GuideCoach coach = new GuideCoach();
+        coach.reset(PARALLEL);
+        boolean stopped = false;
+        for (int i = 0; i < 40; i++) {
+            double[] car = { -3000 + 150 * i, 0, 0 };
+            // The cameras correct the space a little as the car is on it: planned again, nothing to drive.
+            double[] goal = { car[0] >= 0 ? 110 : 0, 0, 0 };
+            GuideCoach.Step step = coach.update(1000 + 250 * i, car, goal, new ArrayList<>(), GuideCoach.GEAR_DRIVE, 2, 0);
+            stopped |= step.action == GuideCoach.Action.STOP;
+        }
+        assertTrue(stopped);
+    }
+
     @Test public void aMarkedPostIsGoneAround() {
         // Where the nose passes when the car reverses into the bay without knowing.
         List<double[]> post = GuideDriver.post(6500, -1700);

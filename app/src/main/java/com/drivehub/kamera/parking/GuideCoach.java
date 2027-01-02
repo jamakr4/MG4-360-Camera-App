@@ -70,12 +70,12 @@ final class GuideCoach {
     private GuideTarget.Manoeuvre manoeuvre = GuideTarget.Manoeuvre.PARALLEL;
     private GuidePlanner.Plan plan;
     private GuidePlanner.Leg last;
-    private double[] planGoal, plannedAt, lastPose;
+    private double[] planGoal, plannedAt, lastPose, laneStart;
     private int leg, lastGear, plannedGear, plans, shifts;
     /** What the last plan had to clear. */
     private List<double[]> plannedPoints;
     private long plannedMs, lastMs;
-    private double laneHeading, freeMm, planMs, radius, reactionS, toldSpeed;
+    private double laneHeading, laneEdge, freeMm, planMs, radius, reactionS, toldSpeed;
     private int spaceSide;
     private boolean laneKnown, chosenGear, stopping, wheelSet, done;
     private String reason = "", startReason = "start";
@@ -161,6 +161,9 @@ final class GuideCoach {
             // The dearest search: made again only once something changed.
             why = now - plannedMs >= BLOCKED_REPLAN_MS && (!near(plannedAt, car, 100, 2) || plannedGear != lastGear
                     || !same(plannedPoints, points)) ? "blocked" : null;
+        else if (plan.legs.isEmpty())
+            // It was there while still rolling: nothing left to drive, until it stops or rolls past.
+            why = GuidePlanner.arrived(car, goal) ? null : "rolled past";
         else if (chosenGear && engaged != asked)
             why = "driver's gear";
         else {
@@ -202,6 +205,7 @@ final class GuideCoach {
             s.laneHeading = laneHeading;
             s.spaceSide = spaceSide;
             s.freeMm = freeMm;
+            s.parallel = manoeuvre == GuideTarget.Manoeuvre.PARALLEL;
             long t = System.nanoTime();
             plan = GuidePlanner.plan(car, goal, all, s);
             if (!plan.clear && radius > GuidePlanner.RADIUS_MM) {
@@ -229,8 +233,11 @@ final class GuideCoach {
         step.reason = reason;
         step.plans = plans;
         step.planMs = planMs;
-        if (plan.legs.isEmpty())
+        if (plan.legs.isEmpty()) {
+            if (plan.clear)
+                step.action = Action.STOP;
             return step;
+        }
         if (at == null)
             at = progress(car);
         step.leg = plan.legs.get(leg);
@@ -392,6 +399,9 @@ final class GuideCoach {
         // A three-point turn swings to both sides: neither is favoured.
         spaceSide = turns == null ? 0 : across >= 0 ? 1 : -1;
         freeMm = Double.NEGATIVE_INFINITY;
+        laneStart = car.clone();
+        laneEdge = Math.max(GuidePlanner.outer(car, laneHeading, -spaceSide),
+                GuidePlanner.outer(GuidePlanner.along(car, 0, LANE_AHEAD_MM), laneHeading, -spaceSide)) + GuidePlanner.EASY_MARGIN_MM;
         Arrays.fill(empty, false);
         laneKnown = true;
     }
@@ -403,11 +413,19 @@ final class GuideCoach {
             return out;
         double pitch = manoeuvre == GuideTarget.Manoeuvre.PARALLEL ? GuidePlanner.CAR.lengthMm + ROW_GAP_MM
                 : (GuidePlanner.CAR.widthMm + BAY_GAP_MM) / Math.max(0.5, Math.abs(Math.sin(goal[2] - laneHeading)));
+        // Ahead, nobody is taken to stand in the lane the driver is in: the car could not go straight on, and the
+        // way round led across the street (owner, 2027-01-02).
+        double aside = manoeuvre != GuideTarget.Manoeuvre.PARALLEL ? 0
+                : Math.max(0, laneEdge + GuidePlanner.outer(goal, laneHeading, spaceSide)) * spaceSide;
         for (int side = 0; side < 2; side++) {
             if (empty[side])
                 continue;
             double by = side == 0 ? pitch : -pitch;
             double[] pose = { goal[0] + by * Math.cos(laneHeading), goal[1] + by * Math.sin(laneHeading), goal[2] };
+            if ((pose[0] - laneStart[0]) * Math.cos(laneHeading) + (pose[1] - laneStart[1]) * Math.sin(laneHeading) > 0) {
+                pose[0] -= aside * Math.sin(laneHeading);
+                pose[1] += aside * Math.cos(laneHeading);
+            }
             List<double[]> outline = outline(pose);
             if (inside(car, outline, THROUGH_MM) || inside(pose, outline(car), THROUGH_MM)) {
                 empty[side] = true;
@@ -436,6 +454,8 @@ final class GuideCoach {
     /** This far into the next place, the car would have pushed whatever stood there. */
     private static final double THROUGH_MM = 500;
     private static final double OUTLINE_MM = 150;
+    /** How far straight on the driver's lane is kept free of neighbours nobody saw. */
+    private static final double LANE_AHEAD_MM = 7000;
 
     static List<double[]> outline(double[] pose) {
         List<double[]> out = new ArrayList<>();
